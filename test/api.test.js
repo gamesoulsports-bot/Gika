@@ -1,0 +1,147 @@
+import { test, before, after } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+
+process.env.DATA_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'gika-test-'));
+const { openDb, closeDb } = await import('../server/db.js');
+const { seed } = await import('../server/seed.js');
+const { createApp } = await import('../server/index.js');
+
+let server;
+let base;
+before(async () => {
+  openDb();
+  seed();
+  server = createApp().listen(0);
+  await new Promise((r) => server.once('listening', r));
+  base = `http://127.0.0.1:${server.address().port}/api`;
+});
+after(() => {
+  server.close();
+  closeDb();
+  fs.rmSync(process.env.DATA_DIR, { recursive: true, force: true });
+});
+
+// Cliente simples com cookie de sessão.
+function client() {
+  let cookie = '';
+  return async (method, url, body) => {
+    const res = await fetch(base + url, {
+      method,
+      headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'gika', cookie },
+      body: body ? JSON.stringify(body) : undefined,
+    });
+    const set = res.headers.get('set-cookie');
+    if (set) cookie = set.split(';')[0];
+    const text = await res.text();
+    let json = null;
+    try { json = JSON.parse(text); } catch {}
+    return { status: res.status, body: json };
+  };
+}
+
+const admin = client();
+
+test('primeiro acesso cria administrador e bloqueia novo setup', async () => {
+  assert.equal((await admin('GET', '/auth/status')).body.needsSetup, true);
+  assert.equal((await admin('POST', '/auth/setup', { name: 'Gika', email: 'adm@example.com', password: 'curta' })).status, 400);
+  assert.equal((await admin('POST', '/auth/setup', { name: 'Gika', email: 'adm@example.com', password: 'senha1234' })).status, 201);
+  assert.equal((await client()('POST', '/auth/setup', { name: 'X', email: 'x@example.com', password: 'senha1234' })).status, 403);
+});
+
+test('rotas exigem autenticação e cabeçalho anti-CSRF', async () => {
+  assert.equal((await client()('GET', '/data/students')).status, 401);
+  const res = await fetch(base + '/data/leads', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
+  assert.equal(res.status, 403);
+});
+
+test('validação de campos retorna erros por campo', async () => {
+  const r = await admin('POST', '/data/students', { full_name: '', email: 'invalido', category: 'x', start_date: '2026-02-31' });
+  assert.equal(r.status, 400);
+  assert.ok(r.body.fields.full_name && r.body.fields.email && r.body.fields.category && r.body.fields.start_date);
+});
+
+let studentId;
+test('lead convertido em aluno aproveita os dados e cria consultoria', async () => {
+  const lead = (await admin('POST', '/data/leads', { name: 'Lead Teste', email: 'lead@example.com', source: 'site', modality_interest: 'online', goal: 'Força' })).body;
+  await admin('POST', '/data/lead_interactions', { lead_id: lead.id, summary: 'Conversa inicial' });
+  const s = await admin('POST', `/leads/${lead.id}/convert`, { program_id: 1 });
+  assert.equal(s.status, 201);
+  studentId = s.body.id;
+  assert.equal(s.body.email, 'lead@example.com');
+  assert.equal(s.body.goal, 'Força');
+  assert.equal(s.body.category, 'online');
+  const l = (await admin('GET', `/data/leads/${lead.id}`)).body;
+  assert.equal(l.stage, 'fechado');
+  assert.equal(l.student_id, studentId);
+  assert.equal((await admin('GET', `/data/consulting?student_id=${studentId}`)).body.length, 1);
+  assert.equal((await admin('GET', `/data/communications?student_id=${studentId}`)).body.length, 1);
+  assert.equal((await admin('POST', `/leads/${lead.id}/convert`, {})).status, 400);
+});
+
+test('indicadores contam conversão e renovação', async () => {
+  await admin('PUT', `/data/students/${studentId}`, { contract_end_date: '2026-12-31' });
+  assert.equal((await admin('POST', `/students/${studentId}/renew`, { contract_end_date: '2026-01-01' })).status, 400);
+  assert.equal((await admin('POST', `/students/${studentId}/renew`, { contract_end_date: '2027-03-31' })).status, 200);
+  const today = new Date().toISOString().slice(0, 10);
+  const ind = (await admin('GET', `/indicators?from=${today.slice(0, 8)}01&to=${today.slice(0, 8)}31`)).body;
+  assert.equal(ind.current.conversions, 1);
+  assert.equal(ind.current.renewals, 1);
+  const dash = (await admin('GET', '/dashboard?period=anual')).body;
+  assert.equal(dash.kpis.active_students, 1);
+  assert.equal(dash.kpis.online, 1);
+});
+
+test('profissional acessa apenas módulos autorizados', async () => {
+  await admin('POST', '/admin/users', { name: 'Prof', email: 'prof@example.com', password: 'senha1234', role: 'profissional', permissions: ['alunos'] });
+  const prof = client();
+  assert.equal((await prof('POST', '/auth/login', { email: 'prof@example.com', password: 'senha1234' })).status, 200);
+  assert.equal((await prof('GET', '/data/students')).status, 200);
+  assert.equal((await prof('GET', '/data/leads')).status, 403);
+  assert.equal((await prof('GET', '/admin/users')).status, 403);
+  assert.equal((await prof('GET', '/dashboard')).status, 403);
+});
+
+test('aluno vê somente os próprios dados e só com a área habilitada', async () => {
+  const other = (await admin('POST', '/data/students', { full_name: 'Outro Aluno', category: 'presencial' })).body;
+  await admin('POST', '/data/checkins', { student_id: other.id, feedback: 'privado' });
+  await admin('POST', '/admin/users', { name: 'Aluno', email: 'aluno@example.com', password: 'senha1234', role: 'aluno', student_id: studentId });
+  const aluno = client();
+  assert.equal((await aluno('POST', '/auth/login', { email: 'aluno@example.com', password: 'senha1234' })).status, 403);
+  await admin('PUT', '/admin/settings', { student_area_enabled: 'true' });
+  assert.equal((await aluno('POST', '/auth/login', { email: 'aluno@example.com', password: 'senha1234' })).status, 200);
+  assert.equal((await aluno('GET', '/me/profile')).body.id, studentId);
+  assert.equal((await aluno('GET', '/data/students')).status, 403);
+  assert.equal((await aluno('GET', '/data/checkins')).status, 403);
+  const c = await aluno('POST', '/me/checkins', { student_id: other.id, sessions_done: 3, feedback: 'ok' });
+  assert.equal(c.body.student_id, studentId);
+  assert.ok((await aluno('GET', '/me/checkins')).body.every((x) => x.feedback !== 'privado'));
+});
+
+test('login bloqueia após tentativas repetidas', async () => {
+  const c = client();
+  for (let i = 0; i < 5; i++) assert.equal((await c('POST', '/auth/login', { email: 'nobody@example.com', password: 'x' })).status, 401);
+  assert.equal((await c('POST', '/auth/login', { email: 'nobody@example.com', password: 'x' })).status, 429);
+});
+
+test('histórico registra alterações e backup pode ser restaurado', async () => {
+  const hist = (await admin('GET', `/students/${studentId}/history`)).body;
+  assert.ok(hist.some((h) => h.summary.includes('Renovação')));
+  const b = await admin('POST', '/admin/backups');
+  assert.equal(b.status, 201);
+  await admin('POST', '/data/leads', { name: 'Depois do backup', source: 'outros' });
+  assert.equal((await admin('POST', `/admin/backups/${b.body.name}/restore`)).status, 200);
+  const leads = (await admin('GET', '/data/leads?q=Depois')).body;
+  assert.equal(leads.length, 0);
+});
+
+test('anonimização remove dados pessoais (LGPD)', async () => {
+  assert.equal((await admin('POST', `/students/${studentId}/anonymize`, { confirm: 'nao' })).status, 400);
+  assert.equal((await admin('POST', `/students/${studentId}/anonymize`, { confirm: 'ANONIMIZAR' })).status, 200);
+  const s = (await admin('GET', `/data/students/${studentId}`)).body;
+  assert.match(s.full_name, /anonimizado/);
+  assert.equal(s.email, null);
+  assert.equal(s.status, 'arquivado');
+});

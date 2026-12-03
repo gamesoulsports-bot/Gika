@@ -1,0 +1,381 @@
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { ENTITIES, optionLabel } from '@shared/schema.js';
+import { data, br, brDateTime, num, todayStr } from '../api.js';
+
+// ---------- Toast ----------
+const ToastCtx = createContext(() => {});
+export function ToastProvider({ children }) {
+  const [t, setT] = useState(null);
+  const timer = useRef();
+  const show = useCallback((msg, type = 'ok') => {
+    setT({ msg, type });
+    clearTimeout(timer.current);
+    timer.current = setTimeout(() => setT(null), 3500);
+  }, []);
+  return (
+    <ToastCtx.Provider value={show}>
+      {children}
+      {t && <div className={`toast ${t.type === 'error' ? 'error' : ''}`} role="status">{t.msg}</div>}
+    </ToastCtx.Provider>
+  );
+}
+export const useToast = () => useContext(ToastCtx);
+
+// ---------- Carregamento de dados ----------
+export function useLoad(fn, deps = []) {
+  const [state, setState] = useState({ data: null, loading: true, error: null });
+  const [tick, setTick] = useState(0);
+  useEffect(() => {
+    let alive = true;
+    setState((s) => ({ ...s, loading: true, error: null }));
+    Promise.resolve(fn())
+      .then((d) => alive && setState({ data: d, loading: false, error: null }))
+      .catch((e) => alive && setState({ data: null, loading: false, error: e }));
+    return () => {
+      alive = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [...deps, tick]);
+  return { ...state, reload: () => setTick((x) => x + 1) };
+}
+
+export function Loading({ state, children }) {
+  if (state.error) return <div className="alert danger">{state.error.message}</div>;
+  if (state.loading && !state.data) return <div className="empty">Carregando…</div>;
+  return children(state.data);
+}
+
+// ---------- Componentes básicos ----------
+export function Modal({ title, onClose, children, footer, wide }) {
+  useEffect(() => {
+    const k = (e) => e.key === 'Escape' && onClose();
+    window.addEventListener('keydown', k);
+    return () => window.removeEventListener('keydown', k);
+  }, [onClose]);
+  return (
+    <div className="modal-bg" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
+      <div className={`modal ${wide ? 'wide' : ''}`} role="dialog" aria-modal="true" aria-label={title}>
+        <div className="modal-head">
+          <h2 style={{ margin: 0 }}>{title}</h2>
+          <button className="btn ghost sm" onClick={onClose} aria-label="Fechar">✕</button>
+        </div>
+        <div className="modal-body">{children}</div>
+        {footer && <div className="modal-foot">{footer}</div>}
+      </div>
+    </div>
+  );
+}
+
+export function Tabs({ tabs, value, onChange }) {
+  return (
+    <div className="tabs" role="tablist">
+      {tabs.map(([k, label]) => (
+        <button key={k} role="tab" aria-selected={value === k} className={value === k ? 'active' : ''} onClick={() => onChange(k)}>
+          {label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+const BADGE_TONE = {
+  ativo: 'ok', realizada: 'ok', concluido: 'ok', concluida: 'ok', entregue: 'ok', fechado: 'ok', resolvido: 'ok', analisado: 'ok',
+  pendente: 'warn', agendada: 'warn', rascunho: 'warn', revisao: 'warn', aberto: 'warn', pausado: 'warn', em_revisao: 'warn', negociacao: 'warn', proposta_enviada: 'warn',
+  inativo: 'danger', perdido: 'danger', cancelado: 'danger', alta: 'danger', arquivado: '', encerrado: '',
+};
+export const Badge = ({ value, children, tone }) => <span className={`badge ${tone ?? BADGE_TONE[value] ?? 'brand'}`}>{children}</span>;
+
+export const Kpi = ({ label, value, sub, tone, onClick }) => (
+  <div className={`kpi ${tone || ''} ${onClick ? 'link' : ''}`} onClick={onClick} role={onClick ? 'button' : undefined}>
+    <div className="label">{label}</div>
+    <div className="value">{value}</div>
+    {sub && <div className="sub">{sub}</div>}
+  </div>
+);
+
+// ---------- Referências (selects de outros cadastros) ----------
+const refCache = new Map();
+export function invalidateRefs(entity) {
+  refCache.delete(entity);
+}
+export function useRefOptions(entity, params) {
+  const key = entity + JSON.stringify(params || {});
+  const [opts, setOpts] = useState(refCache.get(key) || null);
+  useEffect(() => {
+    if (refCache.has(key)) return setOpts(refCache.get(key));
+    data.list(entity, { limit: 5000, ...(params || {}) }).then((rows) => {
+      const title = ENTITIES[entity].title || 'id';
+      const o = rows.map((r) => [r.id, r[title] ?? `#${r.id}`, r]);
+      refCache.set(key, o);
+      setOpts(o);
+    }).catch(() => setOpts([]));
+  }, [key]); // eslint-disable-line react-hooks/exhaustive-deps
+  return opts || [];
+}
+
+export function RefSelect({ entity, value, onChange, params, placeholder = 'Selecione…', disabled }) {
+  const opts = useRefOptions(entity, params);
+  return (
+    <select value={value ?? ''} onChange={(e) => onChange(e.target.value ? Number(e.target.value) : null)} disabled={disabled}>
+      <option value="">{placeholder}</option>
+      {opts.map(([id, label]) => (
+        <option key={id} value={id}>{label}</option>
+      ))}
+    </select>
+  );
+}
+
+// ---------- Campos ----------
+export function MetricsEditor({ value, onChange }) {
+  const rows = value?.length ? value : [];
+  const set = (i, k, v) => onChange(rows.map((r, j) => (j === i ? { ...r, [k]: v } : r)));
+  return (
+    <div>
+      {rows.map((m, i) => (
+        <div className="metrics-row" key={i}>
+          <input placeholder="Teste / medida" value={m.name || ''} onChange={(e) => set(i, 'name', e.target.value)} />
+          <input placeholder="Valor" inputMode="decimal" value={m.value ?? ''} onChange={(e) => set(i, 'value', e.target.value)} />
+          <input placeholder="Unidade" value={m.unit || ''} onChange={(e) => set(i, 'unit', e.target.value)} />
+          <select value={m.side || ''} onChange={(e) => set(i, 'side', e.target.value)}>
+            <option value="">Lado —</option>
+            <option value="D">Direito</option>
+            <option value="E">Esquerdo</option>
+            <option value="Bilateral">Bilateral</option>
+          </select>
+          <button type="button" className="btn sm danger" onClick={() => onChange(rows.filter((_, j) => j !== i))} aria-label="Remover medição">✕</button>
+        </div>
+      ))}
+      <button type="button" className="btn sm" onClick={() => onChange([...rows, { name: '', value: '', unit: '', side: '' }])}>+ Adicionar medição</button>
+      <div className="muted small" style={{ marginTop: 4 }}>Use sempre o mesmo nome para o mesmo teste: a comparação entre avaliações é feita pelo nome e pelo lado.</div>
+    </div>
+  );
+}
+
+export function FieldInput({ field: f, value, onChange }) {
+  switch (f.type) {
+    case 'textarea':
+      return <textarea value={value ?? ''} onChange={(e) => onChange(e.target.value)} />;
+    case 'select':
+      return (
+        <select value={value ?? ''} onChange={(e) => onChange(e.target.value || null)}>
+          <option value="">Selecione…</option>
+          {f.options.map(([k, l]) => <option key={k} value={k}>{l}</option>)}
+        </select>
+      );
+    case 'bool':
+      return (
+        <label className="check">
+          <input type="checkbox" checked={!!value} onChange={(e) => onChange(e.target.checked)} /> Sim
+        </label>
+      );
+    case 'ref':
+      return <RefSelect entity={f.ref} value={value} onChange={onChange} params={f.ref === 'students' ? { exclude_status: 'arquivado' } : undefined} />;
+    case 'json':
+      return <textarea value={Array.isArray(value) ? value.join('\n') : value ?? ''} onChange={(e) => onChange(e.target.value.split('\n'))} />;
+    case 'metrics':
+      return <MetricsEditor value={value} onChange={onChange} />;
+    case 'number':
+      return <input type="number" step="any" value={value ?? ''} onChange={(e) => onChange(e.target.value)} />;
+    case 'date':
+      return <input type="date" value={value ?? ''} onChange={(e) => onChange(e.target.value)} />;
+    case 'datetime':
+      return <input type="datetime-local" value={value ? String(value).slice(0, 16) : ''} onChange={(e) => onChange(e.target.value)} />;
+    case 'email':
+      return <input type="email" value={value ?? ''} onChange={(e) => onChange(e.target.value)} />;
+    case 'phone':
+      return <input type="tel" value={value ?? ''} onChange={(e) => onChange(e.target.value)} placeholder="(00) 00000-0000" />;
+    case 'url':
+      return <input type="url" value={value ?? ''} onChange={(e) => onChange(e.target.value)} placeholder="https://" />;
+    default:
+      return <input value={value ?? ''} onChange={(e) => onChange(e.target.value)} />;
+  }
+}
+
+export function formatValue(f, row) {
+  const v = row[f.name];
+  if (v === null || v === undefined || v === '') return <span className="muted">—</span>;
+  switch (f.type) {
+    case 'select': return f.name === 'status' || f.name === 'stage' || f.name === 'priority' ? <Badge value={v}>{optionLabel(f.options, v)}</Badge> : optionLabel(f.options, v);
+    case 'bool': return v ? 'Sim' : 'Não';
+    case 'date': return br(v);
+    case 'datetime': return brDateTime(v);
+    case 'ref': return row[`${f.name}_label`] ?? `#${v}`;
+    case 'number': return num(v);
+    case 'json': return Array.isArray(v) ? v.join(' → ') : v;
+    case 'textarea': return <span title={v}>{String(v).length > 90 ? String(v).slice(0, 90) + '…' : v}</span>;
+    default: return String(v);
+  }
+}
+
+const defaults = (ent) => {
+  const o = {};
+  for (const f of ent.fields) {
+    if (f.system) continue;
+    if (f.default !== undefined) o[f.name] = f.default === 'today' ? todayStr() : f.default;
+  }
+  return o;
+};
+
+/** Formulário genérico gerado a partir do schema compartilhado. */
+export function EntityForm({ entity, initial, fixed = {}, hide = [], onSaved, onClose, title }) {
+  const ent = ENTITIES[entity];
+  const toast = useToast();
+  const isEdit = !!initial?.id;
+  const [values, setValues] = useState(() => ({ ...defaults(ent), ...(initial || {}), ...fixed }));
+  const [errors, setErrors] = useState({});
+  const [saving, setSaving] = useState(false);
+  const fields = ent.fields.filter((f) => !f.system && !(f.name in fixed) && !hide.includes(f.name));
+
+  async function submit(e) {
+    e?.preventDefault();
+    setSaving(true);
+    setErrors({});
+    try {
+      const body = {};
+      for (const f of ent.fields) if (!f.system && f.name in values) body[f.name] = values[f.name];
+      const saved = isEdit ? await data.update(entity, initial.id, body) : await data.create(entity, body);
+      invalidateRefs(entity);
+      toast(isEdit ? 'Alterações salvas.' : `${ent.label} cadastrado(a).`);
+      onSaved?.(saved);
+    } catch (err) {
+      setErrors(err.fields || {});
+      toast(err.message, 'error');
+    } finally {
+      setSaving(false);
+    }
+  }
+  const wideTypes = ['textarea', 'json', 'metrics'];
+  return (
+    <Modal
+      title={title || (isEdit ? `Editar ${ent.label.toLowerCase()}` : `Novo(a) ${ent.label.toLowerCase()}`)}
+      onClose={onClose}
+      wide={fields.some((f) => f.type === 'metrics')}
+      footer={
+        <>
+          <button className="btn" onClick={onClose} type="button">Cancelar</button>
+          <button className="btn primary" onClick={submit} disabled={saving}>{saving ? 'Salvando…' : 'Salvar'}</button>
+        </>
+      }
+    >
+      <form className="form-grid" onSubmit={submit} noValidate>
+        {fields.map((f) => (
+          <label key={f.name} className={`field ${wideTypes.includes(f.type) ? 'full' : ''} ${errors[f.name] ? 'has-error' : ''}`}>
+            <span>{f.label}{f.required ? ' *' : ''}</span>
+            <FieldInput field={f} value={values[f.name]} onChange={(v) => setValues((s) => ({ ...s, [f.name]: v }))} />
+            {errors[f.name] && <span className="field-error">{errors[f.name]}</span>}
+          </label>
+        ))}
+        <button type="submit" hidden />
+      </form>
+    </Modal>
+  );
+}
+
+/** Tabela genérica com busca, filtros, criação, edição e exclusão. */
+export function EntityTable({
+  entity, params = {}, columns, hideColumns = [], onRowClick, rowActions, toolbar, fixed = {}, hideFields = [],
+  canCreate = true, canEdit = true, canDelete = true, defaultFilters = {}, title, reloadKey, emptyText, createLabel,
+}) {
+  const ent = ENTITIES[entity];
+  const toast = useToast();
+  const [q, setQ] = useState('');
+  const [debounced, setDebounced] = useState('');
+  const [filters, setFilters] = useState(defaultFilters);
+  const [editing, setEditing] = useState(null);
+  useEffect(() => {
+    const t = setTimeout(() => setDebounced(q), 250);
+    return () => clearTimeout(t);
+  }, [q]);
+  const queryParams = useMemo(() => ({ ...filters, ...params, q: debounced }), [filters, params, debounced]);
+  const state = useLoad(() => data.list(entity, queryParams), [entity, JSON.stringify(queryParams), reloadKey]);
+  const cols = columns
+    ? columns.map((c) => (typeof c === 'string' ? ent.fields.find((f) => f.name === c) : c))
+    : ent.fields.filter((f) => f.list && !(f.name in params) && !hideColumns.includes(f.name));
+  const filterFields = ent.fields.filter((f) => f.filter && f.type === 'select' && !(f.name in params));
+
+  async function del(row) {
+    if (!window.confirm(`Excluir este registro? Esta ação não pode ser desfeita.`)) return;
+    try {
+      await data.remove(entity, row.id);
+      invalidateRefs(entity);
+      toast('Registro excluído.');
+      state.reload();
+    } catch (e) {
+      toast(e.message, 'error');
+    }
+  }
+
+  return (
+    <div className="card flush">
+      <div className="spread" style={{ padding: '14px 16px', borderBottom: '1px solid var(--border)' }}>
+        <div className="row filters">
+          {title && <h2 style={{ margin: '0 8px 0 0' }}>{title}</h2>}
+          <input className="search" type="search" placeholder="Buscar…" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Buscar" />
+          {filterFields.map((f) => (
+            <select key={f.name} value={filters[f.name] || ''} onChange={(e) => setFilters((s) => ({ ...s, [f.name]: e.target.value }))} aria-label={f.label}>
+              <option value="">{f.label}: todos</option>
+              {f.options.map(([k, l]) => <option key={k} value={k}>{l}</option>)}
+            </select>
+          ))}
+        </div>
+        <div className="row">
+          {toolbar}
+          {canCreate && <button className="btn primary" onClick={() => setEditing({})}>+ {createLabel || `Novo(a) ${ent.label.toLowerCase()}`}</button>}
+        </div>
+      </div>
+      <Loading state={state}>
+        {(rows) =>
+          rows.length === 0 ? (
+            <div className="empty">{emptyText || 'Nenhum registro encontrado.'}</div>
+          ) : (
+            <div className="table-wrap">
+              <table className="table">
+                <thead>
+                  <tr>
+                    {cols.map((c) => <th key={c.name}>{c.label}</th>)}
+                    <th />
+                  </tr>
+                </thead>
+                <tbody>
+                  {rows.map((r) => (
+                    <tr key={r.id} className={onRowClick ? 'clickable' : ''} onClick={() => onRowClick?.(r)}>
+                      {cols.map((c) => <td key={c.name}>{c.render ? c.render(r) : formatValue(c, r)}</td>)}
+                      <td className="actions" onClick={(e) => e.stopPropagation()}>
+                        {rowActions?.(r, state.reload)}
+                        {canEdit && <button className="btn sm ghost" onClick={() => setEditing(r)}>Editar</button>}
+                        {canDelete && <button className="btn sm ghost danger" onClick={() => del(r)}>Excluir</button>}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )
+        }
+      </Loading>
+      {editing && (
+        <EntityForm
+          entity={entity}
+          initial={editing.id ? editing : null}
+          fixed={{ ...params, ...fixed }}
+          hide={hideFields}
+          onClose={() => setEditing(null)}
+          onSaved={() => {
+            setEditing(null);
+            state.reload();
+          }}
+        />
+      )}
+    </div>
+  );
+}
+
+export const PageHead = ({ title, sub, children }) => (
+  <div className="spread" style={{ marginBottom: 18 }}>
+    <div>
+      <h1>{title}</h1>
+      {sub && <div className="muted" style={{ marginTop: 4 }}>{sub}</div>}
+    </div>
+    <div className="row">{children}</div>
+  </div>
+);

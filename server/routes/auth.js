@@ -1,0 +1,65 @@
+import express from 'express';
+import { db, audit, getSettings } from '../db.js';
+import { HttpError } from '../crud.js';
+import {
+  authenticate, checkPassword, hashPassword, validatePassword, publicUser, setSession, clearSession, loginRateLimit,
+} from '../auth.js';
+
+const r = express.Router();
+const userCount = () => db.prepare('SELECT COUNT(*) c FROM users').get().c;
+
+// Estado inicial: indica se é preciso criar o primeiro administrador.
+r.get('/status', (req, res) => res.json({ needsSetup: userCount() === 0, businessName: getSettings().business_name }));
+
+// Criação do primeiro administrador (só funciona com o banco vazio).
+r.post('/setup', (req, res) => {
+  if (userCount() > 0) throw new HttpError(403, 'O sistema já foi configurado.');
+  const { name, email, password } = req.body || {};
+  if (!name || !email) throw new HttpError(400, 'Informe nome e e-mail.');
+  const err = validatePassword(password);
+  if (err) throw new HttpError(400, err);
+  const info = db
+    .prepare(`INSERT INTO users (name, email, password_hash, role, permissions) VALUES (?, ?, ?, 'admin', '[]')`)
+    .run(String(name).trim(), String(email).trim().toLowerCase(), hashPassword(password));
+  const user = db.prepare('SELECT * FROM users WHERE id = ?').get(info.lastInsertRowid);
+  audit({ user: publicUser(user), entity: 'users', entityId: user.id, action: 'create', summary: 'Administrador inicial criado' });
+  setSession(res, user);
+  res.status(201).json(publicUser(user));
+});
+
+r.post('/login', loginRateLimit, (req, res) => {
+  const { email, password } = req.body || {};
+  const user = db.prepare('SELECT * FROM users WHERE email = ?').get(String(email || '').trim().toLowerCase());
+  if (!user || !user.active || !checkPassword(String(password || ''), user.password_hash)) {
+    req.loginAttempt.fail();
+    throw new HttpError(401, 'E-mail ou senha incorretos.');
+  }
+  if (user.role === 'aluno' && getSettings().student_area_enabled !== 'true') {
+    throw new HttpError(403, 'A área do aluno ainda não está habilitada.');
+  }
+  req.loginAttempt.ok();
+  db.prepare(`UPDATE users SET last_login_at = datetime('now') WHERE id = ?`).run(user.id);
+  setSession(res, user);
+  res.json(publicUser(user));
+});
+
+r.post('/logout', (req, res) => {
+  clearSession(res);
+  res.status(204).end();
+});
+
+r.get('/me', authenticate, (req, res) => res.json(req.user));
+
+r.post('/password', authenticate, (req, res) => {
+  const { current, next } = req.body || {};
+  const user = db.prepare('SELECT * FROM users WHERE id = ?').get(req.user.id);
+  if (!checkPassword(String(current || ''), user.password_hash)) throw new HttpError(400, 'Senha atual incorreta.');
+  const err = validatePassword(next);
+  if (err) throw new HttpError(400, err);
+  db.prepare(`UPDATE users SET password_hash = ?, token_version = token_version + 1, updated_at = datetime('now') WHERE id = ?`).run(hashPassword(next), user.id);
+  audit({ user: req.user, entity: 'users', entityId: user.id, action: 'update', summary: 'Senha alterada' });
+  setSession(res, db.prepare('SELECT * FROM users WHERE id = ?').get(user.id));
+  res.status(204).end();
+});
+
+export default r;

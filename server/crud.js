@@ -1,0 +1,304 @@
+import express from 'express';
+import { ENTITIES } from '../shared/schema.js';
+import { db, audit } from './db.js';
+import { requireModule } from './auth.js';
+
+export class HttpError extends Error {
+  constructor(status, message, details) {
+    super(message);
+    this.status = status;
+    this.details = details;
+  }
+}
+
+export const today = () => new Date().toISOString().slice(0, 10);
+const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+const DATETIME_RE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2})?$/;
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+function isValidDate(s) {
+  if (!DATE_RE.test(s)) return false;
+  const d = new Date(s + 'T00:00:00Z');
+  return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === s;
+}
+
+/** Valida e normaliza os dados de entrada conforme o schema. */
+export function validate(entityName, body, { partial = false, includeSystem = false } = {}) {
+  const ent = ENTITIES[entityName];
+  const data = {};
+  const errors = {};
+  for (const f of ent.fields) {
+    if (f.system && !includeSystem) continue;
+    const present = Object.prototype.hasOwnProperty.call(body, f.name);
+    if (partial && !present) continue;
+    let v = body[f.name];
+    if (typeof v === 'string') v = v.trim();
+    if (v === '' || v === undefined) v = null;
+
+    if (v === null && !present && !partial && f.default !== undefined) {
+      v = f.default === 'today' ? today() : f.default;
+    }
+    if (v === null) {
+      if (f.required) errors[f.name] = `${f.label} é obrigatório.`;
+      data[f.name] = f.type === 'bool' ? 0 : null;
+      continue;
+    }
+    switch (f.type) {
+      case 'text':
+      case 'textarea':
+      case 'phone':
+        v = String(v);
+        if (v.length > (f.type === 'textarea' ? 20000 : 300)) errors[f.name] = `${f.label} é muito longo.`;
+        if (f.type === 'phone' && !/^[\d\s()+-]{8,20}$/.test(v)) errors[f.name] = 'Telefone inválido.';
+        break;
+      case 'email':
+        v = String(v).toLowerCase();
+        if (!EMAIL_RE.test(v)) errors[f.name] = 'E-mail inválido.';
+        break;
+      case 'url':
+        if (!/^https?:\/\/\S+$/i.test(v)) errors[f.name] = 'Informe um link começando com http:// ou https://';
+        break;
+      case 'date':
+        if (!isValidDate(String(v))) errors[f.name] = `${f.label}: data inválida.`;
+        break;
+      case 'datetime':
+        if (!DATETIME_RE.test(String(v))) errors[f.name] = `${f.label}: data/hora inválida.`;
+        break;
+      case 'number': {
+        const n = Number(String(v).replace(',', '.'));
+        if (!Number.isFinite(n)) errors[f.name] = `${f.label} deve ser um número.`;
+        else if (f.min !== undefined && n < f.min) errors[f.name] = `${f.label} deve ser no mínimo ${f.min}.`;
+        else if (f.max !== undefined && n > f.max) errors[f.name] = `${f.label} deve ser no máximo ${f.max}.`;
+        v = n;
+        break;
+      }
+      case 'select':
+        if (!f.options.some((o) => o[0] === v)) errors[f.name] = `${f.label}: opção inválida.`;
+        break;
+      case 'bool':
+        v = v === true || v === 1 || v === '1' || v === 'true' ? 1 : 0;
+        break;
+      case 'ref': {
+        const id = Number(v);
+        if (!Number.isInteger(id) || !db.prepare(`SELECT 1 FROM ${f.ref} WHERE id = ?`).get(id)) errors[f.name] = `${f.label}: registro não encontrado.`;
+        v = id;
+        break;
+      }
+      case 'json': {
+        let arr = v;
+        if (typeof arr === 'string') arr = arr.split('\n');
+        if (!Array.isArray(arr)) errors[f.name] = `${f.label}: formato inválido.`;
+        else v = JSON.stringify(arr.map((x) => String(x).trim()).filter(Boolean));
+        if (f.required && Array.isArray(arr) && !arr.filter((x) => String(x).trim()).length) errors[f.name] = `${f.label} é obrigatório.`;
+        break;
+      }
+      case 'metrics': {
+        if (!Array.isArray(v)) {
+          errors[f.name] = 'Medições: formato inválido.';
+          break;
+        }
+        const clean = [];
+        for (const m of v) {
+          const name = String(m?.name || '').trim();
+          if (!name) continue;
+          const value = m.value === '' || m.value === null || m.value === undefined ? null : Number(String(m.value).replace(',', '.'));
+          if (value !== null && !Number.isFinite(value)) {
+            errors[f.name] = `Medição "${name}" com valor inválido.`;
+            continue;
+          }
+          clean.push({ name, value, unit: String(m.unit || '').trim(), side: String(m.side || '').trim() });
+        }
+        v = JSON.stringify(clean);
+        break;
+      }
+      default:
+        break;
+    }
+    data[f.name] = v;
+  }
+  return { data, errors };
+}
+
+export function deserialize(entityName, row) {
+  if (!row) return row;
+  const ent = ENTITIES[entityName];
+  const out = { ...row };
+  for (const f of ent.fields) {
+    if (f.type === 'bool') out[f.name] = !!row[f.name];
+    if ((f.type === 'json' || f.type === 'metrics') && typeof row[f.name] === 'string') {
+      try {
+        out[f.name] = JSON.parse(row[f.name]);
+      } catch {
+        out[f.name] = [];
+      }
+    }
+    if ((f.type === 'json' || f.type === 'metrics') && row[f.name] == null) out[f.name] = [];
+  }
+  return out;
+}
+
+/** SELECT com rótulos dos registros relacionados (ex.: student_id_label). */
+export function selectSql(entityName) {
+  const ent = ENTITIES[entityName];
+  const extra = ent.fields
+    .filter((f) => f.type === 'ref')
+    .map((f) => {
+      const title = ENTITIES[f.ref]?.title || 'id';
+      return `(SELECT r."${title}" FROM ${f.ref} r WHERE r.id = t."${f.name}") AS "${f.name}_label"`;
+    });
+  return `SELECT t.*${extra.length ? ', ' + extra.join(', ') : ''} FROM ${entityName} t`;
+}
+
+export function getOne(entityName, id) {
+  return deserialize(entityName, db.prepare(`${selectSql(entityName)} WHERE t.id = ?`).get(id));
+}
+
+export function list(entityName, query = {}) {
+  const ent = ENTITIES[entityName];
+  const where = [];
+  const params = [];
+  for (const f of ent.fields) {
+    const v = query[f.name];
+    if (v === undefined || v === '') continue;
+    if (f.type === 'ref' || f.type === 'number') {
+      where.push(`t."${f.name}" = ?`);
+      params.push(Number(v));
+    } else if (f.type === 'select' || f.type === 'text') {
+      const values = String(v).split(',');
+      where.push(`t."${f.name}" IN (${values.map(() => '?').join(',')})`);
+      params.push(...values);
+    } else if (f.type === 'bool') {
+      where.push(`t."${f.name}" = ?`);
+      params.push(v === 'true' || v === '1' ? 1 : 0);
+    }
+  }
+  if (query.exclude_status) {
+    where.push(`t.status <> ?`);
+    params.push(query.exclude_status);
+  }
+  if (query.q) {
+    const textFields = ent.fields.filter((f) => ['text', 'textarea', 'email', 'phone'].includes(f.type));
+    if (textFields.length) {
+      where.push('(' + textFields.map((f) => `t."${f.name}" LIKE ?`).join(' OR ') + ')');
+      for (let i = 0; i < textFields.length; i++) params.push(`%${query.q}%`);
+    }
+  }
+  const dateField = ent.fields.find((f) => f.type === 'date' || f.type === 'datetime');
+  if (dateField && query.from) {
+    where.push(`t."${dateField.name}" >= ?`);
+    params.push(query.from);
+  }
+  if (dateField && query.to) {
+    where.push(`t."${dateField.name}" <= ?`);
+    params.push(query.to + (dateField.type === 'datetime' ? 'T23:59' : ''));
+  }
+  const limit = Math.min(Number(query.limit) || 1000, 5000);
+  const sql = `${selectSql(entityName)} ${where.length ? 'WHERE ' + where.join(' AND ') : ''} ORDER BY ${ent.order || 't.id DESC'} LIMIT ${limit}`;
+  return db.prepare(sql).all(...params).map((r) => deserialize(entityName, r));
+}
+
+function studentIdOf(entityName, row) {
+  if (!row) return null;
+  if (entityName === 'students') return row.id;
+  if (row.student_id) return row.student_id;
+  if (entityName === 'plan_items' && row.plan_id) return db.prepare('SELECT student_id FROM training_plans WHERE id = ?').get(row.plan_id)?.student_id ?? null;
+  return null;
+}
+
+// Regras automáticas por entidade, executadas antes de gravar.
+const hooks = {
+  leads(data, before) {
+    const stage = data.stage ?? before?.stage;
+    if (data.stage && data.stage !== before?.stage) {
+      data.stage_changed_at = new Date().toISOString().slice(0, 19);
+      const order = ['novo', 'primeiro_contato', 'qualificacao', 'avaliacao_agendada', 'proposta_enviada', 'negociacao', 'fechado'];
+      const idx = order.indexOf(stage);
+      if (idx >= 2 && !before?.qualified_at) data.qualified_at = today();
+      if (idx >= 4 && !before?.proposal_sent_at) data.proposal_sent_at = today();
+      if (stage === 'fechado' && !before?.closed_at) data.closed_at = today();
+      if (stage !== 'fechado' && before?.closed_at) data.closed_at = null;
+    }
+  },
+  students(data, before) {
+    if (data.status && data.status !== before?.status) {
+      if (['inativo', 'arquivado'].includes(data.status)) data.inactive_since = before?.inactive_since || today();
+      else data.inactive_since = null;
+    }
+  },
+};
+
+export function create(entityName, body, user, { includeSystem = false } = {}) {
+  const { data, errors } = validate(entityName, body, { includeSystem });
+  if (Object.keys(errors).length) throw new HttpError(400, 'Verifique os campos destacados.', errors);
+  hooks[entityName]?.(data, null);
+  const cols = Object.keys(data);
+  const info = db
+    .prepare(`INSERT INTO ${entityName} (${cols.map((c) => `"${c}"`).join(',')}) VALUES (${cols.map(() => '?').join(',')})`)
+    .run(...cols.map((c) => data[c]));
+  const row = getOne(entityName, info.lastInsertRowid);
+  audit({ user, entity: entityName, entityId: row.id, studentId: studentIdOf(entityName, row), action: 'create', summary: `${ENTITIES[entityName].label} criado(a)`, after: row });
+  return row;
+}
+
+export function update(entityName, id, body, user, { includeSystem = false, summary } = {}) {
+  const before = db.prepare(`SELECT * FROM ${entityName} WHERE id = ?`).get(id);
+  if (!before) throw new HttpError(404, 'Registro não encontrado.');
+  const { data, errors } = validate(entityName, body, { partial: true, includeSystem });
+  if (Object.keys(errors).length) throw new HttpError(400, 'Verifique os campos destacados.', errors);
+  hooks[entityName]?.(data, before);
+  const cols = Object.keys(data);
+  if (cols.length) {
+    db.prepare(`UPDATE ${entityName} SET ${cols.map((c) => `"${c}" = ?`).join(', ')}, updated_at = datetime('now') WHERE id = ?`).run(...cols.map((c) => data[c]), id);
+  }
+  const after = getOne(entityName, id);
+  const changed = cols.filter((c) => String(before[c] ?? '') !== String(data[c] ?? ''));
+  if (changed.length) {
+    const labels = changed.map((c) => ENTITIES[entityName].fields.find((f) => f.name === c)?.label || c);
+    audit({
+      user,
+      entity: entityName,
+      entityId: id,
+      studentId: studentIdOf(entityName, after),
+      action: 'update',
+      summary: summary || `${ENTITIES[entityName].label} alterado(a): ${labels.join(', ')}`,
+      before: Object.fromEntries(changed.map((c) => [c, before[c]])),
+      after: { ...(ENTITIES[entityName].parent ? { [ENTITIES[entityName].parent]: before[ENTITIES[entityName].parent] } : {}), ...Object.fromEntries(changed.map((c) => [c, data[c]])) },
+    });
+  }
+  return after;
+}
+
+export function remove(entityName, id, user) {
+  const before = getOne(entityName, id);
+  if (!before) throw new HttpError(404, 'Registro não encontrado.');
+  db.prepare(`DELETE FROM ${entityName} WHERE id = ?`).run(id);
+  audit({ user, entity: entityName, entityId: id, studentId: studentIdOf(entityName, before), action: 'delete', summary: `${ENTITIES[entityName].label} excluído(a)`, before });
+}
+
+/** Rotas REST genéricas: /api/data/:entity */
+export function crudRouter() {
+  const r = express.Router();
+  const entityGuard = (req, res, next) => {
+    const ent = ENTITIES[req.params.entity];
+    if (!ent) return next(new HttpError(404, 'Recurso não encontrado.'));
+    return requireModule(ent.module)(req, res, next);
+  };
+  const idParam = (req) => {
+    const id = Number(req.params.id);
+    if (!Number.isInteger(id)) throw new HttpError(400, 'Identificador inválido.');
+    return id;
+  };
+  r.get('/:entity', entityGuard, (req, res) => res.json(list(req.params.entity, req.query)));
+  r.get('/:entity/:id', entityGuard, (req, res) => {
+    const row = getOne(req.params.entity, idParam(req));
+    if (!row) throw new HttpError(404, 'Registro não encontrado.');
+    res.json(row);
+  });
+  r.post('/:entity', entityGuard, (req, res) => res.status(201).json(create(req.params.entity, req.body || {}, req.user)));
+  r.put('/:entity/:id', entityGuard, (req, res) => res.json(update(req.params.entity, idParam(req), req.body || {}, req.user)));
+  r.delete('/:entity/:id', entityGuard, (req, res) => {
+    remove(req.params.entity, idParam(req), req.user);
+    res.status(204).end();
+  });
+  return r;
+}

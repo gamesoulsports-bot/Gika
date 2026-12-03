@@ -1,0 +1,283 @@
+import express from 'express';
+import { db, audit, getSettings } from '../db.js';
+import { HttpError, create, update, getOne, today } from '../crud.js';
+import { requireModule, requireRole } from '../auth.js';
+import { dashboard, indicators, pendencies, addDays } from '../metrics.js';
+import { assessmentPdf, monthlyPdf, exportStudentData } from '../reports.js';
+import { CONSULTING_STEPS } from '../../shared/schema.js';
+
+const r = express.Router();
+const brd = (s) => (s ? String(s).slice(0, 10).split('-').reverse().join('/') : 'nenhum');
+const id = (req, name = 'id') => {
+  const v = Number(req.params[name]);
+  if (!Number.isInteger(v)) throw new HttpError(400, 'Identificador inválido.');
+  return v;
+};
+
+// ---------- Dashboard e indicadores ----------
+r.get('/dashboard', requireModule('dashboard'), (req, res) => res.json(dashboard(req.query.period)));
+r.get('/pendencies', requireModule('dashboard'), (req, res) => res.json(pendencies()));
+r.get('/indicators', requireModule('indicadores'), (req, res) => {
+  const { from, to, compareFrom, compareTo } = req.query;
+  if (!from || !to) throw new HttpError(400, 'Informe o período.');
+  res.json(indicators({ from, to, compareFrom, compareTo }));
+});
+
+// ---------- CRM: converter lead em aluno ----------
+r.post('/leads/:id/convert', requireModule('crm'), requireModule('alunos'), (req, res) => {
+  const lead = db.prepare('SELECT * FROM leads WHERE id = ?').get(id(req));
+  if (!lead) throw new HttpError(404, 'Lead não encontrado.');
+  if (lead.student_id) throw new HttpError(400, 'Este lead já foi convertido em aluno.');
+  const body = req.body || {};
+  const tx = db.transaction(() => {
+    const history = db.prepare('SELECT date, summary FROM lead_interactions WHERE lead_id = ? ORDER BY date').all(lead.id);
+    const student = create(
+      'students',
+      {
+        full_name: lead.name,
+        phone: lead.phone,
+        email: lead.email,
+        category: body.category || lead.modality_interest,
+        program_id: body.program_id,
+        cycle_weeks: body.cycle_weeks,
+        goal: lead.goal,
+        start_date: body.start_date || today(),
+        contract_end_date: body.contract_end_date,
+        follow_type: body.category === 'online' || lead.modality_interest === 'online' ? 'online' : 'presencial',
+        source: lead.source,
+        status: 'ativo',
+        technical_notes: [lead.notes, lead.instagram && `Instagram: ${lead.instagram}`].filter(Boolean).join('\n') || null,
+        lead_id: lead.id,
+      },
+      req.user,
+      { includeSystem: true }
+    );
+    update('leads', lead.id, { stage: 'fechado', student_id: student.id }, req.user, { includeSystem: true, summary: 'Lead convertido em aluno' });
+    // Histórico de conversas segue para a comunicação do aluno.
+    for (const h of history) create('communications', { student_id: student.id, date: h.date, type: 'contato', summary: `[Comercial] ${h.summary}`, status: 'resolvido' }, req.user);
+    if (student.category === 'online') {
+      create('consulting', { student_id: student.id, program_id: student.program_id, start_date: student.start_date, end_date: student.contract_end_date, goal: student.goal, step: 2, status: 'ativo' }, req.user);
+    }
+    return student;
+  });
+  res.status(201).json(tx());
+});
+
+// ---------- Alunos ----------
+r.get('/students/:id/history', requireModule('alunos'), (req, res) => {
+  res.json(db.prepare('SELECT id, at, user_name, entity, action, summary FROM audit_log WHERE student_id = ? ORDER BY id DESC LIMIT 500').all(id(req)));
+});
+r.post('/students/:id/renew', requireModule('alunos'), (req, res) => {
+  const sid = id(req);
+  const s = db.prepare('SELECT * FROM students WHERE id = ?').get(sid);
+  if (!s) throw new HttpError(404, 'Aluno não encontrado.');
+  const { contract_end_date, cycle_weeks, program_id } = req.body || {};
+  if (!contract_end_date) throw new HttpError(400, 'Informe a nova data de término.', { contract_end_date: 'Obrigatório.' });
+  if (s.contract_end_date && contract_end_date <= s.contract_end_date) throw new HttpError(400, 'A nova data deve ser posterior ao término atual.', { contract_end_date: 'Deve ser posterior ao término atual.' });
+  const out = update('students', sid, { contract_end_date, cycle_weeks: cycle_weeks ?? s.cycle_weeks, program_id: program_id ?? s.program_id, status: 'ativo' }, req.user, { summary: 'Renovação registrada' });
+  db.prepare(`UPDATE consulting SET end_date = ?, updated_at = datetime('now') WHERE student_id = ? AND status = 'ativo'`).run(contract_end_date, sid);
+  audit({ user: req.user, entity: 'students', entityId: sid, studentId: sid, action: 'renewal', summary: `Renovação até ${contract_end_date}` });
+  res.json(out);
+});
+r.get('/students/:id/export', requireRole('admin'), (req, res) => {
+  const data = exportStudentData(id(req));
+  audit({ user: req.user, entity: 'students', entityId: data.student.id, studentId: data.student.id, action: 'export', summary: 'Exportação de dados pessoais (LGPD)' });
+  res.setHeader('Content-Disposition', `attachment; filename="dados-aluno-${data.student.id}.json"`);
+  res.json(data);
+});
+// Anonimização (direito à eliminação — LGPD). Mantém registros técnicos sem identificação pessoal.
+r.post('/students/:id/anonymize', requireRole('admin'), (req, res) => {
+  const sid = id(req);
+  const s = db.prepare('SELECT * FROM students WHERE id = ?').get(sid);
+  if (!s) throw new HttpError(404, 'Aluno não encontrado.');
+  if ((req.body || {}).confirm !== 'ANONIMIZAR') throw new HttpError(400, 'Confirmação inválida.');
+  db.transaction(() => {
+    db.prepare(
+      `UPDATE students SET full_name = ?, birth_date = NULL, phone = NULL, email = NULL, technical_notes = NULL, status = 'arquivado',
+       inactive_since = COALESCE(inactive_since, ?), updated_at = datetime('now') WHERE id = ?`
+    ).run(`Aluno anonimizado #${sid}`, today(), sid);
+    if (s.lead_id) db.prepare(`UPDATE leads SET name = ?, phone = NULL, email = NULL, instagram = NULL, notes = NULL WHERE id = ?`).run(`Lead anonimizado #${s.lead_id}`, s.lead_id);
+    db.prepare(`UPDATE users SET active = 0, token_version = token_version + 1 WHERE student_id = ?`).run(sid);
+    db.prepare(`UPDATE audit_log SET before_json = NULL, after_json = NULL WHERE student_id = ?`).run(sid);
+  })();
+  audit({ user: req.user, entity: 'students', entityId: sid, studentId: sid, action: 'anonymize', summary: 'Dados pessoais anonimizados (LGPD)' });
+  res.json({ ok: true });
+});
+
+// ---------- Avaliações: comparação ----------
+r.get('/students/:id/assessments/compare', requireModule('avaliacoes'), (req, res) => {
+  const sid = id(req);
+  const rows = db.prepare(`SELECT id, date, type, metrics FROM assessments WHERE student_id = ? AND status = 'realizada' ORDER BY date, id`).all(sid);
+  const assessments = rows.map((r) => ({ ...r, metrics: JSON.parse(r.metrics || '[]') }));
+  const names = [];
+  for (const a of assessments) for (const m of a.metrics) {
+    const k = `${m.name}${m.side ? ` (${m.side})` : ''}`;
+    if (!names.includes(k)) names.push(k);
+  }
+  const matrix = names.map((k) => ({
+    metric: k,
+    unit: assessments.flatMap((a) => a.metrics).find((m) => `${m.name}${m.side ? ` (${m.side})` : ''}` === k)?.unit || '',
+    values: assessments.map((a) => a.metrics.find((m) => `${m.name}${m.side ? ` (${m.side})` : ''}` === k)?.value ?? null),
+  }));
+  res.json({ assessments: assessments.map(({ metrics, ...a }) => a), matrix });
+});
+
+// ---------- Relatórios PDF ----------
+r.get('/reports/assessment/:id', requireModule('avaliacoes'), (req, res) => assessmentPdf(res, id(req), req.query.compare ? Number(req.query.compare) : null));
+r.get('/reports/monthly/:id', requireModule('evolucao'), (req, res) => monthlyPdf(res, id(req), req.query.month));
+
+// ---------- Treinamentos ----------
+r.post('/training_plans/:id/duplicate', requireModule('treinamentos'), (req, res) => {
+  const plan = getOne('training_plans', id(req));
+  if (!plan) throw new HttpError(404, 'Programa não encontrado.');
+  const body = req.body || {};
+  const tx = db.transaction(() => {
+    const copy = create(
+      'training_plans',
+      {
+        student_id: body.student_id || plan.student_id,
+        name: body.name || `${plan.name} (cópia)`,
+        phase: body.phase ?? plan.phase,
+        objective: plan.objective,
+        cycle_weeks: plan.cycle_weeks,
+        start_date: body.start_date || today(),
+        status: 'rascunho',
+        notes: plan.notes,
+      },
+      req.user
+    );
+    const items = db.prepare('SELECT * FROM plan_items WHERE plan_id = ?').all(plan.id);
+    for (const it of items) {
+      const { id: _i, plan_id: _p, created_at: _c, updated_at: _u, ...rest } = it;
+      create('plan_items', { ...rest, plan_id: copy.id }, req.user);
+    }
+    return copy;
+  });
+  res.status(201).json(tx());
+});
+r.get('/training_plans/:id/history', requireModule('treinamentos'), (req, res) => {
+  const pid = id(req);
+  res.json(
+    db
+      .prepare(
+        `SELECT id, at, user_name, entity, action, summary, before_json, after_json FROM audit_log
+         WHERE (entity = 'training_plans' AND entity_id = ?)
+            OR (entity = 'plan_items' AND (json_extract(after_json, '$.plan_id') = ? OR json_extract(before_json, '$.plan_id') = ?))
+         ORDER BY id DESC LIMIT 300`
+      )
+      .all(pid, pid, pid)
+  );
+});
+
+// ---------- Consultoria ----------
+r.post('/consulting/:id/step', requireModule('consultoria'), (req, res) => {
+  const step = Number(req.body?.step);
+  if (!(step >= 1 && step <= CONSULTING_STEPS.length)) throw new HttpError(400, 'Etapa inválida.');
+  res.json(update('consulting', id(req), { step }, req.user, { summary: `Consultoria: etapa "${CONSULTING_STEPS[step - 1]}"` }));
+});
+r.get('/consulting-board', requireModule('consultoria'), (req, res) => {
+  const s = getSettings();
+  const t = today();
+  const rows = db
+    .prepare(
+      `SELECT c.*, s.full_name, s.phone, s.status student_status, p.name program_name, tp.name plan_name,
+        (SELECT MAX(date) FROM checkins k WHERE k.student_id = c.student_id) last_checkin,
+        (SELECT COUNT(*) FROM checkins k WHERE k.student_id = c.student_id AND k.status = 'pendente') checkins_pending,
+        (SELECT MAX(date) FROM assessments a WHERE a.student_id = c.student_id AND a.status = 'realizada') last_assessment,
+        EXISTS (SELECT 1 FROM anamneses an WHERE an.student_id = c.student_id) has_anamnese
+       FROM consulting c JOIN students s ON s.id = c.student_id
+       LEFT JOIN programs p ON p.id = c.program_id
+       LEFT JOIN training_plans tp ON tp.id = c.current_plan_id
+       WHERE c.status = 'ativo' ORDER BY s.full_name`
+    )
+    .all();
+  const board = rows.map((c) => {
+    const alerts = [];
+    const freq = c.checkin_frequency_days || Number(s.checkin_overdue_days);
+    if (c.step >= 9) {
+      const ref = c.last_checkin || c.start_date;
+      if (addDays(ref, freq) < t) alerts.push(`Check-in atrasado (último: ${brd(c.last_checkin)})`);
+    }
+    if (c.checkins_pending) alerts.push(`${c.checkins_pending} check-in(s) aguardando análise`);
+    if (c.step < 8 && addDays(c.start_date, 14) < t) alerts.push('Programa ainda não entregue após 14 dias');
+    if (c.step >= 5 && !c.has_anamnese) alerts.push('Anamnese não registrada');
+    if (c.next_reassessment && c.next_reassessment <= addDays(t, 7)) alerts.push(`Reavaliação em ${brd(c.next_reassessment)}`);
+    if (c.end_date && c.end_date <= addDays(t, Number(s.renewal_warning_days))) alerts.push(`Contrato termina em ${brd(c.end_date)}`);
+    return { ...c, has_anamnese: !!c.has_anamnese, alerts };
+  });
+  res.json(board);
+});
+
+// ---------- Checklists ----------
+export function periodKey(freq, date = today()) {
+  if (freq === 'diario') return date;
+  if (freq === 'mensal') return date.slice(0, 7);
+  const d = new Date(date + 'T00:00:00Z');
+  const dow = (d.getUTCDay() + 6) % 7;
+  d.setUTCDate(d.getUTCDate() - dow);
+  return 'S' + d.toISOString().slice(0, 10);
+}
+r.get('/checklist-runs', requireModule('processos'), (req, res) => {
+  const date = req.query.date || today();
+  const lists = db.prepare('SELECT * FROM checklists ORDER BY id').all();
+  res.json(
+    lists.map((l) => {
+      const key = periodKey(l.frequency, date);
+      const run = db.prepare('SELECT done FROM checklist_runs WHERE checklist_id = ? AND period_key = ?').get(l.id, key);
+      return { ...l, items: JSON.parse(l.items || '[]'), period_key: key, done: run ? JSON.parse(run.done) : [] };
+    })
+  );
+});
+r.put('/checklist-runs/:id', requireModule('processos'), (req, res) => {
+  const cid = id(req);
+  const { period_key, done } = req.body || {};
+  if (!period_key || !Array.isArray(done)) throw new HttpError(400, 'Dados inválidos.');
+  db.prepare(
+    `INSERT INTO checklist_runs (checklist_id, period_key, done) VALUES (?, ?, ?)
+     ON CONFLICT(checklist_id, period_key) DO UPDATE SET done = excluded.done, updated_at = datetime('now')`
+  ).run(cid, period_key, JSON.stringify(done.map(Number).filter(Number.isInteger)));
+  res.json({ ok: true });
+});
+
+// ---------- Agenda integrada ----------
+r.get('/agenda', requireModule('agenda'), (req, res) => {
+  const { from, to } = req.query;
+  if (!from || !to) throw new HttpError(400, 'Informe o período.');
+  const events = db
+    .prepare(
+      `SELECT e.*, s.full_name student_name, l.name lead_name FROM events e
+       LEFT JOIN students s ON s.id = e.student_id LEFT JOIN leads l ON l.id = e.lead_id
+       WHERE substr(e.start_at,1,10) BETWEEN ? AND ? ORDER BY e.start_at`
+    )
+    .all(from, to);
+  // Itens derivados de outros módulos (somente leitura na agenda).
+  const derived = [
+    ...db
+      .prepare(`SELECT id, name, next_contact_date d, next_action FROM leads WHERE stage NOT IN ('fechado','perdido') AND next_contact_date BETWEEN ? AND ?`)
+      .all(from, to)
+      .map((l) => ({ key: `lead-${l.id}`, date: l.d, type: 'retorno_comercial', title: `Retorno: ${l.name}${l.next_action ? ` — ${l.next_action}` : ''}`, link: `/crm?lead=${l.id}` })),
+    ...db
+      .prepare(`SELECT id, full_name, contract_end_date d FROM students WHERE status = 'ativo' AND contract_end_date BETWEEN ? AND ?`)
+      .all(from, to)
+      .map((s) => ({ key: `ren-${s.id}`, date: s.d, type: 'renovacao', title: `Renovação: ${s.full_name}`, link: `/alunos/${s.id}` })),
+    ...db
+      .prepare(
+        `SELECT a.id, a.next_reassessment d, s.full_name, s.id sid FROM assessments a JOIN students s ON s.id = a.student_id
+         WHERE s.status = 'ativo' AND a.next_reassessment BETWEEN ? AND ?
+         AND a.id = (SELECT a2.id FROM assessments a2 WHERE a2.student_id = s.id ORDER BY a2.date DESC, a2.id DESC LIMIT 1)`
+      )
+      .all(from, to)
+      .map((a) => ({ key: `rea-${a.id}`, date: a.d, type: 'reavaliacao', title: `Reavaliação prevista: ${a.full_name}`, link: `/alunos/${a.sid}?tab=avaliacoes` })),
+    ...db
+      .prepare(`SELECT tp.id, tp.name, tp.review_date d, s.full_name, s.id sid FROM training_plans tp JOIN students s ON s.id = tp.student_id WHERE tp.status = 'entregue' AND tp.review_date BETWEEN ? AND ?`)
+      .all(from, to)
+      .map((p) => ({ key: `plan-${p.id}`, date: p.d, type: 'entrega', title: `Atualizar treino: ${p.full_name} (${p.name})`, link: `/treinamentos?plan=${p.id}` })),
+    ...db
+      .prepare(`SELECT id, title, due_date d FROM tasks WHERE status = 'pendente' AND due_date BETWEEN ? AND ?`)
+      .all(from, to)
+      .map((t) => ({ key: `task-${t.id}`, date: t.d, type: 'tarefa', title: `Tarefa: ${t.title}`, link: `/processos?tab=tarefas` })),
+  ];
+  res.json({ events, derived });
+});
+
+export default r;
