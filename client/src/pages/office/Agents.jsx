@@ -4,7 +4,7 @@ import { api, brDateTime } from '../../api.js';
 import { Loading, Modal, PageHead, useLoad, useToast } from '../../components/ui.jsx';
 import { AuthCtx } from '../../auth.js';
 
-const TOOL_LABEL = { listar_registros: 'consultando cadastros', resumir_registros: 'calculando totais', criar_tarefa: 'criando tarefa', agendar_compromisso: 'agendando', criar_anotacao: 'salvando anotação' };
+const TOOL_LABEL = { listar_registros: 'consultando cadastros', resumir_registros: 'calculando totais', criar_tarefa: 'criando tarefa', agendar_compromisso: 'agendando', criar_anotacao: 'salvando anotação', criar_registro: 'registrando', atualizar_registro: 'atualizando' };
 
 // Markdown simples e seguro (sem HTML): títulos, listas, negrito.
 function inline(text) {

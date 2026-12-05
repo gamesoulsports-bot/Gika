@@ -357,13 +357,16 @@ test('Secretária Pessoal: agenda compromisso e salva anotação', async () => {
     ? { stop_reason: 'tool_use', content: [
       { type: 'tool_use', id: 'a', name: 'agendar_compromisso', input: { titulo: 'Ligar para o contador', inicio: '2030-02-01T10:00', empresa: 'pessoal' } },
       { type: 'tool_use', id: 'b', name: 'criar_anotacao', input: { titulo: 'Levar documentos', empresa: 'pessoal' } },
+      { type: 'tool_use', id: 'c', name: 'criar_registro', input: { cadastro: 'ideas', dados: { title: 'Parceria GS x GFIT', business: 'gamesoul' } } },
+      { type: 'tool_use', id: 'd', name: 'listar_registros', input: { cadastro: 'anamneses' } },
     ] }
     : { stop_reason: 'end_turn', content: [{ type: 'text', text: 'Pronto, agendado.' }] }) } } }));
   await admin('PUT', '/agentes/key', { key: 'sk-ant-api03-' + 'y'.repeat(40) });
   assert.ok((await admin('GET', '/agentes')).body.agents.some((a) => a.key === 'secretaria'));
   const res = await fetch(base + '/agentes/secretaria/ask', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'gika', cookie: admin.cookie() }, body: JSON.stringify({ text: 'Me lembre de ligar para o contador dia 1/2 às 10h' }) });
   const done = JSON.parse((await res.text()).match(/event: done\ndata: (.*)/)[1]);
-  assert.equal(done.created.length, 2);
+  assert.equal(done.created.length, 3);
+  assert.ok((await admin('GET', '/data/ideas')).body.some((i) => i.title === 'Parceria GS x GFIT'));
   const ev = (await admin('GET', '/data/events?q=contador')).body.find((e) => e.title === 'Ligar para o contador');
   assert.equal(ev.start_at, '2030-02-01T10:00');
   assert.equal(ev.type, 'compromisso');

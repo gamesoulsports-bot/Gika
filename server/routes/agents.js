@@ -1,6 +1,6 @@
 import express from 'express';
 import { db } from '../db.js';
-import { HttpError, list, create } from '../crud.js';
+import { HttpError, list, create, update } from '../crud.js';
 import { requireModule, requireRole } from '../auth.js';
 import { AGENTS, agentByKey, aiStatus, setApiKey, runAgent, chatView } from '../agents.js';
 import { ENTITIES } from '../../shared/schema.js';
@@ -67,6 +67,7 @@ r.post('/:agent/ask', async (req, res) => {
     created: [],
     list: (name, q) => list(name, q),
     create: (name, body) => create(name, body, req.user),
+    update: (name, id, body) => update(name, id, body, req.user),
   };
   try {
     const out = await runAgent({ agent, user: req.user, chatId, text, ctx, onStep: (tool) => send('step', { tool }) });

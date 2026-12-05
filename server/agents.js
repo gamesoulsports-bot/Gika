@@ -11,6 +11,10 @@ import { encrypt, decrypt } from './vault.js';
 export const MODEL = 'claude-opus-5-5';
 const MAX_STEPS = 8;
 const MAX_MESSAGES = 60;
+const HIDDEN_TYPES = new Set(['secret', 'file']);
+const HEALTH = new Set(['anamneses', 'assessments', 'checkins', 'progress']);
+const HIDDEN_FIELDS = { students: new Set(['technical_notes']) }; // observações técnicas podem conter dados de saúde
+const hiddenField = (ent, f) => HIDDEN_TYPES.has(f.type) || HIDDEN_FIELDS[ent]?.has(f.name);
 
 const BASE = `Você é um agente de IA do "Ecossistema Gika 360", o escritório virtual do grupo que reúne três empresas:
 - Gika Treinadora (grupo/gika): consultoria e treinamento personalizado, alunos, avaliações, programas.
@@ -28,13 +32,15 @@ Como trabalhar:
 
 export const AGENTS = [
   {
-    key: 'secretaria', name: 'Secretária Pessoal', icon: '🗂️', writes: ['tarefa', 'compromisso', 'anotacao'],
-    role: 'Sua agenda, tarefas, lembretes, contas pessoais e organização do dia.',
-    prompt: `Você é a secretária pessoal e executiva da dona do grupo. Cuide da agenda dela (inclusive compromissos que vêm do Google Agenda), das tarefas e prazos, das reuniões, das contas a pagar (pessoais e das empresas) e das anotações.
+    key: 'secretaria', name: 'Secretária Pessoal', icon: '🗂️', writes: ['tarefa', 'compromisso', 'anotacao', 'geral'],
+    role: 'Acesso a todas as empresas: agenda, tarefas, anotações, contas, cadastros e organização do dia.',
+    prompt: `Você é a secretária pessoal e executiva da dona do grupo, com acesso a TODAS as empresas (Gika, GFIT, Game Soul, grupo e pessoal) e a todos os cadastros do escritório. Cuide da agenda dela (inclusive compromissos que vêm do Google Agenda), das tarefas e prazos, das reuniões, das contas a pagar (pessoais e das empresas) e das anotações.
 Ao organizar o dia ou a semana: consulte compromissos, tarefas abertas/atrasadas, reuniões e contas que vencem, e entregue um plano em ordem de horário/prioridade, apontando conflitos de horário e buracos livres.
-Pode redigir mensagens, e-mails e lembretes prontos para copiar. Você só agenda compromissos, cria tarefas ou anotações quando ela pedir; antes de criar, confirme data e hora se estiverem ambíguas. Horários no fuso de Brasília. Seja cordial, breve e organizada.`,
-    entities: ['events', 'tasks', 'meetings', 'finance_entries', 'business_notes', 'checklists', 'goals', 'people', 'links', 'leads'],
-    starters: ['Como está meu dia hoje?', 'Organize minha semana', 'Quais contas vencem esta semana?', 'Me lembre de ligar para o contador amanhã às 10h'],
+Pode redigir mensagens, e-mails e lembretes prontos para copiar.
+Você pode registrar e atualizar qualquer coisa no sistema quando ela pedir: anotações, tarefas, compromissos, contas a pagar/receber, leads, ideias, metas, reuniões, produtos, pedidos etc. (criar_registro / atualizar_registro), e marcar itens como feitos ou pagos. Antes de alterar um registro, consulte-o para pegar o id certo. Nunca exclua nada. Se data/hora ou empresa estiverem ambíguas, pergunte antes; se ela não disser a empresa de algo pessoal, use "pessoal". Horários no fuso de Brasília. Seja cordial, breve e organizada.`,
+    // Acesso a todas as empresas e cadastros, exceto dados de saúde dos alunos (anamneses, avaliações, check-ins, evolução).
+    entities: Object.keys(ENTITIES).filter((n) => !HEALTH.has(n)),
+    starters: ['Como está meu dia hoje?', 'Organize minha semana', 'Quais contas vencem esta semana?', 'Anote: ideia de parceria da Game Soul com a GFIT', 'Me lembre de ligar para o contador amanhã às 10h'],
   },
   {
     key: 'ceo', name: 'Agente CEO 360', icon: '🧭',
@@ -141,12 +147,12 @@ export function chatView(chatId) {
 }
 
 // ---------- Ferramentas ----------
-const HIDDEN_TYPES = new Set(['secret', 'file']);
+
 function cleanRow(name, row) {
   const ent = ENTITIES[name];
   const out = { id: row.id };
   for (const f of ent.fields) {
-    if (HIDDEN_TYPES.has(f.type)) continue;
+    if (hiddenField(name, f)) continue;
     let v = row[f.name];
     if (v === null || v === undefined || v === '') continue;
     if (f.type === 'ref' && row[`${f.name}_label`]) v = `${row[`${f.name}_label`]} (#${v})`;
@@ -158,7 +164,7 @@ function cleanRow(name, row) {
 }
 function describeEntity(name) {
   const e = ENTITIES[name];
-  const fields = e.fields.filter((f) => !HIDDEN_TYPES.has(f.type)).map((f) => `${f.name}${f.options ? ` (${f.options.map((o) => o[0]).join('|')})` : ''}`);
+  const fields = e.fields.filter((f) => !hiddenField(name, f)).map((f) => `${f.name}${f.options ? ` (${f.options.map((o) => o[0]).join('|')})` : ''}`);
   return `- ${name}: ${e.plural}. Campos: ${fields.join(', ')}`;
 }
 const allowedEntities = (agent, user) => agent.entities.filter((n) => ENTITIES[n] && canAccess(user, ENTITIES[n].module));
@@ -191,7 +197,7 @@ function buildTools(agent, user, ctx) {
         if (!ents.includes(input.cadastro)) throw new Error('Cadastro não disponível para este agente ou usuário.');
         const ent = ENTITIES[input.cadastro];
         const q = { limit: Math.min(Number(input.limite) || 100, 300) };
-        for (const [k, v] of Object.entries(input.filtros || {})) if (ent.fields.some((f) => f.name === k && !HIDDEN_TYPES.has(f.type))) q[k] = String(v);
+        for (const [k, v] of Object.entries(input.filtros || {})) if (ent.fields.some((f) => f.name === k && !hiddenField(input.cadastro, f))) q[k] = String(v);
         if (input.empresa && ent.fields.some((f) => f.name === 'business')) q.business = input.empresa;
         if (input.busca) q.q = input.busca;
         if (input.de) q.from = input.de;
@@ -219,7 +225,7 @@ function buildTools(agent, user, ctx) {
       run(input) {
         if (!ents.includes(input.cadastro)) throw new Error('Cadastro não disponível para este agente ou usuário.');
         const ent = ENTITIES[input.cadastro];
-        const field = (n) => ent.fields.find((f) => f.name === n && !HIDDEN_TYPES.has(f.type));
+        const field = (n) => ent.fields.find((f) => f.name === n && !hiddenField(input.cadastro, f));
         const dateField = ent.fields.find((f) => f.type === 'date' || f.type === 'datetime');
         if (input.somar && field(input.somar)?.type !== 'number') throw new Error(`"${input.somar}" não é um campo numérico.`);
         if (input.agrupar_por && input.agrupar_por !== 'mes' && !field(input.agrupar_por)) throw new Error(`Campo "${input.agrupar_por}" não existe.`);
@@ -334,6 +340,41 @@ function buildTools(agent, user, ctx) {
           area: areas.includes(input.area) ? input.area : areas[0],
         });
         ctx.created.push({ kind: 'anotação', id: row.id, title: row.title });
+        return JSON.stringify({ ok: true, id: row.id });
+      },
+    });
+  }
+  if (writes.includes('geral')) {
+    const writable = ents.filter((n) => n !== 'events' || canAccess(user, 'agenda'));
+    tools.push({
+      name: 'criar_registro',
+      description: 'Cria um registro em qualquer cadastro disponível (veja os campos em listar_registros). Use os nomes de campo exatos e, em campos de opção, as chaves (ex.: "pendente"). Datas AAAA-MM-DD; data e hora AAAA-MM-DDTHH:MM. Use somente quando o usuário pedir.',
+      input_schema: {
+        type: 'object',
+        properties: { cadastro: { type: 'string', enum: writable }, dados: { type: 'object', description: 'Campos e valores do novo registro.' } },
+        required: ['cadastro', 'dados'],
+      },
+      run(input) {
+        if (!writable.includes(input.cadastro)) throw new Error('Cadastro não disponível.');
+        const row = ctx.create(input.cadastro, input.dados || {});
+        const title = row[ENTITIES[input.cadastro].title] ?? row.title ?? `#${row.id}`;
+        ctx.created.push({ kind: ENTITIES[input.cadastro].label.toLowerCase(), id: row.id, title });
+        return JSON.stringify({ ok: true, id: row.id });
+      },
+    });
+    tools.push({
+      name: 'atualizar_registro',
+      description: 'Altera campos de um registro existente (ex.: marcar tarefa como concluída, conta como paga, mudar etapa de um lead, completar uma anotação). Envie só os campos que mudam. Consulte antes para saber o id. Use somente quando o usuário pedir.',
+      input_schema: {
+        type: 'object',
+        properties: { cadastro: { type: 'string', enum: writable }, id: { type: 'integer' }, dados: { type: 'object' } },
+        required: ['cadastro', 'id', 'dados'],
+      },
+      run(input) {
+        if (!writable.includes(input.cadastro)) throw new Error('Cadastro não disponível.');
+        const row = ctx.update(input.cadastro, Number(input.id), input.dados || {});
+        const title = row[ENTITIES[input.cadastro].title] ?? row.title ?? `#${row.id}`;
+        ctx.created.push({ kind: `${ENTITIES[input.cadastro].label.toLowerCase()} atualizado(a)`, id: row.id, title });
         return JSON.stringify({ ok: true, id: row.id });
       },
     });
