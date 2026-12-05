@@ -6,7 +6,8 @@ import Database from 'better-sqlite3';
 import { db, audit, getSettings, setSetting, DEFAULT_SETTINGS, backupNow, BACKUP_DIR, DB_PATH, openDb, closeDb } from '../db.js';
 import { HttpError } from '../crud.js';
 import { requireRole, hashPassword, validatePassword, publicUser } from '../auth.js';
-import { MODULES } from '../../shared/schema.js';
+import { MODULES, ENTITIES } from '../../shared/schema.js';
+import { exportRows, toXlsx } from '../spreadsheet.js';
 import { importEscritorio, DEFAULT_SOURCE } from '../importers/escritorio.js';
 
 const r = express.Router();
@@ -176,6 +177,15 @@ r.post('/restore-upload', restoreUpload.single('file'), async (req, res) => {
     fs.rmSync(req.file.path, { force: true });
   }
   res.json({ ok: true });
+});
+
+// ---------- Exportar tudo em uma planilha (uma aba por cadastro) ----------
+r.get('/export-all', async (req, res) => {
+  const sheets = Object.keys(ENTITIES).map((name) => ({ name: ENTITIES[name].plural, ...exportRows(name, {}) }));
+  audit({ user: req.user, entity: 'export', action: 'export', summary: 'Exportação completa em planilha' });
+  res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+  res.setHeader('Content-Disposition', `attachment; filename="gika360-dados-${new Date().toISOString().slice(0, 10)}.xlsx"`);
+  res.send(await toXlsx(sheets));
 });
 
 // ---------- Importação do escritório (Horizons) ----------

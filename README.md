@@ -103,3 +103,11 @@ Documentação e Links e **Acessos (cofre)**. Cada registro tem o campo **Empres
 - **Importar do escritório antigo:** Configurações → Importar escritório. Lê o painel do Horizons e distribui os dados
   nos módulos (financeiro, metas, indicadores, ideias, cultura, marketing, links, reuniões, checklists e anotações).
   Pode ser executado de novo sem duplicar.
+
+## Planilhas (exportar, importar e colar)
+
+Todas as tabelas têm **Exportar** (Excel ou CSV, respeitando busca e filtros) e **Importar / colar**:
+envie um arquivo .xlsx/.csv ou cole células copiadas do Excel/Google Planilhas (com a linha de títulos).
+A importação é verificada antes de gravar; se alguma linha tiver erro, nada é gravado. Linhas com **ID**
+atualizam o registro existente (campos vazios não apagam dados). Em Configurações → Backups há
+**Exportar todos os dados (Excel)**, com uma aba por cadastro (o cofre de senhas não é exportado).

@@ -253,3 +253,10 @@ table.table { width: 100%; border-collapse: collapse; }
 .sidebar nav .group-items a { padding: 6px 10px; font-size: 13px; }
 .sidebar nav .group-items a.shortcut { color: #a9c6c6; font-size: 12.5px; }
 .sidebar nav .group-items a.shortcut::before { content: '↳ '; opacity: 0.6; }
+
+/* Exportar / importar */
+.dropdown { position: relative; display: inline-block; }
+.dropdown-menu { position: absolute; right: 0; top: calc(100% + 4px); background: var(--surface); border: 1px solid var(--border); border-radius: 8px; box-shadow: 0 6px 20px rgba(0, 0, 0, 0.12); z-index: 30; min-width: 150px; padding: 4px; }
+.dropdown-menu a { display: block; padding: 7px 10px; border-radius: 6px; color: var(--text); }
+.dropdown-menu a:hover { background: var(--brand-soft); text-decoration: none; }
+.error-box { border-color: var(--danger); background: var(--danger-soft); }

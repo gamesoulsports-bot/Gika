@@ -165,6 +165,7 @@ function Backups() {
         <h2 style={{ margin: 0 }}>Backup e recuperação</h2>
         <div className="row">
           <button className="btn primary" disabled={busy} onClick={() => run(() => api('/admin/backups', { method: 'POST' }), 'Backup criado.')}>Criar backup agora</button>
+          <a className="btn" href="/api/admin/export-all">Exportar todos os dados (Excel)</a>
           <label className="btn">Restaurar de arquivo…<input type="file" accept=".db" hidden onChange={(e) => upload(e.target.files[0])} /></label>
         </div>
       </div>

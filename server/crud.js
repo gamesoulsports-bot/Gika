@@ -2,6 +2,10 @@ import express from 'express';
 import { ENTITIES } from '../shared/schema.js';
 import { db, audit } from './db.js';
 import { requireModule } from './auth.js';
+import multer from 'multer';
+import * as ss from './spreadsheet.js';
+
+const importUpload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 10 * 1024 * 1024 } });
 
 export class HttpError extends Error {
   constructor(status, message, details) {
@@ -314,6 +318,37 @@ export function crudRouter() {
     if (!Number.isInteger(id)) throw new HttpError(400, 'Identificador inválido.');
     return id;
   };
+  // Planilhas: exportar, baixar modelo e importar (arquivo ou dados colados).
+  const sendSheet = async (res, name, sheet, format) => {
+    const stamp = today();
+    if (format === 'csv') {
+      res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+      res.setHeader('Content-Disposition', `attachment; filename="${name}-${stamp}.csv"`);
+      return res.send(ss.toCsv(sheet));
+    }
+    res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+    res.setHeader('Content-Disposition', `attachment; filename="${name}-${stamp}.xlsx"`);
+    res.send(await ss.toXlsx([{ name: ENTITIES[name]?.plural || name, ...sheet }]));
+  };
+  r.get('/:entity/export', entityGuard, async (req, res) => {
+    const { format, ...query } = req.query;
+    await sendSheet(res, req.params.entity, ss.exportRows(req.params.entity, query), format);
+  });
+  r.get('/:entity/template', entityGuard, async (req, res) => {
+    await sendSheet(res, req.params.entity, ss.templateRows(req.params.entity), req.query.format);
+  });
+  r.post('/:entity/import', entityGuard, importUpload.single('file'), async (req, res) => {
+    const commit = req.body?.commit === true || req.body?.commit === 'true';
+    let fixed = req.body?.fixed || {};
+    if (typeof fixed === 'string') {
+      try { fixed = JSON.parse(fixed); } catch { fixed = {}; }
+    }
+    const table = req.file
+      ? await ss.readTable({ buffer: req.file.buffer, filename: req.file.originalname })
+      : await ss.readTable({ text: req.body?.text ?? '' });
+    if (table.length > 5001) throw new HttpError(400, 'Limite de 5.000 linhas por importação.');
+    res.json(ss.importTable(req.params.entity, table, req.user, { commit, fixed }));
+  });
   r.get('/:entity', entityGuard, (req, res) => res.json(list(req.params.entity, req.query)));
   r.get('/:entity/:id', entityGuard, (req, res) => {
     const row = getOne(req.params.entity, idParam(req));

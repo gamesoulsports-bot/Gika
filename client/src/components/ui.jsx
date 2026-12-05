@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { ENTITIES, optionLabel } from '@shared/schema.js';
 import { data, br, brDateTime, num, todayStr } from '../api.js';
+import { SheetTools } from './SheetTools.jsx';
 
 // ---------- Toast ----------
 const ToastCtx = createContext(() => {});
@@ -274,7 +275,7 @@ export function EntityForm({ entity, initial, fixed = {}, hide = [], onSaved, on
 /** Tabela genérica com busca, filtros, criação, edição e exclusão. */
 export function EntityTable({
   entity, params = {}, columns, hideColumns = [], onRowClick, rowActions, toolbar, fixed = {}, hideFields = [],
-  canCreate = true, canEdit = true, canDelete = true, defaultFilters = {}, title, reloadKey, emptyText, createLabel,
+  canCreate = true, canEdit = true, canDelete = true, defaultFilters = {}, title, reloadKey, emptyText, createLabel, sheet = true,
 }) {
   const ent = ENTITIES[entity];
   const toast = useToast();
@@ -320,6 +321,7 @@ export function EntityTable({
         </div>
         <div className="row">
           {toolbar}
+          {sheet && <SheetTools entity={entity} canImport={canCreate} query={queryParams} fixed={{ ...params, ...fixed }} onImported={() => state.reload()} />}
           {canCreate && <button className="btn primary" onClick={() => setEditing({})}>+ {createLabel || `Novo(a) ${ent.label.toLowerCase()}`}</button>}
         </div>
       </div>

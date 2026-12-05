@@ -210,3 +210,34 @@ test('lead da GFIT vira assinante e entra na receita recorrente', async () => {
   await admin('PUT', `/data/gfit_customers/${c.body.id}`, { status: 'cancelado' });
   assert.ok((await admin('GET', `/data/gfit_customers/${c.body.id}`)).body.canceled_at);
 });
+
+test('planilhas: exporta, valida e importa dados colados', async () => {
+  const res = await fetch(base + '/data/finance_entries/export?format=csv', { headers: { cookie: (await admin('GET', '/auth/me')) && '' } });
+  assert.equal(res.status, 401);
+  // dados colados do Excel (separados por tabulação), com rótulos e formato brasileiro
+  const ok = 'Empresa\tTipo\tDescrição\tValor (R$)\tVencimento / competência\tPago / recebido\n' +
+    'GFIT Trainer\tDespesa\tHospedagem\t1.234,56\t05/03/2026\tSim\n' +
+    'Game Soul Sports\tReceita\tVenda feira\t300\t2026-03-10\tNão\n';
+  const check = await admin('POST', '/data/finance_entries/import', { text: ok });
+  assert.equal(check.status, 200);
+  assert.equal(check.body.errors.length, 0);
+  assert.equal(check.body.committed, false);
+  assert.equal((await admin('GET', '/data/finance_entries?q=Hospedagem')).body.length, 0);
+  const done = await admin('POST', '/data/finance_entries/import', { text: ok, commit: true });
+  assert.equal(done.body.created, 2);
+  const row = (await admin('GET', '/data/finance_entries?q=Hospedagem')).body[0];
+  assert.equal(row.amount, 1234.56);
+  assert.equal(row.due_date, '2026-03-05');
+  assert.equal(row.paid, true);
+  // linha com erro: nada é gravado
+  const bad = 'Empresa\tTipo\tDescrição\tValor (R$)\tVencimento / competência\nGFIT Trainer\tDespesa\tA\t10\t01/04/2026\nEmpresa X\tDespesa\tB\t10\t01/04/2026\n';
+  const r = await admin('POST', '/data/finance_entries/import', { text: bad, commit: true });
+  assert.equal(r.body.committed, false);
+  assert.equal(r.body.errors[0].line, 3);
+  assert.equal((await admin('GET', '/data/finance_entries?q=A&from=2026-04-01&to=2026-04-30')).body.length, 0);
+  // atualização por ID
+  const upd = await admin('POST', '/data/finance_entries/import', { text: `ID;Valor (R$)\n${row.id};99,90`, commit: true });
+  assert.equal(upd.body.updated, 1);
+  assert.equal((await admin('GET', `/data/finance_entries/${row.id}`)).body.amount, 99.9);
+  assert.equal((await admin('GET', `/data/finance_entries/${row.id}`)).body.description, 'Hospedagem');
+});
