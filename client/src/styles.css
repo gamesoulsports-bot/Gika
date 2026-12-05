@@ -241,3 +241,15 @@ table.table { width: 100%; border-collapse: collapse; }
 :root.dark .table th { background: #141c1f; }
 :root.dark .kcard { background: var(--surface); }
 .kpi-row .kpi .value { font-size: clamp(17px, 1.6vw, 24px); white-space: nowrap; }
+
+/* Menu em seções */
+.sidebar nav .menu-group { margin-bottom: 4px; }
+.sidebar nav .group-btn { display: flex; align-items: center; gap: 8px; width: 100%; background: none; border: 0; color: #e8f1f1; font: inherit; font-size: 13px; font-weight: 600; padding: 9px 10px; border-radius: 8px; cursor: pointer; text-align: left; }
+.sidebar nav .group-btn:hover { background: rgba(255, 255, 255, 0.07); }
+.sidebar nav .group-btn .gi { width: 20px; text-align: center; }
+.sidebar nav .group-btn .chev { font-size: 10px; color: #8fb0b0; transition: transform 0.15s; }
+.sidebar nav .menu-group.open .group-btn .chev { transform: rotate(90deg); }
+.sidebar nav .group-items { padding: 2px 0 6px 18px; border-left: 1px solid rgba(255, 255, 255, 0.12); margin-left: 19px; }
+.sidebar nav .group-items a { padding: 6px 10px; font-size: 13px; }
+.sidebar nav .group-items a.shortcut { color: #a9c6c6; font-size: 12.5px; }
+.sidebar nav .group-items a.shortcut::before { content: '↳ '; opacity: 0.6; }

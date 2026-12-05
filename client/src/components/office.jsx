@@ -81,3 +81,53 @@ export function Progress({ value }) {
   const v = Math.max(0, Math.min(100, Number(value) || 0));
   return <div className="progress" title={`${v}%`}><div style={{ width: v + '%' }} /></div>;
 }
+
+/** Quadro (kanban) genérico: arrastar o cartão muda o campo `field`. */
+export function Kanban({ entity, field, columns, params = {}, card, extraActions, reloadKey, newDefaults = {}, createLabel = '+ Novo(a)' }) {
+  const [rk, setRk] = useState(0);
+  const [editing, setEditing] = useState(null);
+  const [drag, setDrag] = useState(null);
+  const [over, setOver] = useState(null);
+  const [err, setErr] = useState(null);
+  const state = useLoad(() => data.list(entity, params), [entity, JSON.stringify(params), rk, reloadKey]);
+  async function move(id, value) {
+    try {
+      setErr(null);
+      await data.update(entity, id, { [field]: value });
+      setRk((x) => x + 1);
+    } catch (e) {
+      setErr(e.message);
+    }
+  }
+  return (
+    <div className="stack">
+      <div className="row"><button className="btn primary" onClick={() => setEditing(newDefaults)}>{createLabel}</button>{err && <span className="field-error">{err}</span>}</div>
+      <Loading state={state}>
+        {(rows) => (
+          <div className="kanban">
+            {columns.map(([k, label]) => {
+              const list = rows.filter((r) => r[field] === k);
+              return (
+                <div key={k} className={`kcol ${over === k ? 'over' : ''}`} onDragOver={(e) => { e.preventDefault(); setOver(k); }} onDragLeave={() => setOver(null)} onDrop={() => { setOver(null); if (drag) move(drag, k); }}>
+                  <div className="spread small"><strong>{label}</strong><span className="muted">{list.length}</span></div>
+                  {list.map((r) => (
+                    <div key={r.id} className="kcard" draggable onDragStart={() => setDrag(r.id)} onClick={() => setEditing(r)}>
+                      {card(r)}
+                      <div className="stack" style={{ marginTop: 6, gap: 6 }} onClick={(e) => e.stopPropagation()}>
+                        <select className="small" value={r[field]} onChange={(e) => move(r.id, e.target.value)} aria-label="Mover para">
+                          {columns.map(([c, l]) => <option key={c} value={c}>{l}</option>)}
+                        </select>
+                        {extraActions?.(r, () => setRk((x) => x + 1))}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </Loading>
+      {editing && <EntityForm entity={entity} initial={editing.id ? editing : null} fixed={editing.id ? {} : { ...params, ...editing }} onClose={() => setEditing(null)} onSaved={() => { setEditing(null); setRk((x) => x + 1); }} />}
+    </div>
+  );
+}

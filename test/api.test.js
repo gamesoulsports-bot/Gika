@@ -179,3 +179,34 @@ test('cofre guarda senha criptografada e registra visualização', async () => {
   assert.equal((await pro('GET', '/office/finance?month=2026-01')).status, 200);
   assert.equal((await pro('GET', '/office/overview')).status, 403);
 });
+
+test('pedido da Game Soul baixa e devolve estoque', async () => {
+  const p = (await admin('POST', '/data/gs_products', { name: 'Faixa elástica', price: 50, cost: 20, stock: 10, min_stock: 2 })).body;
+  const o = await admin('POST', '/data/gs_orders', { customer: 'Ana', channel: 'instagram', product_id: p.id, quantity: 3, total: 150 });
+  assert.equal(o.status, 201);
+  const stock = async () => (await admin('GET', `/data/gs_products/${p.id}`)).body.stock;
+  assert.equal(await stock(), 7);
+  await admin('PUT', `/data/gs_orders/${o.body.id}`, { quantity: 5 });
+  assert.equal(await stock(), 5);
+  await admin('PUT', `/data/gs_orders/${o.body.id}`, { status: 'cancelado' });
+  assert.equal(await stock(), 10);
+  await admin('PUT', `/data/gs_orders/${o.body.id}`, { status: 'pago' });
+  assert.equal(await stock(), 5);
+  await admin('DELETE', `/data/gs_orders/${o.body.id}`);
+  assert.equal(await stock(), 10);
+  const d = (await admin('GET', '/office/gamesoul')).body;
+  assert.equal(typeof d.kpis.revenue, 'number');
+});
+
+test('lead da GFIT vira assinante e entra na receita recorrente', async () => {
+  const l = (await admin('POST', '/data/gfit_leads', { name: 'Studio Move', stage: 'demonstracao' })).body;
+  const c = await admin('POST', `/office/gfit/leads/${l.id}/convert`, { status: 'ativo', amount: 89.9 });
+  assert.equal(c.status, 201);
+  assert.equal((await admin('POST', `/office/gfit/leads/${l.id}/convert`, {})).status, 400);
+  assert.equal((await admin('GET', `/data/gfit_leads/${l.id}`)).body.stage, 'fechado');
+  const d = (await admin('GET', '/office/gfit')).body;
+  assert.equal(d.kpis.active, 1);
+  assert.equal(d.kpis.mrr, 89.9);
+  await admin('PUT', `/data/gfit_customers/${c.body.id}`, { status: 'cancelado' });
+  assert.ok((await admin('GET', `/data/gfit_customers/${c.body.id}`)).body.canceled_at);
+});

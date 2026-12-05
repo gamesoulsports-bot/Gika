@@ -6,6 +6,8 @@
 export const MODULE_GROUPS = [
   ['escritorio', 'Escritório 360'],
   ['gika', 'Gika Treinadora'],
+  ['gfit', 'GFIT Trainer'],
+  ['gamesoul', 'Game Soul Sports'],
   ['sistema', 'Sistema'],
 ];
 
@@ -34,8 +36,24 @@ export const MODULES = [
   { key: 'evolucao', label: 'Acompanhamento e Evolução', path: '/evolucao', group: 'gika' },
   { key: 'comunicacao', label: 'Comunicação', path: '/comunicacao', group: 'gika' },
   { key: 'indicadores', label: 'Indicadores e Relatórios', path: '/indicadores', group: 'gika' },
+  // GFIT Trainer — plataforma para profissionais
+  { key: 'gfit', label: 'Painel GFIT', path: '/gfit', group: 'gfit' },
+  { key: 'gfit_clientes', label: 'Assinantes', path: '/gfit-assinantes', group: 'gfit' },
+  { key: 'gfit_comercial', label: 'Comercial (funil)', path: '/gfit-comercial', group: 'gfit' },
+  { key: 'gfit_produto', label: 'Produto e roadmap', path: '/gfit-produto', group: 'gfit' },
+  // Game Soul Sports — loja de produtos
+  { key: 'gamesoul', label: 'Painel Game Soul', path: '/gamesoul', group: 'gamesoul' },
+  { key: 'gs_pedidos', label: 'Pedidos', path: '/gamesoul-pedidos', group: 'gamesoul' },
+  { key: 'gs_produtos', label: 'Produtos e estoque', path: '/gamesoul-produtos', group: 'gamesoul' },
   { key: 'configuracoes', label: 'Configurações', path: '/configuracoes', group: 'sistema' },
 ];
+
+/** Atalhos dentro de cada seção do menu para telas do Escritório já filtradas pela empresa. */
+export const MENU_SHORTCUTS = {
+  gika: [['financeiro', 'Financeiro Gika', '/financeiro?empresa=gika'], ['marketing', 'Marketing Gika', '/marketing?empresa=gika']],
+  gfit: [['financeiro', 'Financeiro GFIT', '/financeiro?empresa=gfit'], ['marketing', 'Marketing GFIT', '/marketing?empresa=gfit'], ['tarefas', 'Tarefas GFIT', '/tarefas?empresa=gfit']],
+  gamesoul: [['financeiro', 'Financeiro Game Soul', '/financeiro?empresa=gamesoul'], ['marketing', 'Marketing Game Soul', '/marketing?empresa=gamesoul'], ['tarefas', 'Tarefas Game Soul', '/tarefas?empresa=gamesoul']],
+};
 
 export const BUSINESSES = [
   ['grupo', 'Grupo / Ecossistema'],
@@ -44,6 +62,10 @@ export const BUSINESSES = [
   ['gamesoul', 'Game Soul Sports'],
   ['pessoal', 'Pessoal'],
 ];
+export const GFIT_STAGES = [['novo', 'Novo lead'], ['qualificado', 'Qualificado'], ['demonstracao', 'Demonstração'], ['teste', 'Em teste grátis'], ['proposta', 'Plano apresentado'], ['fechado', 'Assinou'], ['perdido', 'Perdido']];
+export const ROADMAP_STATUS = [['backlog', 'Backlog'], ['planejado', 'Planejado'], ['fazendo', 'Em desenvolvimento'], ['testes', 'Em testes'], ['publicado', 'Publicado']];
+export const GS_CHANNELS = [['nuvemshop', 'Loja online (Nuvemshop)'], ['mercadolivre', 'Mercado Livre'], ['shopee', 'Shopee'], ['instagram', 'Instagram'], ['whatsapp', 'WhatsApp'], ['presencial', 'Presencial / evento'], ['outro', 'Outro']];
+export const GS_ORDER_STATUS = [['novo', 'Novo'], ['pago', 'Pago'], ['enviado', 'Enviado'], ['entregue', 'Entregue'], ['cancelado', 'Cancelado'], ['devolvido', 'Devolvido']];
 export const NOTE_AREAS = [
   ['geral', 'Geral'],
   ['operacional', 'Operacional'],
@@ -541,6 +563,88 @@ export const ENTITIES = {
       { name: 'area', label: 'Área', type: 'select', options: NOTE_AREAS, required: true, default: 'geral', list: true, filter: true },
       { name: 'title', label: 'Nome', type: 'text', required: true, list: true },
       { name: 'url', label: 'Endereço (URL)', type: 'url', required: true, list: true },
+      { name: 'notes', label: 'Observações', type: 'textarea' },
+    ],
+  },
+
+  // ---------------- GFIT Trainer ----------------
+  gfit_customers: {
+    label: 'Assinante', plural: 'Assinantes GFIT', module: 'gfit_clientes', title: 'name', order: "CASE status WHEN 'ativo' THEN 0 WHEN 'trial' THEN 1 WHEN 'inadimplente' THEN 2 ELSE 3 END, name",
+    fields: [
+      { name: 'name', label: 'Nome do profissional / empresa', type: 'text', required: true, list: true },
+      { name: 'email', label: 'E-mail', type: 'email', list: true },
+      { name: 'phone', label: 'Telefone', type: 'phone' },
+      { name: 'plan', label: 'Plano', type: 'select', options: [['mensal', 'Mensal'], ['trimestral', 'Trimestral'], ['semestral', 'Semestral'], ['anual', 'Anual']], default: 'mensal', required: true, list: true, filter: true },
+      { name: 'amount', label: 'Valor por mês (R$)', type: 'number', min: 0, list: true },
+      { name: 'status', label: 'Situação', type: 'select', options: [['trial', 'Em teste'], ['ativo', 'Ativo'], ['inadimplente', 'Inadimplente'], ['cancelado', 'Cancelado']], default: 'trial', required: true, list: true, filter: true },
+      { name: 'start_date', label: 'Início', type: 'date', default: 'today', list: true },
+      { name: 'renewal_date', label: 'Próxima renovação', type: 'date', list: true },
+      { name: 'students_count', label: 'Alunos na plataforma', type: 'number', min: 0 },
+      { name: 'source', label: 'Origem', type: 'select', options: SOURCES },
+      { name: 'canceled_at', label: 'Data do cancelamento', type: 'date', system: true },
+      { name: 'cancel_reason', label: 'Motivo do cancelamento', type: 'textarea' },
+      { name: 'notes', label: 'Observações', type: 'textarea' },
+    ],
+  },
+  gfit_leads: {
+    label: 'Lead GFIT', plural: 'Funil GFIT', module: 'gfit_comercial', title: 'name', order: 'id DESC',
+    fields: [
+      { name: 'name', label: 'Nome', type: 'text', required: true, list: true },
+      { name: 'company', label: 'Empresa / estúdio', type: 'text', list: true },
+      { name: 'phone', label: 'Telefone', type: 'phone', list: true },
+      { name: 'email', label: 'E-mail', type: 'email' },
+      { name: 'stage', label: 'Etapa', type: 'select', options: GFIT_STAGES, default: 'novo', required: true, list: true, filter: true },
+      { name: 'source', label: 'Origem', type: 'select', options: SOURCES, list: true },
+      { name: 'next_contact', label: 'Próximo contato', type: 'date', list: true },
+      { name: 'customer_id', label: 'Assinante gerado', type: 'ref', ref: 'gfit_customers', system: true },
+      { name: 'notes', label: 'Observações', type: 'textarea' },
+    ],
+  },
+  product_items: {
+    label: 'Item do roadmap', plural: 'Produto GFIT', module: 'gfit_produto', title: 'title', order: "CASE priority WHEN 'alta' THEN 0 WHEN 'media' THEN 1 ELSE 2 END, id DESC",
+    fields: [
+      { name: 'type', label: 'Tipo', type: 'select', options: [['funcionalidade', 'Funcionalidade'], ['melhoria', 'Melhoria'], ['bug', 'Bug'], ['ideia', 'Ideia']], default: 'funcionalidade', required: true, list: true, filter: true },
+      { name: 'title', label: 'Título', type: 'text', required: true, list: true },
+      { name: 'priority', label: 'Prioridade', type: 'select', options: [['alta', 'Alta'], ['media', 'Média'], ['baixa', 'Baixa']], default: 'media', required: true, list: true, filter: true },
+      { name: 'status', label: 'Situação', type: 'select', options: ROADMAP_STATUS, default: 'backlog', required: true, list: true, filter: true },
+      { name: 'platform', label: 'Plataforma', type: 'select', options: [['todas', 'Todas'], ['web', 'Web / painel'], ['android', 'Android'], ['ios', 'iOS']], default: 'todas', list: true },
+      { name: 'due_date', label: 'Previsão', type: 'date', list: true },
+      { name: 'responsible', label: 'Responsável', type: 'text' },
+      { name: 'description', label: 'Descrição', type: 'textarea' },
+    ],
+  },
+
+  // ---------------- Game Soul Sports ----------------
+  gs_products: {
+    label: 'Produto', plural: 'Produtos Game Soul', module: 'gs_produtos', title: 'name', order: 'name',
+    fields: [
+      { name: 'sku', label: 'Código (SKU)', type: 'text', list: true },
+      { name: 'name', label: 'Produto', type: 'text', required: true, list: true },
+      { name: 'category', label: 'Categoria', type: 'text', list: true },
+      { name: 'cost', label: 'Custo (R$)', type: 'number', min: 0, list: true },
+      { name: 'price', label: 'Preço de venda (R$)', type: 'number', min: 0, required: true, list: true },
+      { name: 'stock', label: 'Estoque', type: 'number', default: 0, list: true },
+      { name: 'min_stock', label: 'Estoque mínimo', type: 'number', min: 0, default: 0 },
+      { name: 'status', label: 'Situação', type: 'select', options: [['ativo', 'Ativo'], ['inativo', 'Inativo']], default: 'ativo', required: true, list: true, filter: true },
+      { name: 'supplier', label: 'Fornecedor', type: 'text' },
+      { name: 'link', label: 'Link do anúncio', type: 'url' },
+      { name: 'notes', label: 'Observações', type: 'textarea' },
+    ],
+  },
+  gs_orders: {
+    label: 'Pedido', plural: 'Pedidos Game Soul', module: 'gs_pedidos', title: 'customer', order: 'date DESC, id DESC',
+    fields: [
+      { name: 'date', label: 'Data', type: 'date', required: true, default: 'today', list: true },
+      { name: 'customer', label: 'Cliente', type: 'text', required: true, list: true },
+      { name: 'phone', label: 'Telefone', type: 'phone' },
+      { name: 'channel', label: 'Canal', type: 'select', options: GS_CHANNELS, required: true, default: 'nuvemshop', list: true, filter: true },
+      { name: 'product_id', label: 'Produto', type: 'ref', ref: 'gs_products', required: true, list: true },
+      { name: 'quantity', label: 'Quantidade', type: 'number', min: 1, required: true, default: 1, list: true },
+      { name: 'total', label: 'Valor total (R$)', type: 'number', min: 0, required: true, list: true },
+      { name: 'shipping', label: 'Frete (R$)', type: 'number', min: 0 },
+      { name: 'fees', label: 'Taxas do canal (R$)', type: 'number', min: 0 },
+      { name: 'status', label: 'Situação', type: 'select', options: GS_ORDER_STATUS, default: 'novo', required: true, list: true, filter: true },
+      { name: 'tracking', label: 'Código de rastreio', type: 'text' },
       { name: 'notes', label: 'Observações', type: 'textarea' },
     ],
   },

@@ -1,6 +1,6 @@
 import express from 'express';
 import { db, audit } from '../db.js';
-import { HttpError, today } from '../crud.js';
+import { HttpError, today, create, update } from '../crud.js';
 import { requireModule, canAccess } from '../auth.js';
 import { BUSINESSES } from '../../shared/schema.js';
 
@@ -125,8 +125,104 @@ r.get('/overview', requireModule('ceo'), (req, res) => {
       open_leads: db.prepare(`SELECT COUNT(*) c FROM leads WHERE stage NOT IN ('fechado','perdido')`).get().c,
     };
   }
+  if (canAccess(u, 'gfit')) {
+    const a = db.prepare(`SELECT COUNT(*) c, SUM(COALESCE(amount,0)) mrr FROM gfit_customers WHERE status = 'ativo'`).get();
+    out.gfit = { active: a.c, mrr: round(a.mrr), trial: db.prepare(`SELECT COUNT(*) c FROM gfit_customers WHERE status = 'trial'`).get().c };
+  }
+  if (canAccess(u, 'gamesoul')) {
+    const o = db.prepare(`SELECT COUNT(*) c, SUM(total) v FROM gs_orders WHERE substr(date,1,7) = ? AND status NOT IN ('cancelado','devolvido')`).get(month);
+    out.gamesoul = { orders: o.c, revenue: round(o.v), to_ship: db.prepare(`SELECT COUNT(*) c FROM gs_orders WHERE status IN ('novo','pago')`).get().c };
+  }
   out.kpis = db.prepare(`SELECT business, metric, value, target, unit, month FROM business_kpis WHERE month = (SELECT MAX(month) FROM business_kpis k2 WHERE k2.business = business_kpis.business AND k2.metric = business_kpis.metric) ORDER BY business, metric`).all();
   res.json(out);
+});
+
+// ---------- GFIT Trainer ----------
+const MONTHS_IN_PLAN = { mensal: 1, trimestral: 3, semestral: 6, anual: 12 };
+r.get('/gfit', requireModule('gfit'), (req, res) => {
+  const t = today();
+  const month = monthOf(t);
+  const customers = db.prepare('SELECT * FROM gfit_customers').all();
+  const active = customers.filter((c) => c.status === 'ativo');
+  const mrr = round(active.reduce((a, c) => a + (Number(c.amount) || 0), 0));
+  const leads = db.prepare(`SELECT stage, COUNT(*) c FROM gfit_leads GROUP BY stage`).all();
+  const roadmap = db.prepare(`SELECT status, COUNT(*) c FROM product_items GROUP BY status`).all();
+  const openBugs = db.prepare(`SELECT COUNT(*) c FROM product_items WHERE type = 'bug' AND status <> 'publicado'`).get().c;
+  const series = Array.from({ length: 6 }, (_, i) => shiftMonth(month, i - 5)).map((m) => ({
+    month: m,
+    novos: customers.filter((c) => (c.start_date || '').slice(0, 7) === m).length,
+    cancelados: customers.filter((c) => (c.canceled_at || '').slice(0, 7) === m).length,
+  }));
+  const startOfMonthActive = customers.filter((c) => (c.start_date || '') < `${month}-01` && (!c.canceled_at || c.canceled_at >= `${month}-01`)).length;
+  const canceledMonth = series[5].cancelados;
+  res.json({
+    month,
+    kpis: {
+      active: active.length,
+      trial: customers.filter((c) => c.status === 'trial').length,
+      overdue: customers.filter((c) => c.status === 'inadimplente').length,
+      mrr,
+      arr: round(mrr * 12),
+      ticket: active.length ? round(mrr / active.length) : 0,
+      new_month: series[5].novos,
+      canceled_month: canceledMonth,
+      churn: startOfMonthActive ? round((canceledMonth / startOfMonthActive) * 100) : 0,
+      students: active.reduce((a, c) => a + (Number(c.students_count) || 0), 0),
+      open_leads: leads.filter((l) => !['fechado', 'perdido'].includes(l.stage)).reduce((a, l) => a + l.c, 0),
+      open_bugs: openBugs,
+    },
+    renewals: db.prepare(`SELECT id, name, plan, amount, renewal_date FROM gfit_customers WHERE status IN ('ativo','inadimplente') AND renewal_date IS NOT NULL AND renewal_date <= ? ORDER BY renewal_date`).all(shiftDays(t, 15)),
+    followups: db.prepare(`SELECT id, name, company, stage, next_contact FROM gfit_leads WHERE stage NOT IN ('fechado','perdido') AND next_contact IS NOT NULL AND next_contact <= ? ORDER BY next_contact`).all(shiftDays(t, 3)),
+    leads,
+    roadmap,
+    series,
+    plans: Object.keys(MONTHS_IN_PLAN).map((p) => ({ plan: p, c: active.filter((c) => c.plan === p).length })),
+    finance: canAccess(req.user, 'financeiro') ? financeSummary(month, 'gfit').totals : null,
+  });
+});
+r.post('/gfit/leads/:id/convert', requireModule('gfit_comercial'), requireModule('gfit_clientes'), (req, res) => {
+  const lead = db.prepare('SELECT * FROM gfit_leads WHERE id = ?').get(Number(req.params.id));
+  if (!lead) throw new HttpError(404, 'Lead não encontrado.');
+  if (lead.customer_id) throw new HttpError(400, 'Este lead já virou assinante.');
+  const customer = db.transaction(() => {
+    const c = create('gfit_customers', { name: lead.company ? `${lead.name} (${lead.company})` : lead.name, email: lead.email, phone: lead.phone, source: lead.source, status: req.body?.status || 'trial', plan: req.body?.plan || 'mensal', amount: req.body?.amount, notes: lead.notes }, req.user);
+    update('gfit_leads', lead.id, { stage: 'fechado', customer_id: c.id }, req.user, { includeSystem: true, summary: 'Lead GFIT convertido em assinante' });
+    return c;
+  })();
+  res.status(201).json(customer);
+});
+
+// ---------- Game Soul Sports ----------
+r.get('/gamesoul', requireModule('gamesoul'), (req, res) => {
+  const month = validMonth(monthOf(req.query.month));
+  const valid = `status NOT IN ('cancelado','devolvido')`;
+  const tot = db.prepare(`SELECT COUNT(*) c, SUM(total) total, SUM(COALESCE(shipping,0)) ship, SUM(COALESCE(fees,0)) fees, SUM(quantity) items FROM gs_orders WHERE substr(date,1,7) = ? AND ${valid}`).get(month);
+  const cmv = db.prepare(`SELECT SUM(o.quantity * COALESCE(p.cost,0)) v FROM gs_orders o JOIN gs_products p ON p.id = o.product_id WHERE substr(o.date,1,7) = ? AND o.${valid}`).get(month).v || 0;
+  const revenue = round(tot.total);
+  const months = Array.from({ length: 6 }, (_, i) => shiftMonth(month, i - 5));
+  const sRows = db.prepare(`SELECT substr(date,1,7) m, COUNT(*) c, SUM(total) v FROM gs_orders WHERE substr(date,1,7) BETWEEN ? AND ? AND ${valid} GROUP BY m`).all(months[0], months[5]);
+  res.json({
+    month,
+    kpis: {
+      orders: tot.c,
+      revenue,
+      ticket: tot.c ? round(revenue / tot.c) : 0,
+      items: tot.items || 0,
+      gross_profit: round(revenue - cmv - (tot.fees || 0) - (tot.ship || 0)),
+      margin: revenue ? round(((revenue - cmv - (tot.fees || 0) - (tot.ship || 0)) / revenue) * 100) : 0,
+      to_ship: db.prepare(`SELECT COUNT(*) c FROM gs_orders WHERE status IN ('novo','pago')`).get().c,
+      low_stock: db.prepare(`SELECT COUNT(*) c FROM gs_products WHERE status = 'ativo' AND COALESCE(stock,0) <= COALESCE(min_stock,0)`).get().c,
+    },
+    series: months.map((m) => {
+      const x = sRows.find((s) => s.m === m) || {};
+      return { month: m, orders: x.c || 0, revenue: round(x.v) };
+    }),
+    byChannel: db.prepare(`SELECT channel, COUNT(*) c, SUM(total) v FROM gs_orders WHERE substr(date,1,7) = ? AND ${valid} GROUP BY channel ORDER BY v DESC`).all(month).map((x) => ({ ...x, v: round(x.v) })),
+    topProducts: db.prepare(`SELECT p.id, p.name, SUM(o.quantity) q, SUM(o.total) v FROM gs_orders o JOIN gs_products p ON p.id = o.product_id WHERE substr(o.date,1,7) = ? AND o.${valid} GROUP BY p.id ORDER BY q DESC LIMIT 8`).all(month).map((x) => ({ ...x, v: round(x.v) })),
+    lowStock: db.prepare(`SELECT id, name, sku, stock, min_stock FROM gs_products WHERE status = 'ativo' AND COALESCE(stock,0) <= COALESCE(min_stock,0) ORDER BY stock`).all(),
+    toShip: db.prepare(`SELECT o.id, o.date, o.customer, o.status, o.channel, p.name product FROM gs_orders o LEFT JOIN gs_products p ON p.id = o.product_id WHERE o.status IN ('novo','pago') ORDER BY o.date`).all(),
+    finance: canAccess(req.user, 'financeiro') ? financeSummary(month, 'gamesoul').totals : null,
+  });
 });
 
 export default r;

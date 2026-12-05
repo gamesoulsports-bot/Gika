@@ -42,6 +42,8 @@ export default function Ceo() {
               )}
               {d.tasks && <Kpi label="Tarefas pendentes" value={d.tasks.pending} sub={d.tasks.overdue.length ? `${d.tasks.overdue.length} atrasada(s)` : 'nenhuma atrasada'} tone={d.tasks.overdue.length ? 'danger' : ''} onClick={() => nav('/tarefas')} />}
               {d.gika && <Kpi label="Alunos ativos (Gika)" value={d.gika.active_students} sub={`${d.gika.open_leads} lead(s) em aberto`} onClick={() => nav('/gika')} />}
+              {d.gfit && <Kpi label="GFIT — receita recorrente" value={money(d.gfit.mrr)} sub={`${d.gfit.active} assinante(s) · ${d.gfit.trial} em teste`} onClick={() => nav('/gfit')} />}
+              {d.gamesoul && <Kpi label="Game Soul — vendas do mês" value={money(d.gamesoul.revenue)} sub={`${d.gamesoul.orders} pedido(s) · ${d.gamesoul.to_ship} a enviar`} onClick={() => nav('/gamesoul')} />}
             </div>
 
             {d.finance && (

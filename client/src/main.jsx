@@ -1,7 +1,7 @@
 import { StrictMode, useEffect, useState, lazy, Suspense } from 'react';
 import { createRoot } from 'react-dom/client';
-import { BrowserRouter, NavLink, Navigate, Route, Routes, useLocation } from 'react-router-dom';
-import { MODULES, MODULE_GROUPS, ROLES } from '@shared/schema.js';
+import { BrowserRouter, Link, NavLink, Navigate, Route, Routes, useLocation } from 'react-router-dom';
+import { MENU_SHORTCUTS, MODULES, MODULE_GROUPS, ROLES } from '@shared/schema.js';
 import { api, setUnauthorizedHandler } from './api.js';
 import { ToastProvider } from './components/ui.jsx';
 import Login from './pages/Login.jsx';
@@ -18,6 +18,13 @@ const pages = {
   cultura: lazy(() => import('./pages/office/Culture.jsx')),
   estrategia: lazy(() => import('./pages/office/Strategy.jsx')),
   acessos: lazy(() => import('./pages/office/Vault.jsx')),
+  gfit: lazy(() => import('./pages/gfit/GfitDashboard.jsx')),
+  gfit_clientes: lazy(() => import('./pages/gfit/GfitCustomers.jsx')),
+  gfit_comercial: lazy(() => import('./pages/gfit/GfitSales.jsx')),
+  gfit_produto: lazy(() => import('./pages/gfit/GfitProduct.jsx')),
+  gamesoul: lazy(() => import('./pages/gamesoul/GsDashboard.jsx')),
+  gs_pedidos: lazy(() => import('./pages/gamesoul/GsOrders.jsx')),
+  gs_produtos: lazy(() => import('./pages/gamesoul/GsProducts.jsx')),
   dashboard: lazy(() => import('./pages/Dashboard.jsx')),
   crm: lazy(() => import('./pages/Crm.jsx')),
   alunos: lazy(() => import('./pages/Students.jsx')),
@@ -38,6 +45,8 @@ const StudentArea = lazy(() => import('./pages/StudentArea.jsx'));
 const Account = lazy(() => import('./pages/Account.jsx'));
 
 
+const GROUP_ICON = { escritorio: '🏢', gika: '💪', gfit: '📱', gamesoul: '🛒', sistema: '⚙️' };
+
 function Shell({ user, logout }) {
   const [open, setOpen] = useState(false);
   const loc = useLocation();
@@ -49,7 +58,18 @@ function Shell({ user, logout }) {
   }, [dark]);
   const toggleDark = () => setDark((d) => !d);
   const allowed = MODULES.filter((m) => can(user, m.key));
-  const current = MODULES.find((m) => (m.path === '/' ? loc.pathname === '/' : loc.pathname.startsWith(m.path)));
+  const shortcutGroup = Object.entries(MENU_SHORTCUTS).find(([, list]) => list.some(([, , to]) => to === loc.pathname + loc.search))?.[0];
+  const routeGroup = MODULES.find((m) => (m.path === '/' ? loc.pathname === '/' : loc.pathname === m.path || loc.pathname.startsWith(m.path + '/')))?.group;
+  const currentGroup = shortcutGroup || routeGroup;
+  const [openGroups, setOpenGroups] = useState(() => {
+    try { return JSON.parse(localStorage.getItem('gika_menu') || '{}'); } catch { return {}; }
+  });
+  const toggleGroup = (g, v) => setOpenGroups((o) => {
+    const n = { ...o, [g]: v };
+    localStorage.setItem('gika_menu', JSON.stringify(n));
+    return n;
+  });
+  const current = MODULES.find((m) => (m.path === '/' ? loc.pathname === '/' : loc.pathname === m.path || loc.pathname.startsWith(m.path + '/')));
   return (
     <div className="layout">
       <aside className={`sidebar ${open ? 'open' : ''}`}>
@@ -57,13 +77,24 @@ function Shell({ user, logout }) {
         <nav aria-label="Módulos">
           {MODULE_GROUPS.map(([g, glabel]) => {
             const items = allowed.filter((m) => m.group === g);
-            if (!items.length) return null;
+            const shortcuts = (MENU_SHORTCUTS[g] || []).filter(([mod]) => can(user, mod));
+            if (!items.length && !shortcuts.length) return null;
+            const isOpen = openGroups[g] ?? g === currentGroup;
             return (
-              <div key={g}>
-                <div className="group">{glabel}</div>
-                {items.map((m) => (
-                  <NavLink key={m.key} to={m.path} end={m.path === '/'}>{m.label}</NavLink>
-                ))}
+              <div key={g} className={`menu-group ${isOpen ? 'open' : ''}`}>
+                <button className="group-btn" onClick={() => toggleGroup(g, !isOpen)} aria-expanded={isOpen}>
+                  <span className="gi">{GROUP_ICON[g]}</span><span className="grow">{glabel}</span><span className="chev">▸</span>
+                </button>
+                {isOpen && (
+                  <div className="group-items">
+                    {items.map((m) => (
+                      <NavLink key={m.key} to={m.path} end={m.path === '/'} className={({ isActive }) => (isActive && !shortcutGroup ? 'active' : '')}>{m.label}</NavLink>
+                    ))}
+                    {shortcuts.map(([mod, label, to]) => (
+                      <Link key={to} to={to} className={`shortcut ${loc.pathname + loc.search === to ? 'active' : ''}`}>{label}</Link>
+                    ))}
+                  </div>
+                )}
               </div>
             );
           })}

@@ -219,6 +219,9 @@ const hooks = {
       if (stage !== 'fechado' && before?.closed_at) data.closed_at = null;
     }
   },
+  gfit_customers(data, before) {
+    if (data.status && data.status !== before?.status) data.canceled_at = data.status === 'cancelado' ? before?.canceled_at || today() : null;
+  },
   students(data, before) {
     if (data.status && data.status !== before?.status) {
       if (['inativo', 'arquivado'].includes(data.status)) data.inactive_since = before?.inactive_since || today();
@@ -227,7 +230,21 @@ const hooks = {
   },
 };
 
-export function create(entityName, body, user, { includeSystem = false } = {}) {
+// Regras executadas depois de gravar (ex.: baixa de estoque dos pedidos).
+const stockEffect = (o) => (o && !['cancelado', 'devolvido'].includes(o.status) ? Number(o.quantity) || 0 : 0);
+const afterHooks = {
+  gs_orders(before, after) {
+    const move = db.prepare('UPDATE gs_products SET stock = COALESCE(stock, 0) + ?, updated_at = datetime(\'now\') WHERE id = ?');
+    if (before?.product_id) move.run(stockEffect(before), before.product_id);
+    if (after?.product_id) move.run(-stockEffect(after), after.product_id);
+  },
+};
+
+export function create(entityName, body, user, opts) {
+  return db.transaction(() => createRow(entityName, body, user, opts))();
+}
+
+function createRow(entityName, body, user, { includeSystem = false } = {}) {
   const { data, errors } = validate(entityName, body, { includeSystem });
   if (Object.keys(errors).length) throw new HttpError(400, 'Verifique os campos destacados.', errors);
   hooks[entityName]?.(data, null);
@@ -236,11 +253,16 @@ export function create(entityName, body, user, { includeSystem = false } = {}) {
     .prepare(`INSERT INTO ${entityName} (${cols.map((c) => `"${c}"`).join(',')}) VALUES (${cols.map(() => '?').join(',')})`)
     .run(...cols.map((c) => data[c]));
   const row = getOne(entityName, info.lastInsertRowid);
+  afterHooks[entityName]?.(null, row);
   audit({ user, entity: entityName, entityId: row.id, studentId: studentIdOf(entityName, row), action: 'create', summary: `${ENTITIES[entityName].label} criado(a)`, after: row });
   return row;
 }
 
-export function update(entityName, id, body, user, { includeSystem = false, summary } = {}) {
+export function update(entityName, id, body, user, opts) {
+  return db.transaction(() => updateRow(entityName, id, body, user, opts))();
+}
+
+function updateRow(entityName, id, body, user, { includeSystem = false, summary } = {}) {
   const before = db.prepare(`SELECT * FROM ${entityName} WHERE id = ?`).get(id);
   if (!before) throw new HttpError(404, 'Registro não encontrado.');
   const { data, errors } = validate(entityName, body, { partial: true, includeSystem });
@@ -251,6 +273,7 @@ export function update(entityName, id, body, user, { includeSystem = false, summ
     db.prepare(`UPDATE ${entityName} SET ${cols.map((c) => `"${c}" = ?`).join(', ')}, updated_at = datetime('now') WHERE id = ?`).run(...cols.map((c) => data[c]), id);
   }
   const after = getOne(entityName, id);
+  afterHooks[entityName]?.(before, after);
   const changed = cols.filter((c) => String(before[c] ?? '') !== String(data[c] ?? ''));
   if (changed.length) {
     const labels = changed.map((c) => ENTITIES[entityName].fields.find((f) => f.name === c)?.label || c);
@@ -271,7 +294,10 @@ export function update(entityName, id, body, user, { includeSystem = false, summ
 export function remove(entityName, id, user) {
   const before = getOne(entityName, id);
   if (!before) throw new HttpError(404, 'Registro não encontrado.');
-  db.prepare(`DELETE FROM ${entityName} WHERE id = ?`).run(id);
+  db.transaction(() => {
+    db.prepare(`DELETE FROM ${entityName} WHERE id = ?`).run(id);
+    afterHooks[entityName]?.(before, null);
+  })();
   audit({ user, entity: entityName, entityId: id, studentId: studentIdOf(entityName, before), action: 'delete', summary: `${ENTITIES[entityName].label} excluído(a)`, before });
 }
 
