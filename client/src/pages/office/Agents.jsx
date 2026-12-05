@@ -3,8 +3,9 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 import { api, brDateTime } from '../../api.js';
 import { Loading, Modal, PageHead, useLoad, useToast } from '../../components/ui.jsx';
 import { AuthCtx } from '../../auth.js';
+import { DraftCard, useMsgStatus } from '../../components/Messaging.jsx';
 
-const TOOL_LABEL = { listar_registros: 'consultando cadastros', resumir_registros: 'calculando totais', criar_tarefa: 'criando tarefa', agendar_compromisso: 'agendando', criar_anotacao: 'salvando anotação', criar_registro: 'registrando', atualizar_registro: 'atualizando' };
+const TOOL_LABEL = { listar_registros: 'consultando cadastros', resumir_registros: 'calculando totais', criar_tarefa: 'criando tarefa', agendar_compromisso: 'agendando', criar_anotacao: 'salvando anotação', criar_registro: 'registrando', atualizar_registro: 'atualizando', preparar_mensagem: 'escrevendo mensagem' };
 
 // Markdown simples e seguro (sem HTML): títulos, listas, negrito.
 function inline(text) {
@@ -92,6 +93,7 @@ export default function Agents() {
   const nav = useNavigate();
   const [params, setParams] = useSearchParams();
   const st = useLoad(() => api('/agentes'), []);
+  const ms = useMsgStatus();
   const [agentKey, setAgentKey] = useState(params.get('agente') || 'secretaria');
   const [chatId, setChatId] = useState(null);
   const [msgs, setMsgs] = useState([]);
@@ -128,7 +130,7 @@ export default function Agents() {
         if (ev === 'step') { tools.add(d.tool); setBusy(`${TOOL_LABEL[d.tool] || 'trabalhando'}…`); }
         if (ev === 'done') {
           setChatId(d.chatId);
-          setMsgs((m) => [...m, { role: 'assistant', text: d.text, tools: [...tools] }]);
+          setMsgs((m) => [...m, { role: 'assistant', text: d.text, tools: [...tools], drafts: d.drafts }]);
           if (d.created?.length) toast(`Criado: ${d.created.map((c) => `${c.kind} "${c.title}"`).join(', ')}.`);
         }
         if (ev === 'error') throw new Error(d.message);
@@ -192,6 +194,7 @@ export default function Agents() {
                   {msgs.map((m, i) => (
                     <div key={i} className={`agent-msg ${m.role}`}>
                       {m.role === 'assistant' ? <Rich text={m.text} /> : <div className="pre">{m.text}</div>}
+                      {m.drafts?.map((dr, j) => <DraftCard key={j} draft={dr} connected={ms.data} />)}
                       {m.tools?.length > 0 && <div className="small muted" style={{ marginTop: 6 }}>Consultou: {m.tools.map((t) => TOOL_LABEL[t] || t).join(', ')}</div>}
                       {m.role === 'assistant' && (m.tools?.includes('criar_tarefa') || m.tools?.includes('agendar_compromisso')) && (
                         <div className="row" style={{ marginTop: 6 }}>

@@ -9,6 +9,8 @@ import { requireRole, hashPassword, validatePassword, publicUser } from '../auth
 import { MODULES, ENTITIES } from '../../shared/schema.js';
 import { exportRows, toXlsx } from '../spreadsheet.js';
 import { importEscritorio, DEFAULT_SOURCE } from '../importers/escritorio.js';
+import { status as msgStatus } from '../messaging.js';
+import { aiStatus } from '../agents.js';
 
 const r = express.Router();
 r.use(requireRole('admin'));
@@ -200,9 +202,11 @@ r.post('/import/escritorio', async (req, res) => {
 
 // ---------- Integrações (somente estado real; nada é simulado) ----------
 r.get('/integrations', (req, res) => {
+  const m = msgStatus();
   res.json([
-    { key: 'whatsapp', name: 'WhatsApp Business (Cloud API)', connected: false, env: ['WHATSAPP_TOKEN', 'WHATSAPP_PHONE_ID'], note: 'Não conectado. As mensagens podem ser copiadas a partir dos modelos ou abertas no WhatsApp pelo link do número.' },
-    { key: 'email', name: 'E-mail (SMTP)', connected: false, env: ['SMTP_HOST', 'SMTP_USER', 'SMTP_PASS'], note: 'Não conectado. Os modelos podem ser abertos no seu aplicativo de e-mail.' },
+    { key: 'whatsapp', name: 'WhatsApp Business (API oficial)', connected: m.whatsapp.connected, note: m.whatsapp.connected ? 'Envio e recebimento de mensagens pelo sistema. Configure em Comunicação → Integrações.' : 'Não conectado. Configure em Comunicação → Integrações.' },
+    { key: 'email', name: 'E-mail (SMTP)', connected: m.email.connected, note: m.email.connected ? `Enviando como ${m.email.from}.` : 'Não conectado. Configure em Comunicação → Integrações.' },
+    { key: 'ia', name: 'IA dos agentes (Anthropic)', connected: aiStatus().configured, note: 'Configure em Escritório → Agentes de IA.' },
     { key: 'gfit', name: 'GFIT Trainer', connected: false, env: [], note: 'Integração prevista via API REST (/api). Os dados da Gika Treinadora ficam em banco próprio e isolado.' },
   ]);
 });

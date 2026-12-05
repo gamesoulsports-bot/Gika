@@ -372,3 +372,70 @@ test('Secretária Pessoal: agenda compromisso e salva anotação', async () => {
   assert.equal(ev.type, 'compromisso');
   await admin('PUT', '/agentes/key', { key: '' });
 });
+
+test('WhatsApp e e-mail: configuração, envio, webhook e caixa de mensagens', async () => {
+  const msg = await import('../server/messaging.js');
+  const crypto = await import('node:crypto');
+  const sent = [];
+  msg._setTestDoubles({
+    fetch: async (url, opts) => { sent.push({ url, body: JSON.parse(opts.body), auth: opts.headers.Authorization }); return { ok: true, json: async () => ({ messages: [{ id: 'wamid.OUT1' }] }) }; },
+    transport: () => ({ sendMail: async (m) => { sent.push({ mail: m }); return { messageId: '<x@y>' }; } }),
+  });
+  // Sem configuração: erro claro.
+  assert.equal((await admin('POST', '/mensagens/send', { channel: 'whatsapp', to: '11999998888', text: 'Oi' })).status, 400);
+  // Configura (token não volta para a tela).
+  const cfg = await admin('PUT', '/mensagens/config', { whatsapp: { token: 'EAAGtoken', phoneId: '1234567890', appSecret: 'segredo' }, email: { host: 'smtp.example.com', port: 465, user: 'contato@example.com', pass: 'senha', fromName: 'Gika' } });
+  assert.equal(cfg.status, 200);
+  assert.equal(cfg.body.whatsapp.connected, true);
+  assert.equal(JSON.stringify(cfg.body).includes('EAAGtoken'), false);
+  // Salvar de novo sem token mantém o token.
+  await admin('PUT', '/mensagens/config', { whatsapp: { phoneId: '1234567890' } });
+  const status = (await admin('GET', '/mensagens/status')).body;
+  assert.equal(status.whatsapp.connected, true);
+  assert.ok(status.whatsapp.verifyToken.length > 10);
+
+  const wa = await admin('POST', '/mensagens/send', { channel: 'whatsapp', to: '(11) 99999-8888', text: 'Olá!' });
+  assert.equal(wa.status, 200);
+  assert.equal(sent[0].url, 'https://graph.facebook.com/v21.0/1234567890/messages');
+  assert.equal(sent[0].body.to, '5511999998888');
+  assert.equal(sent[0].auth, 'Bearer EAAGtoken');
+  const em = await admin('POST', '/mensagens/send', { channel: 'email', to: 'cliente@example.com', subject: 'Teste', text: 'Corpo' });
+  assert.equal(em.status, 200);
+  assert.deepEqual(sent[1].mail.from, { name: 'Gika', address: 'contato@example.com' });
+
+  // Webhook: verificação e mensagem recebida com assinatura válida.
+  const v = await fetch(`${base}/whatsapp/webhook?hub.mode=subscribe&hub.verify_token=${status.whatsapp.verifyToken}&hub.challenge=abc`);
+  assert.equal(await v.text(), 'abc');
+  assert.equal((await fetch(`${base}/whatsapp/webhook?hub.mode=subscribe&hub.verify_token=errado&hub.challenge=abc`)).status, 403);
+  const payload = JSON.stringify({ entry: [{ changes: [{ value: { contacts: [{ wa_id: '5511999998888', profile: { name: 'Maria' } }], messages: [{ id: 'wamid.IN1', from: '5511999998888', type: 'text', text: { body: 'Quero saber os planos' } }], statuses: [{ id: 'wamid.OUT1', status: 'read' }] } }] }] });
+  const sig = 'sha256=' + crypto.createHmac('sha256', 'segredo').update(payload).digest('hex');
+  assert.equal((await fetch(`${base}/whatsapp/webhook`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Hub-Signature-256': 'sha256=00' }, body: payload })).status, 401);
+  assert.equal((await fetch(`${base}/whatsapp/webhook`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Hub-Signature-256': sig }, body: payload })).status, 200);
+  const inbox = (await admin('GET', '/mensagens/inbox')).body;
+  const inMsg = inbox.find((m) => m.direction === 'in');
+  assert.equal(inMsg.body, 'Quero saber os planos');
+  assert.equal(inMsg.contact_name, 'Maria');
+  assert.equal(inbox.find((m) => m.external_id === 'wamid.OUT1').status, 'lido');
+  assert.equal((await admin('GET', '/mensagens/status')).body.unread, 1);
+  await admin('POST', '/mensagens/read', { channel: 'whatsapp', contact: '5511999998888' });
+  assert.equal((await admin('GET', '/mensagens/status')).body.unread, 0);
+  await admin('PUT', '/mensagens/config', { whatsapp: { disconnect: true }, email: { disconnect: true } });
+  assert.equal((await admin('GET', '/mensagens/status')).body.whatsapp.connected, false);
+});
+
+test('Agente prepara mensagem para revisão (não envia sozinho)', async () => {
+  const agents = await import('../server/agents.js');
+  let n = 0;
+  agents.setClientFactory(() => ({ beta: { messages: { create: async () => (++n === 1
+    ? { stop_reason: 'tool_use', content: [{ type: 'tool_use', id: 'm', name: 'preparar_mensagem', input: { canal: 'whatsapp', para: '11988887777', nome: 'Ana', texto: 'Oi Ana!' } }] }
+    : { stop_reason: 'end_turn', content: [{ type: 'text', text: 'Mensagem pronta.' }] }) } } }));
+  await admin('PUT', '/agentes/key', { key: 'sk-ant-api03-' + 'z'.repeat(40) });
+  const before = (await admin('GET', '/mensagens/inbox')).body.length;
+  const res = await fetch(base + '/agentes/comercial/ask', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'gika', cookie: admin.cookie() }, body: JSON.stringify({ text: 'Mande um oi para a Ana' }) });
+  const done = JSON.parse((await res.text()).match(/event: done\ndata: (.*)/)[1]);
+  assert.equal(done.drafts[0].to, '11988887777');
+  assert.equal((await admin('GET', '/mensagens/inbox')).body.length, before);
+  const chat = await admin('GET', `/agentes/chats/${done.chatId}`);
+  assert.equal(chat.body.messages[1].drafts[0].text, 'Oi Ana!');
+  await admin('PUT', '/agentes/key', { key: '' });
+});

@@ -65,13 +65,14 @@ r.post('/:agent/ask', async (req, res) => {
   send('start', { chatId });
   const ctx = {
     created: [],
+    drafts: [],
     list: (name, q) => list(name, q),
     create: (name, body) => create(name, body, req.user),
     update: (name, id, body) => update(name, id, body, req.user),
   };
   try {
     const out = await runAgent({ agent, user: req.user, chatId, text, ctx, onStep: (tool) => send('step', { tool }) });
-    send('done', { chatId, text: out.text, created: out.created });
+    send('done', { chatId, text: out.text, created: out.created, drafts: out.drafts });
   } catch (e) {
     send('error', { chatId, message: e.status ? e.message : 'Erro inesperado ao falar com o agente.' });
     if (!e.status) console.error('Agente', e);

@@ -15,6 +15,8 @@ import vaultRoutes from './routes/vault.js';
 import officeRoutes from './routes/office.js';
 import calendarRoutes from './routes/calendar.js';
 import agentRoutes from './routes/agents.js';
+import messagingRoutes from './routes/messaging.js';
+import { verifyWebhook, validSignature, receiveWebhook } from './messaging.js';
 import { userByToken, buildIcs } from './calendar.js';
 import { canAccess, publicUser } from './auth.js';
 
@@ -35,7 +37,18 @@ export function createApp() {
     })
   );
   app.use(cookieParser());
-  app.use(express.json({ limit: '2mb' }));
+  app.use(express.json({ limit: '2mb', verify: (req, res, buf) => { if (req.originalUrl.startsWith('/api/whatsapp/webhook')) req.rawBody = buf; } }));
+
+  // Webhook do WhatsApp Business (chamado pela Meta, sem cookie e sem cabeçalho anti-CSRF; validado pela assinatura).
+  app.get('/api/whatsapp/webhook', (req, res) => {
+    const challenge = verifyWebhook(req.query);
+    return challenge !== null ? res.type('text/plain').send(challenge) : res.sendStatus(403);
+  });
+  app.post('/api/whatsapp/webhook', (req, res) => {
+    if (!validSignature(req.rawBody, req.get('X-Hub-Signature-256'))) return res.sendStatus(401);
+    try { receiveWebhook(req.body); } catch (e) { console.error('Webhook WhatsApp', e); }
+    res.sendStatus(200);
+  });
 
   // Proteção CSRF complementar ao cookie SameSite: escritas exigem o cabeçalho enviado pelo cliente.
   app.use('/api', (req, res, next) => {
@@ -63,6 +76,7 @@ export function createApp() {
   app.use('/api/documents', documentRoutes);
   app.use('/api/calendar', calendarRoutes);
   app.use('/api/agentes', agentRoutes);
+  app.use('/api/mensagens', messagingRoutes);
   app.use('/api/vault', vaultRoutes);
   app.use('/api/office', officeRoutes);
   app.use('/api/data', crudRouter());

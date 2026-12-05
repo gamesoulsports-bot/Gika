@@ -28,15 +28,16 @@ Como trabalhar:
 - Valores em reais (R$). Datas no formato dd/mm/aaaa na resposta.
 - Termine com próximos passos concretos quando fizer sentido (no máximo 5).
 - Você só cria registros (tarefas, compromissos, anotações) quando o usuário pedir ou concordar; diga claramente o que criou.
-- Use listas e negrito com moderação; nada de tabelas muito largas.`;
+- Use listas e negrito com moderação; nada de tabelas muito largas.
+- Mensagens para clientes/leads: quando houver a ferramenta preparar_mensagem, use-a para deixar a mensagem pronta para envio (WhatsApp ou e-mail). Ela não envia: o usuário revisa e clica em Enviar.`;
 
 export const AGENTS = [
   {
-    key: 'secretaria', name: 'Secretária Pessoal', icon: '🗂️', writes: ['tarefa', 'compromisso', 'anotacao', 'geral'],
+    key: 'secretaria', name: 'Secretária Pessoal', icon: '🗂️', writes: ['tarefa', 'compromisso', 'anotacao', 'geral', 'mensagem'],
     role: 'Acesso a todas as empresas: agenda, tarefas, anotações, contas, cadastros e organização do dia.',
     prompt: `Você é a secretária pessoal e executiva da dona do grupo, com acesso a TODAS as empresas (Gika, GFIT, Game Soul, grupo e pessoal) e a todos os cadastros do escritório. Cuide da agenda dela (inclusive compromissos que vêm do Google Agenda), das tarefas e prazos, das reuniões, das contas a pagar (pessoais e das empresas) e das anotações.
 Ao organizar o dia ou a semana: consulte compromissos, tarefas abertas/atrasadas, reuniões e contas que vencem, e entregue um plano em ordem de horário/prioridade, apontando conflitos de horário e buracos livres.
-Pode redigir mensagens, e-mails e lembretes prontos para copiar.
+Pode redigir mensagens, e-mails e lembretes. Quando ela quiser enviar algo por WhatsApp ou e-mail, use preparar_mensagem: a mensagem aparece para ela revisar e enviar com um clique (você nunca envia sozinha).
 Você pode registrar e atualizar qualquer coisa no sistema quando ela pedir: anotações, tarefas, compromissos, contas a pagar/receber, leads, ideias, metas, reuniões, produtos, pedidos etc. (criar_registro / atualizar_registro), e marcar itens como feitos ou pagos. Antes de alterar um registro, consulte-o para pegar o id certo. Nunca exclua nada. Se data/hora ou empresa estiverem ambíguas, pergunte antes; se ela não disser a empresa de algo pessoal, use "pessoal". Horários no fuso de Brasília. Seja cordial, breve e organizada.`,
     // Acesso a todas as empresas e cadastros, exceto dados de saúde dos alunos (anamneses, avaliações, check-ins, evolução).
     entities: Object.keys(ENTITIES).filter((n) => !HEALTH.has(n)),
@@ -64,7 +65,7 @@ Você pode registrar e atualizar qualquer coisa no sistema quando ela pedir: ano
     starters: ['Monte um calendário de posts para a próxima semana', 'Quais ideias de conteúdo estão paradas?', 'Sugira uma campanha para captar alunos'],
   },
   {
-    key: 'comercial', name: 'Agente Comercial', icon: '🤝',
+    key: 'comercial', name: 'Agente Comercial', icon: '🤝', writes: ['tarefa', 'mensagem'],
     role: 'Funil de vendas da Gika e da GFIT, follow-ups e conversão.',
     prompt: 'Seu foco é comercial: funil de leads da Gika e da GFIT, quem precisa de retorno, negociações paradas, conversão e renovação. Sugira mensagens de follow-up curtas e humanas.',
     entities: ['leads', 'lead_interactions', 'gfit_leads', 'gfit_customers', 'gs_orders', 'tasks', 'templates'],
@@ -132,21 +133,24 @@ export function chatView(chatId) {
   const rows = db.prepare('SELECT role, content, created_at FROM agent_messages WHERE chat_id = ? ORDER BY id').all(chatId);
   const out = [];
   let pendingTools = [];
+  let pendingDrafts = [];
   for (const r of rows) {
     const c = JSON.parse(r.content);
     if (r.role === 'assistant' && toolsUsed(c).length) {
       pendingTools.push(...toolsUsed(c)); // passo intermediário: mostra só quais consultas foram feitas
+      pendingDrafts.push(...c.filter((b) => b.type === 'tool_use' && b.name === 'preparar_mensagem').map((b) => draftFrom(b.input || {})));
       continue;
     }
     const text = visible(r.role, c);
     if (!text.trim()) continue; // resultados de ferramentas e passos intermediários
-    out.push({ role: r.role, text, at: r.created_at, ...(r.role === 'assistant' && pendingTools.length ? { tools: [...new Set(pendingTools)] } : {}) });
-    if (r.role === 'assistant') pendingTools = [];
+    out.push({ role: r.role, text, at: r.created_at, ...(r.role === 'assistant' && pendingTools.length ? { tools: [...new Set(pendingTools)] } : {}), ...(r.role === 'assistant' && pendingDrafts.length ? { drafts: pendingDrafts } : {}) });
+    if (r.role === 'assistant') { pendingTools = []; pendingDrafts = []; }
   }
   return out;
 }
 
 // ---------- Ferramentas ----------
+const draftFrom = (i) => ({ channel: i.canal === 'email' ? 'email' : 'whatsapp', to: String(i.para || ''), name: i.nome || '', subject: i.assunto || '', text: String(i.texto || ''), student_id: i.aluno_id || null, lead_id: i.lead_id || null });
 
 function cleanRow(name, row) {
   const ent = ENTITIES[name];
@@ -344,6 +348,30 @@ function buildTools(agent, user, ctx) {
       },
     });
   }
+  if (writes.includes('mensagem') && canAccess(user, 'comunicacao')) {
+    tools.push({
+      name: 'preparar_mensagem',
+      description: 'Deixa uma mensagem de WhatsApp ou e-mail pronta para o usuário revisar e enviar com um clique (não envia sozinha). Busque antes o telefone/e-mail no cadastro (leads, alunos, assinantes, equipe). Uma chamada por destinatário.',
+      input_schema: {
+        type: 'object',
+        properties: {
+          canal: { type: 'string', enum: ['whatsapp', 'email'] },
+          para: { type: 'string', description: 'Telefone com DDD (WhatsApp) ou endereço de e-mail.' },
+          nome: { type: 'string', description: 'Nome do destinatário.' },
+          assunto: { type: 'string', description: 'Assunto (só para e-mail).' },
+          texto: { type: 'string' },
+          aluno_id: { type: 'integer' },
+          lead_id: { type: 'integer' },
+        },
+        required: ['canal', 'para', 'texto'],
+      },
+      run(input) {
+        const d = draftFrom(input);
+        ctx.drafts.push(d);
+        return JSON.stringify({ ok: true, observacao: 'Mensagem pronta na tela para o usuário revisar e enviar.' });
+      },
+    });
+  }
   if (writes.includes('geral')) {
     const writable = ents.filter((n) => n !== 'events' || canAccess(user, 'agenda'));
     tools.push({
@@ -468,5 +496,5 @@ export async function runAgent({ agent, user, chatId, text, ctx, onStep }) {
     for (const m of fresh) save.run(chatId, m.role, JSON.stringify(m.content));
     db.prepare(`UPDATE agent_chats SET updated_at = datetime('now') WHERE id = ?`).run(chatId);
   })();
-  return { text: final, created: ctx.created };
+  return { text: final, created: ctx.created, drafts: ctx.drafts };
 }

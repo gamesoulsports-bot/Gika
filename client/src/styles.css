@@ -292,3 +292,4 @@ table.table { width: 100%; border-collapse: collapse; }
 .agent-dots { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--brand); animation: agentpulse 1s infinite alternate; margin-right: 4px; }
 @keyframes agentpulse { from { opacity: 0.25; } to { opacity: 1; } }
 @media (max-width: 860px) { .agent-wrap { grid-template-columns: 1fr; } .agent-side { max-height: 200px; } .agent-msg { max-width: 95%; } }
+.draft { margin-top: 8px; padding: 10px; border: 1px dashed var(--brand); border-radius: 10px; display: flex; flex-direction: column; gap: 6px; background: var(--card, #fff); }
