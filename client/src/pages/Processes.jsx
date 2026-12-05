@@ -1,5 +1,8 @@
 import { useState } from 'react';
 import { Navigate, useSearchParams } from 'react-router-dom';
+import { ENTITIES, optionLabel } from '@shared/schema.js';
+
+const FREQ_OPTS = ENTITIES.processes.fields.find((f) => f.name === 'frequency').options;
 import { BizTag, BusinessTabs, useBusiness } from '../components/office.jsx';
 import { api, data, todayStr } from '../api.js';
 import { Badge, EntityForm, EntityTable, Loading, PageHead, Tabs, useLoad, useToast } from '../components/ui.jsx';
@@ -77,7 +80,7 @@ function ProcessCards({ business }) {
                 <div className="muted">{p.objective}</div>
                 <div className="steps">{p.steps.map((s, i) => <span key={i} className="s done">{i + 1}. {s}</span>)}</div>
                 <div className="small muted">
-                  Responsável: {p.owner || '—'} · Frequência: {p.frequency || '—'} · Sistema: {p.system_used || '—'}<br />
+                  Responsável: {p.owner || '—'} · Frequência: {optionLabel(FREQ_OPTS, p.frequency) || '—'} · Sistema: {p.system_used || '—'}<br />
                   Indicador: {p.indicator || '—'}{p.related_docs ? ` · Documentação: ${p.related_docs}` : ''}
                 </div>
               </div>

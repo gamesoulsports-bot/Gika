@@ -1,4 +1,4 @@
-import { db } from './db.js';
+import { db, getSettings, setSetting } from './db.js';
 import { create } from './crud.js';
 
 // Dados de referência inseridos apenas quando a tabela correspondente está vazia.
@@ -7,6 +7,71 @@ const empty = (t) => db.prepare(`SELECT COUNT(*) c FROM ${t}`).get().c === 0;
 const SYS = { id: null, name: 'sistema' };
 
 export function seed() {
+  seedBase();
+  upgrades();
+}
+
+// Atualizações de dados de referência para bancos já existentes (executadas uma única vez).
+function upgrades() {
+  const version = Number(getSettings().seed_version || 1);
+  if (version < 2) {
+    db.transaction(() => {
+      // Os processos e rotinas iniciais são da Gika Treinadora (antes ficavam como "Grupo").
+      db.prepare(`UPDATE processes SET business = 'gika' WHERE business = 'grupo' AND system_used = 'Sistema Gika Treinadora'`).run();
+      db.prepare(`UPDATE checklists SET business = 'gika' WHERE business = 'grupo' AND name IN ('Rotina diária', 'Rotina semanal', 'Rotina mensal')`).run();
+      seedGfit();
+      setSetting('seed_version', 2);
+    })();
+  }
+}
+
+/** Processos e checklists da GFIT Trainer (app de treino para personais e seus alunos). */
+function seedGfit() {
+  const has = (t, name) => db.prepare(`SELECT 1 FROM ${t} WHERE business = 'gfit' AND name = ?`).get(name);
+  const P = (name, objective, steps, frequency, indicator, owner = 'Gika') => {
+    if (!has('processes', name)) create('processes', { business: 'gfit', name, objective, steps, owner, frequency, system_used: 'App GFIT Trainer (painel web, Android e iOS)', indicator, status: 'ativo' }, SYS);
+  };
+  P('Aquisição de personais (venda do app)', 'Transformar personais interessados em assinantes da GFIT.',
+    ['Captação (Instagram, LinkedIn, indicação, parceiros)', 'Qualificação (nº de alunos, modalidade, ferramenta atual)', 'Demonstração do app', 'Liberação do teste grátis', 'Acompanhamento do teste (3º e 7º dia)', 'Apresentação do plano', 'Assinatura e pagamento'],
+    'diario', 'Conversão de teste grátis em assinatura');
+  P('Onboarding do personal', 'Fazer o personal usar o app com o primeiro aluno o quanto antes.',
+    ['Criação da conta', 'Configuração do perfil e da marca do personal', 'Cadastro ou importação dos alunos', 'Montagem do primeiro treino no app', 'Treinamento de uso (chamada ou vídeo)', 'Primeiro aluno ativo no app', 'Contato de acompanhamento após 7 dias'],
+    'sob_demanda', 'Dias até o primeiro aluno ativo');
+  P('Ativação do aluno no app', 'Garantir que o aluno convidado pelo personal comece a treinar pelo app.',
+    ['Personal envia o convite', 'Aluno baixa o app e faz o cadastro', 'Aluno preenche anamnese e dados iniciais', 'Aluno recebe o primeiro treino', 'Primeiro treino registrado pelo aluno', 'Personal acompanha execução e feedback'],
+    'sob_demanda', '% de alunos convidados que registram o 1º treino');
+  P('Suporte a personais e alunos', 'Responder rápido e transformar problemas em melhorias do produto.',
+    ['Recebimento (WhatsApp, e-mail ou dentro do app)', 'Triagem: dúvida, bug ou sugestão', 'Resposta ao usuário', 'Resolução ou abertura de item no roadmap', 'Retorno ao usuário com a solução', 'Registro do atendimento'],
+    'diario', 'Tempo até a primeira resposta');
+  P('Desenvolvimento e publicação de versões', 'Entregar novas funcionalidades com qualidade nas lojas e no painel web.',
+    ['Pedido ou ideia registrada no roadmap', 'Priorização', 'Especificação', 'Desenvolvimento', 'Testes (web, Android e iOS)', 'Publicação na Google Play e App Store', 'Comunicação da novidade aos usuários'],
+    'quinzenal', 'Itens publicados no mês');
+  P('Correção de bugs', 'Corrigir erros por ordem de gravidade e avisar quem reportou.',
+    ['Registro do bug com prints e aparelho', 'Reprodução do problema', 'Classificação da gravidade', 'Correção', 'Teste da correção', 'Publicação', 'Aviso a quem reportou'],
+    'sob_demanda', 'Bugs críticos em aberto');
+  P('Sucesso do cliente e renovação', 'Manter o personal usando o app e renovando a assinatura.',
+    ['Acompanhar uso (alunos ativos e treinos enviados)', 'Contato de sucesso aos 30 dias', 'Coleta de feedback (nota e sugestões)', 'Lembrete de renovação', 'Renovação ou upgrade de plano'],
+    'mensal', 'Churn mensal e receita recorrente (MRR)');
+  P('Cobrança e inadimplência', 'Receber em dia e recuperar assinaturas em atraso.',
+    ['Cobrança gerada', 'Lembrete antes do vencimento', 'Confirmação do pagamento', 'Contato no atraso (1, 3 e 7 dias)', 'Suspensão do acesso após o prazo', 'Reativação ou cancelamento'],
+    'mensal', '% de assinantes inadimplentes');
+  P('Cancelamento de assinatura', 'Entender o motivo, tentar reter e encerrar com respeito aos dados (LGPD).',
+    ['Receber a solicitação', 'Entender o motivo', 'Oferta de retenção (ajuda, desconto ou pausa)', 'Registrar motivo e cancelar', 'Exportar ou excluir os dados do personal e dos alunos (LGPD)', 'Pesquisa de saída'],
+    'sob_demanda', 'Motivos de cancelamento');
+  P('Marketing de conteúdo GFIT', 'Gerar leads de personais com conteúdo constante.',
+    ['Planejar o calendário da semana', 'Produzir os posts (terça e quinta)', 'Publicar', 'Responder comentários e mensagens', 'Medir resultados e leads gerados'],
+    'semanal', 'Leads gerados por conteúdo');
+
+  const C = (name, frequency, items) => {
+    if (!has('checklists', name)) create('checklists', { business: 'gfit', name, frequency, items }, SYS);
+  };
+  C('GFIT — Rotina diária', 'diario', ['Responder suporte pendente (personais e alunos)', 'Responder novos leads', 'Conferir pagamentos e falhas de cobrança', 'Verificar erros reportados no app']);
+  C('GFIT — Rotina semanal', 'semanal', ['Contatar personais em teste grátis (3º e 7º dia)', 'Revisar funil comercial', 'Contatar inadimplentes', 'Atualizar o roadmap do produto', 'Publicar posts de terça e quinta', 'Revisar indicadores: assinantes, MRR e cancelamentos']);
+  C('GFIT — Rotina mensal', 'mensal', ['Fechar MRR, novos assinantes e churn do mês', 'Contato de sucesso com personais com 30 dias', 'Lembrar renovações do próximo mês', 'Revisar motivos de cancelamento', 'Planejar as versões do próximo mês']);
+  C('GFIT — Checklist de publicação de versão', 'mensal', ['Testar login e cadastro', 'Testar criação e envio de treino pelo personal', 'Testar app do aluno no Android', 'Testar app do aluno no iOS', 'Escrever as notas da versão', 'Publicar na Google Play e App Store', 'Avisar os usuários sobre a novidade']);
+}
+
+function seedBase() {
   if (empty('programs')) {
     create('programs', {
       name: 'GIKA PERFORMANCE', category: 'performance',
@@ -30,7 +95,7 @@ export function seed() {
 
   if (empty('processes')) {
     const P = (name, objective, steps, frequency, indicator) =>
-      create('processes', { name, objective, steps, owner: 'Gika', frequency, system_used: 'Sistema Gika Treinadora', indicator, status: 'ativo' }, SYS);
+      create('processes', { business: 'gika', name, objective, steps, owner: 'Gika', frequency, system_used: 'Sistema Gika Treinadora', indicator, status: 'ativo' }, SYS);
     P('Processo comercial', 'Converter contatos qualificados em alunos.', ['Captação', 'Qualificação', 'Avaliação', 'Proposta', 'Fechamento', 'Onboarding'], 'diario', 'Taxa de conversão comercial');
     P('Processo de entrada do aluno', 'Garantir que todo aluno inicie com dados, anamnese e avaliação registrados.', ['Cadastro', 'Anamnese', 'Avaliação', 'Planejamento', 'Início do treinamento'], 'sob_demanda', 'Dias entre fechamento e início do treinamento');
     P('Processo de entrega', 'Entregar o programa de treinamento revisado e no prazo.', ['Planejamento', 'Montagem do treino', 'Revisão', 'Entrega', 'Acompanhamento'], 'sob_demanda', 'Treinos entregues no prazo');
@@ -40,9 +105,9 @@ export function seed() {
   }
 
   if (empty('checklists')) {
-    create('checklists', { name: 'Rotina diária', frequency: 'diario', items: ['Conferir agenda do dia', 'Responder leads e alunos pendentes', 'Registrar sessões presenciais realizadas', 'Analisar check-ins recebidos', 'Atualizar próxima ação dos leads contatados'] }, SYS);
-    create('checklists', { name: 'Rotina semanal', frequency: 'semanal', items: ['Revisar funil comercial e negociações paradas', 'Enviar lembretes de check-in da consultoria', 'Revisar treinos com atualização próxima', 'Agendar avaliações e reavaliações pendentes', 'Conferir tarefas atrasadas'] }, SYS);
-    create('checklists', { name: 'Rotina mensal', frequency: 'mensal', items: ['Gerar relatórios mensais de acompanhamento', 'Analisar indicadores comerciais e operacionais', 'Contatar alunos próximos da renovação', 'Revisar processos e documentos', 'Baixar cópia de backup dos dados'] }, SYS);
+    create('checklists', { business: 'gika', name: 'Rotina diária', frequency: 'diario', items: ['Conferir agenda do dia', 'Responder leads e alunos pendentes', 'Registrar sessões presenciais realizadas', 'Analisar check-ins recebidos', 'Atualizar próxima ação dos leads contatados'] }, SYS);
+    create('checklists', { business: 'gika', name: 'Rotina semanal', frequency: 'semanal', items: ['Revisar funil comercial e negociações paradas', 'Enviar lembretes de check-in da consultoria', 'Revisar treinos com atualização próxima', 'Agendar avaliações e reavaliações pendentes', 'Conferir tarefas atrasadas'] }, SYS);
+    create('checklists', { business: 'gika', name: 'Rotina mensal', frequency: 'mensal', items: ['Gerar relatórios mensais de acompanhamento', 'Analisar indicadores comerciais e operacionais', 'Contatar alunos próximos da renovação', 'Revisar processos e documentos', 'Baixar cópia de backup dos dados'] }, SYS);
   }
 
   if (empty('templates')) {
