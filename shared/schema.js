@@ -3,22 +3,59 @@
 // Para adicionar um campo ou uma entidade nova, basta editar este arquivo:
 // as colunas ausentes são criadas automaticamente na próxima inicialização.
 
-export const MODULES = [
-  { key: 'dashboard', label: 'Dashboard', path: '/' },
-  { key: 'crm', label: 'CRM e Comercial', path: '/crm' },
-  { key: 'alunos', label: 'Alunos', path: '/alunos' },
-  { key: 'programas', label: 'Programas e Serviços', path: '/programas' },
-  { key: 'avaliacoes', label: 'Avaliações', path: '/avaliacoes' },
-  { key: 'treinamentos', label: 'Treinamentos', path: '/treinamentos' },
-  { key: 'consultoria', label: 'Consultoria Online', path: '/consultoria' },
-  { key: 'evolucao', label: 'Acompanhamento e Evolução', path: '/evolucao' },
-  { key: 'agenda', label: 'Agenda', path: '/agenda' },
-  { key: 'comunicacao', label: 'Comunicação', path: '/comunicacao' },
-  { key: 'processos', label: 'Processos Operacionais', path: '/processos' },
-  { key: 'indicadores', label: 'Indicadores e Relatórios', path: '/indicadores' },
-  { key: 'documentacao', label: 'Documentação', path: '/documentacao' },
-  { key: 'configuracoes', label: 'Configurações', path: '/configuracoes' },
+export const MODULE_GROUPS = [
+  ['escritorio', 'Escritório 360'],
+  ['gika', 'Gika Treinadora'],
+  ['sistema', 'Sistema'],
 ];
+
+export const MODULES = [
+  // Escritório 360 — visão de todo o grupo (Gika, GFIT, Game Soul)
+  { key: 'ceo', label: 'CEO 360', path: '/', group: 'escritorio' },
+  { key: 'tarefas', label: 'Tarefas', path: '/tarefas', group: 'escritorio' },
+  { key: 'reunioes', label: 'Reuniões', path: '/reunioes', group: 'escritorio' },
+  { key: 'agenda', label: 'Agenda', path: '/agenda', group: 'escritorio' },
+  { key: 'marketing', label: 'Marketing', path: '/marketing', group: 'escritorio' },
+  { key: 'financeiro', label: 'Financeiro', path: '/financeiro', group: 'escritorio' },
+  { key: 'operacional', label: 'Operacional & Comercial', path: '/operacional', group: 'escritorio' },
+  { key: 'cultura', label: 'Cultura & Pessoas', path: '/cultura', group: 'escritorio' },
+  { key: 'estrategia', label: 'Estratégia', path: '/estrategia', group: 'escritorio' },
+  { key: 'processos', label: 'Processos, Checklists e Fluxograma', path: '/processos', group: 'escritorio' },
+  { key: 'documentacao', label: 'Documentação e Links', path: '/documentacao', group: 'escritorio' },
+  { key: 'acessos', label: 'Acessos (cofre)', path: '/acessos', group: 'escritorio' },
+  // Gika Treinadora — operação técnica e comercial da treinadora
+  { key: 'dashboard', label: 'Dashboard Gika', path: '/gika', group: 'gika' },
+  { key: 'crm', label: 'CRM e Comercial', path: '/crm', group: 'gika' },
+  { key: 'alunos', label: 'Alunos', path: '/alunos', group: 'gika' },
+  { key: 'programas', label: 'Programas e Serviços', path: '/programas', group: 'gika' },
+  { key: 'avaliacoes', label: 'Avaliações', path: '/avaliacoes', group: 'gika' },
+  { key: 'treinamentos', label: 'Treinamentos', path: '/treinamentos', group: 'gika' },
+  { key: 'consultoria', label: 'Consultoria Online', path: '/consultoria', group: 'gika' },
+  { key: 'evolucao', label: 'Acompanhamento e Evolução', path: '/evolucao', group: 'gika' },
+  { key: 'comunicacao', label: 'Comunicação', path: '/comunicacao', group: 'gika' },
+  { key: 'indicadores', label: 'Indicadores e Relatórios', path: '/indicadores', group: 'gika' },
+  { key: 'configuracoes', label: 'Configurações', path: '/configuracoes', group: 'sistema' },
+];
+
+export const BUSINESSES = [
+  ['grupo', 'Grupo / Ecossistema'],
+  ['gika', 'Gika Treinadora'],
+  ['gfit', 'GFIT Trainer'],
+  ['gamesoul', 'Game Soul Sports'],
+  ['pessoal', 'Pessoal'],
+];
+export const NOTE_AREAS = [
+  ['geral', 'Geral'],
+  ['operacional', 'Operacional'],
+  ['comercial', 'Comercial'],
+  ['produto', 'Produto'],
+  ['financeiro', 'Financeiro'],
+  ['marketing', 'Marketing'],
+  ['estrategia', 'Estratégia'],
+  ['pessoas', 'Pessoas'],
+  ['pessoal', 'Pessoal'],
+];
+const BUSINESS = (def = 'gika', extra = {}) => ({ name: 'business', label: 'Empresa', type: 'select', options: BUSINESSES, required: true, default: def, list: true, filter: true, ...extra });
 
 export const ROLES = { admin: 'Administrador', profissional: 'Profissional', aluno: 'Aluno' };
 
@@ -79,6 +116,8 @@ export const EVENT_TYPES = [
   ['reuniao', 'Reunião'],
   ['retorno_comercial', 'Retorno comercial'],
   ['renovacao', 'Renovação'],
+  ['lembrete', 'Lembrete'],
+  ['compromisso', 'Compromisso'],
 ];
 
 export const TEMPLATE_CATEGORIES = [
@@ -111,6 +150,7 @@ export const ENTITIES = {
   leads: {
     label: 'Lead', plural: 'Leads', module: 'crm', title: 'name', order: 'entry_date DESC, id DESC',
     fields: [
+      BUSINESS('gika', { list: false }),
       { name: 'name', label: 'Nome', type: 'text', required: true, list: true },
       { name: 'phone', label: 'Telefone', type: 'phone', list: true },
       { name: 'email', label: 'E-mail', type: 'email' },
@@ -311,6 +351,7 @@ export const ENTITIES = {
   events: {
     label: 'Compromisso', plural: 'Agenda', module: 'agenda', title: 'title', order: 'start_at',
     fields: [
+      BUSINESS('gika'),
       { name: 'title', label: 'Título', type: 'text', required: true, list: true },
       { name: 'type', label: 'Tipo', type: 'select', options: EVENT_TYPES, required: true, list: true, filter: true },
       { name: 'start_at', label: 'Início', type: 'datetime', required: true, list: true },
@@ -344,6 +385,7 @@ export const ENTITIES = {
   processes: {
     label: 'Processo', plural: 'Processos operacionais', module: 'processos', title: 'name', order: 'id',
     fields: [
+      BUSINESS('grupo'),
       { name: 'name', label: 'Nome', type: 'text', required: true, list: true },
       { name: 'objective', label: 'Objetivo', type: 'textarea', list: true },
       { name: 'steps', label: 'Etapas (uma por linha)', type: 'json' },
@@ -358,23 +400,151 @@ export const ENTITIES = {
   checklists: {
     label: 'Checklist', plural: 'Checklists', module: 'processos', title: 'name', order: 'id',
     fields: [
+      BUSINESS('grupo'),
       { name: 'name', label: 'Nome', type: 'text', required: true, list: true },
       { name: 'frequency', label: 'Frequência', type: 'select', options: [['diario', 'Diário'], ['semanal', 'Semanal'], ['mensal', 'Mensal']], required: true, list: true },
       { name: 'items', label: 'Itens (um por linha)', type: 'json', required: true },
     ],
   },
   tasks: {
-    label: 'Tarefa', plural: 'Tarefas operacionais', module: 'processos', title: 'title', order: "CASE status WHEN 'pendente' THEN 0 ELSE 1 END, due_date",
+    label: 'Tarefa', plural: 'Tarefas', module: 'tarefas', title: 'title', order: "CASE status WHEN 'pendente' THEN 0 ELSE 1 END, due_date",
     fields: [
+      BUSINESS('grupo'),
+      { name: 'area', label: 'Área', type: 'select', options: NOTE_AREAS, default: 'geral', list: true, filter: true },
       { name: 'title', label: 'Tarefa', type: 'text', required: true, list: true },
       { name: 'due_date', label: 'Prazo', type: 'date', list: true },
       { name: 'priority', label: 'Prioridade', type: 'select', options: [['alta', 'Alta'], ['media', 'Média'], ['baixa', 'Baixa']], default: 'media', list: true, filter: true },
       { name: 'status', label: 'Situação', type: 'select', options: [['pendente', 'Pendente'], ['concluida', 'Concluída']], default: 'pendente', required: true, list: true, filter: true },
       { name: 'student_id', label: 'Aluno relacionado', type: 'ref', ref: 'students', list: true },
+      { name: 'responsible', label: 'Responsável', type: 'text', list: true },
       { name: 'process_id', label: 'Processo', type: 'ref', ref: 'processes' },
+      { name: 'meeting_id', label: 'Reunião de origem', type: 'ref', ref: 'meetings' },
       { name: 'notes', label: 'Observações', type: 'textarea' },
     ],
   },
+  // ---------------- Escritório 360 (todo o grupo) ----------------
+  meetings: {
+    label: 'Reunião', plural: 'Reuniões', module: 'reunioes', title: 'title', order: 'date DESC, id DESC',
+    fields: [
+      BUSINESS('grupo'),
+      { name: 'date', label: 'Data', type: 'date', required: true, default: 'today', list: true },
+      { name: 'title', label: 'Pauta', type: 'text', required: true, list: true },
+      { name: 'participants', label: 'Participantes', type: 'text', list: true },
+      { name: 'status', label: 'Situação', type: 'select', options: [['agendada', 'Agendada'], ['realizada', 'Realizada'], ['cancelada', 'Cancelada']], default: 'agendada', required: true, list: true, filter: true },
+      { name: 'notes', label: 'Observações / ata', type: 'textarea' },
+      { name: 'decisions', label: 'Decisões', type: 'textarea' },
+    ],
+  },
+  finance_entries: {
+    label: 'Lançamento', plural: 'Lançamentos financeiros', module: 'financeiro', title: 'description', order: 'due_date DESC, id DESC',
+    fields: [
+      BUSINESS('gika'),
+      { name: 'kind', label: 'Tipo', type: 'select', options: [['receita', 'Receita'], ['despesa', 'Despesa']], required: true, default: 'despesa', list: true, filter: true },
+      { name: 'description', label: 'Descrição', type: 'text', required: true, list: true },
+      { name: 'category', label: 'Categoria', type: 'select', options: [['fixa', 'Fixa'], ['variavel', 'Variável'], ['pessoal', 'Pessoal'], ['investimento', 'Investimento'], ['marketing', 'Marketing'], ['ferramentas', 'Ferramentas / assinaturas'], ['impostos', 'Impostos'], ['servicos', 'Serviços / mensalidades'], ['vendas', 'Vendas'], ['outros', 'Outros']], default: 'outros', list: true, filter: true },
+      { name: 'amount', label: 'Valor (R$)', type: 'number', required: true, min: 0, list: true },
+      { name: 'due_date', label: 'Vencimento / competência', type: 'date', required: true, default: 'today', list: true },
+      { name: 'paid', label: 'Pago / recebido', type: 'bool', list: true, filter: true },
+      { name: 'paid_date', label: 'Data do pagamento', type: 'date' },
+      { name: 'recurring', label: 'Recorrente (mensal)', type: 'bool' },
+      { name: 'notes', label: 'Observações', type: 'textarea' },
+    ],
+  },
+  goals: {
+    label: 'Meta', plural: 'Metas e planejamento', module: 'estrategia', title: 'title', order: "CASE horizon WHEN 'semana' THEN 0 WHEN 'mes' THEN 1 WHEN 'trimestre' THEN 2 WHEN 'semestre' THEN 3 ELSE 4 END, due_date",
+    fields: [
+      BUSINESS('grupo'),
+      { name: 'horizon', label: 'Horizonte', type: 'select', options: [['semana', 'Semana'], ['mes', 'Mês'], ['trimestre', 'Trimestre'], ['semestre', 'Semestre'], ['ano', 'Ano']], required: true, default: 'mes', list: true, filter: true },
+      { name: 'title', label: 'Meta / prioridade', type: 'text', required: true, list: true },
+      { name: 'target', label: 'Alvo (texto)', type: 'text', list: true },
+      { name: 'target_value', label: 'Alvo numérico', type: 'number' },
+      { name: 'current_value', label: 'Realizado', type: 'number' },
+      { name: 'progress', label: 'Progresso (%)', type: 'number', min: 0, max: 100, list: true },
+      { name: 'status', label: 'Situação', type: 'select', options: [['aberta', 'Em andamento'], ['concluida', 'Concluída'], ['atrasada', 'Atrasada'], ['cancelada', 'Cancelada']], default: 'aberta', required: true, list: true, filter: true },
+      { name: 'due_date', label: 'Prazo', type: 'date', list: true },
+      { name: 'notes', label: 'Observações', type: 'textarea' },
+    ],
+  },
+  business_kpis: {
+    label: 'Indicador', plural: 'Indicadores das empresas', module: 'ceo', title: 'metric', order: 'month DESC, business, metric',
+    fields: [
+      BUSINESS('gika'),
+      { name: 'month', label: 'Mês (AAAA-MM)', type: 'text', required: true, list: true, filter: true },
+      { name: 'metric', label: 'Indicador', type: 'text', required: true, list: true },
+      { name: 'value', label: 'Valor', type: 'number', list: true },
+      { name: 'target', label: 'Meta', type: 'number', list: true },
+      { name: 'unit', label: 'Unidade', type: 'text', list: true },
+      { name: 'notes', label: 'Observações', type: 'textarea' },
+    ],
+  },
+  marketing_items: {
+    label: 'Ação de marketing', plural: 'Marketing', module: 'marketing', title: 'title', order: "CASE status WHEN 'publicado' THEN 1 ELSE 0 END, date",
+    fields: [
+      BUSINESS('gika'),
+      { name: 'title', label: 'Título', type: 'text', required: true, list: true },
+      { name: 'type', label: 'Tipo', type: 'select', options: [['conteudo', 'Conteúdo / post'], ['campanha', 'Campanha'], ['anuncio', 'Anúncio'], ['parceria', 'Parceria'], ['evento', 'Evento'], ['operacao', 'Operação / rotina'], ['outro', 'Outro']], default: 'conteudo', required: true, list: true, filter: true },
+      { name: 'channel', label: 'Canal', type: 'select', options: [['instagram', 'Instagram'], ['tiktok', 'TikTok'], ['youtube', 'YouTube'], ['whatsapp', 'WhatsApp'], ['site', 'Site / blog'], ['email', 'E-mail'], ['google', 'Google'], ['meta_ads', 'Meta Ads'], ['outro', 'Outro']], list: true, filter: true },
+      { name: 'date', label: 'Data prevista', type: 'date', list: true },
+      { name: 'status', label: 'Situação', type: 'select', options: [['ideia', 'Ideia'], ['producao', 'Em produção'], ['agendado', 'Agendado'], ['publicado', 'Publicado']], default: 'ideia', required: true, list: true, filter: true },
+      { name: 'responsible', label: 'Responsável', type: 'text', list: true },
+      { name: 'link', label: 'Link', type: 'url' },
+      { name: 'result', label: 'Resultado (alcance, leads, vendas)', type: 'text' },
+      { name: 'notes', label: 'Observações', type: 'textarea' },
+    ],
+  },
+  ideas: {
+    label: 'Ideia', plural: 'Banco de ideias', module: 'estrategia', title: 'title', order: 'id DESC',
+    fields: [
+      BUSINESS('grupo'),
+      { name: 'category', label: 'Categoria', type: 'select', options: [['conteudo', 'Conteúdo'], ['produto', 'Produto / serviço'], ['novos_negocios', 'Novos negócios'], ['processo', 'Processo / melhoria'], ['outro', 'Outro']], default: 'outro', required: true, list: true, filter: true },
+      { name: 'title', label: 'Ideia', type: 'text', required: true, list: true },
+      { name: 'description', label: 'Descrição', type: 'textarea' },
+      { name: 'status', label: 'Situação', type: 'select', options: [['nova', 'Nova'], ['avaliando', 'Avaliando'], ['aprovada', 'Aprovada'], ['executada', 'Executada'], ['descartada', 'Descartada']], default: 'nova', required: true, list: true, filter: true },
+    ],
+  },
+  culture_items: {
+    label: 'Item de cultura', plural: 'Cultura', module: 'cultura', title: 'title', order: 'section, position, id',
+    fields: [
+      BUSINESS('grupo'),
+      { name: 'section', label: 'Seção', type: 'select', options: [['proposito', 'Propósito'], ['missao', 'Missão'], ['visao', 'Visão'], ['valores', 'Valores'], ['comunicacao', 'Comunicação'], ['manual', 'Manual / regras'], ['gestao', 'Gestão de pessoas'], ['outro', 'Outro']], required: true, list: true, filter: true },
+      { name: 'title', label: 'Título', type: 'text', required: true, list: true },
+      { name: 'content', label: 'Conteúdo', type: 'textarea' },
+      { name: 'position', label: 'Ordem', type: 'number' },
+    ],
+  },
+  people: {
+    label: 'Pessoa', plural: 'Equipe e parceiros', module: 'cultura', title: 'name', order: 'name',
+    fields: [
+      BUSINESS('grupo'),
+      { name: 'name', label: 'Nome', type: 'text', required: true, list: true },
+      { name: 'role', label: 'Função', type: 'text', list: true },
+      { name: 'kind', label: 'Vínculo', type: 'select', options: [['socio', 'Sócio(a)'], ['colaborador', 'Colaborador(a)'], ['freelancer', 'Freelancer'], ['parceiro', 'Parceiro'], ['fornecedor', 'Fornecedor']], default: 'colaborador', list: true, filter: true },
+      { name: 'phone', label: 'Telefone', type: 'phone', list: true },
+      { name: 'email', label: 'E-mail', type: 'email' },
+      { name: 'status', label: 'Situação', type: 'select', options: [['ativo', 'Ativo'], ['inativo', 'Inativo']], default: 'ativo', required: true, list: true, filter: true },
+      { name: 'notes', label: 'Observações (feedbacks, combinados)', type: 'textarea' },
+    ],
+  },
+  business_notes: {
+    label: 'Anotação', plural: 'Anotações e painéis', module: 'operacional', title: 'title', order: 'area, title',
+    fields: [
+      BUSINESS('grupo'),
+      { name: 'area', label: 'Área', type: 'select', options: NOTE_AREAS, required: true, list: true, filter: true },
+      { name: 'title', label: 'Título', type: 'text', required: true, list: true },
+      { name: 'content', label: 'Conteúdo', type: 'textarea' },
+    ],
+  },
+  links: {
+    label: 'Link', plural: 'Links e ferramentas', module: 'documentacao', title: 'title', order: 'business, area, title',
+    fields: [
+      BUSINESS('grupo'),
+      { name: 'area', label: 'Área', type: 'select', options: NOTE_AREAS, required: true, default: 'geral', list: true, filter: true },
+      { name: 'title', label: 'Nome', type: 'text', required: true, list: true },
+      { name: 'url', label: 'Endereço (URL)', type: 'url', required: true, list: true },
+      { name: 'notes', label: 'Observações', type: 'textarea' },
+    ],
+  },
+
 };
 
 export const optionLabel = (options, value) => {

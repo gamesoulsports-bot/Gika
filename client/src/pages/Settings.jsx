@@ -188,6 +188,57 @@ function Backups() {
   );
 }
 
+function ImportOffice() {
+  const toast = useToast();
+  const state = useLoad(() => api('/admin/import/escritorio'), []);
+  const [source, setSource] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [report, setReport] = useState(null);
+  async function run() {
+    if (!window.confirm('Importar os dados do escritório? Um backup é criado antes. Itens já importados não são duplicados.')) return;
+    setBusy(true);
+    try {
+      const r = await api('/admin/import/escritorio', { method: 'POST', body: { source: source || state.data?.source } });
+      setReport(r);
+      toast('Importação concluída.');
+      state.reload();
+    } catch (e) {
+      toast(e.message, 'error');
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <div className="card stack">
+      <h2>Importar do escritório</h2>
+      <div className="muted small">
+        Traz os dados do painel feito no Horizons para os módulos do Escritório 360: agenda, reuniões, financeiro (despesas, receitas e controle pessoal),
+        metas e planejamento, indicadores, banco de ideias, cultura, marketing, links, checklists e anotações de cada empresa.
+        Senhas vão somente para o cofre de acessos, criptografadas. Pode ser executado de novo sem duplicar.
+      </div>
+      <Loading state={state}>
+        {(d) => (
+          <>
+            <label className="field">Endereço do banco do escritório
+              <input value={source || d.source} onChange={(e) => setSource(e.target.value)} />
+            </label>
+            {d.last && <div className="small">Última importação: {brDateTime(d.last.at.replace(' ', 'T'))} — {d.last.summary}</div>}
+          </>
+        )}
+      </Loading>
+      <div><button className="btn primary" disabled={busy} onClick={run}>{busy ? 'Importando…' : 'Importar agora'}</button></div>
+      {report && (
+        <div className="alert">
+          Importados: {report.agenda} compromissos, {report.reunioes} reuniões, {report.lancamentos} lançamentos financeiros, {report.metas} metas,
+          {' '}{report.indicadores} indicadores, {report.ideias} ideias, {report.cultura} itens de cultura, {report.anotacoes} anotações, {report.links} links,
+          {' '}{report.processos} processos, {report.checklists} checklists ({report.semanas} semanas marcadas), {report.tarefas} tarefas e {report.acessos} acessos no cofre. {report.ignorados ? `${report.ignorados} item(ns) já importado(s) ou sem data foram ignorados. ` : ''}
+          {report.restritas.length ? `Sem acesso (protegidas por login): ${report.restritas.join(', ')}. ` : ''}
+        </div>
+      )}
+    </div>
+  );
+}
+
 function Audit() {
   const [q, setQ] = useState('');
   const state = useLoad(() => api(`/admin/audit?q=${encodeURIComponent(q)}`), [q]);
@@ -252,11 +303,12 @@ export default function Settings() {
   return (
     <div>
       <PageHead title="Configurações e segurança" />
-      <Tabs tabs={[['usuarios', 'Usuários'], ['parametros', 'Parâmetros'], ['backup', 'Backup'], ['auditoria', 'Histórico de alterações'], ['privacidade', 'LGPD e integrações']]} value={tab} onChange={setTab} />
+      <Tabs tabs={[['usuarios', 'Usuários'], ['parametros', 'Parâmetros'], ['backup', 'Backup'], ['auditoria', 'Histórico de alterações'], ['importar', 'Importar do escritório'], ['privacidade', 'LGPD e integrações']]} value={tab} onChange={setTab} />
       {tab === 'usuarios' && <Users />}
       {tab === 'parametros' && <Params />}
       {tab === 'backup' && <Backups />}
       {tab === 'auditoria' && <Audit />}
+      {tab === 'importar' && <ImportOffice />}
       {tab === 'privacidade' && <Privacy />}
     </div>
   );

@@ -145,3 +145,37 @@ test('anonimização remove dados pessoais (LGPD)', async () => {
   assert.equal(s.email, null);
   assert.equal(s.status, 'arquivado');
 });
+
+test('financeiro consolida por empresa e gera recorrentes', async () => {
+  const add = (b) => admin('POST', '/data/finance_entries', b);
+  assert.equal((await add({ business: 'gika', kind: 'receita', description: 'Mensalidades', amount: 5000, due_date: '2026-01-10', paid: true })).status, 201);
+  assert.equal((await add({ business: 'gfit', kind: 'despesa', description: 'Servidor', amount: 300, due_date: '2026-01-15', recurring: true })).status, 201);
+  assert.equal((await add({ business: 'xyz', kind: 'despesa', description: 'X', amount: 1, due_date: '2026-01-15' })).status, 400);
+  const f = (await admin('GET', '/office/finance?month=2026-01')).body;
+  assert.equal(f.totals.receitas, 5000);
+  assert.equal(f.totals.despesas, 300);
+  assert.equal(f.byBusiness.find((b) => b.business === 'gfit').resultado, -300);
+  assert.equal((await admin('POST', '/office/finance/recurring', { month: '2026-02' })).body.created, 1);
+  assert.equal((await admin('POST', '/office/finance/recurring', { month: '2026-02' })).body.created, 0);
+  const ov = (await admin('GET', '/office/overview')).body;
+  assert.ok(ov.finance && ov.tasks && Array.isArray(ov.kpis));
+});
+
+test('cofre guarda senha criptografada e registra visualização', async () => {
+  const created = await admin('POST', '/vault', { business: 'gfit', title: 'Painel GFIT', login: 'adm', secret: 'Segredo#123' });
+  assert.equal(created.status, 201);
+  assert.equal(created.body.has_secret, true);
+  assert.equal(created.body.secret_enc, undefined);
+  const { db } = await import('../server/db.js');
+  const raw = db.prepare('SELECT secret_enc FROM vault WHERE id = ?').get(created.body.id).secret_enc;
+  assert.ok(!raw.includes('Segredo'));
+  assert.equal((await admin('POST', `/vault/${created.body.id}/reveal`)).body.secret, 'Segredo#123');
+  assert.ok(db.prepare(`SELECT 1 FROM audit_log WHERE entity = 'vault' AND action = 'reveal'`).get());
+  // profissional sem a permissão "acessos" não lê o cofre
+  await admin('POST', '/admin/users', { name: 'Pro2', email: 'pro2@example.com', role: 'profissional', password: 'senha1234', permissions: ['financeiro'] });
+  const pro = client();
+  await pro('POST', '/auth/login', { email: 'pro2@example.com', password: 'senha1234' });
+  assert.equal((await pro('GET', '/vault')).status, 403);
+  assert.equal((await pro('GET', '/office/finance?month=2026-01')).status, 200);
+  assert.equal((await pro('GET', '/office/overview')).status, 403);
+});

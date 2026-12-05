@@ -7,6 +7,7 @@ import { db, audit, getSettings, setSetting, DEFAULT_SETTINGS, backupNow, BACKUP
 import { HttpError } from '../crud.js';
 import { requireRole, hashPassword, validatePassword, publicUser } from '../auth.js';
 import { MODULES } from '../../shared/schema.js';
+import { importEscritorio, DEFAULT_SOURCE } from '../importers/escritorio.js';
 
 const r = express.Router();
 r.use(requireRole('admin'));
@@ -175,6 +176,16 @@ r.post('/restore-upload', restoreUpload.single('file'), async (req, res) => {
     fs.rmSync(req.file.path, { force: true });
   }
   res.json({ ok: true });
+});
+
+// ---------- Importação do escritório (Horizons) ----------
+r.get('/import/escritorio', (req, res) => {
+  const last = db.prepare(`SELECT at, summary FROM audit_log WHERE entity = 'import' ORDER BY id DESC LIMIT 1`).get();
+  res.json({ source: DEFAULT_SOURCE, last: last || null });
+});
+r.post('/import/escritorio', async (req, res) => {
+  await backupNow('pre-importacao');
+  res.json(await importEscritorio(req.user, { source: req.body?.source || DEFAULT_SOURCE }));
 });
 
 // ---------- Integrações (somente estado real; nada é simulado) ----------

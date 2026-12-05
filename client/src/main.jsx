@@ -1,7 +1,7 @@
 import { StrictMode, useEffect, useState, lazy, Suspense } from 'react';
 import { createRoot } from 'react-dom/client';
 import { BrowserRouter, NavLink, Navigate, Route, Routes, useLocation } from 'react-router-dom';
-import { MODULES, ROLES } from '@shared/schema.js';
+import { MODULES, MODULE_GROUPS, ROLES } from '@shared/schema.js';
 import { api, setUnauthorizedHandler } from './api.js';
 import { ToastProvider } from './components/ui.jsx';
 import Login from './pages/Login.jsx';
@@ -9,6 +9,15 @@ import { AuthCtx, can } from './auth.js';
 import './styles.css';
 
 const pages = {
+  ceo: lazy(() => import('./pages/office/Ceo.jsx')),
+  tarefas: lazy(() => import('./pages/office/Tasks.jsx')),
+  reunioes: lazy(() => import('./pages/office/Meetings.jsx')),
+  marketing: lazy(() => import('./pages/office/Marketing.jsx')),
+  financeiro: lazy(() => import('./pages/office/Finance.jsx')),
+  operacional: lazy(() => import('./pages/office/Operational.jsx')),
+  cultura: lazy(() => import('./pages/office/Culture.jsx')),
+  estrategia: lazy(() => import('./pages/office/Strategy.jsx')),
+  acessos: lazy(() => import('./pages/office/Vault.jsx')),
   dashboard: lazy(() => import('./pages/Dashboard.jsx')),
   crm: lazy(() => import('./pages/Crm.jsx')),
   alunos: lazy(() => import('./pages/Students.jsx')),
@@ -33,24 +42,37 @@ function Shell({ user, logout }) {
   const [open, setOpen] = useState(false);
   const loc = useLocation();
   useEffect(() => setOpen(false), [loc.pathname]);
+  const [dark, setDark] = useState(() => localStorage.getItem('gika_dark') === '1');
+  useEffect(() => {
+    document.documentElement.classList.toggle('dark', dark);
+    localStorage.setItem('gika_dark', dark ? '1' : '0');
+  }, [dark]);
+  const toggleDark = () => setDark((d) => !d);
   const allowed = MODULES.filter((m) => can(user, m.key));
   const current = MODULES.find((m) => (m.path === '/' ? loc.pathname === '/' : loc.pathname.startsWith(m.path)));
   return (
     <div className="layout">
       <aside className={`sidebar ${open ? 'open' : ''}`}>
-        <div className="logo">GIKA TREINADORA<span>Sistema operacional</span></div>
+        <div className="logo">ECOSSISTEMA GIKA 360<span>Gika Treinadora · GFIT Trainer · Game Soul Sports</span></div>
         <nav aria-label="Módulos">
-          {allowed.map((m) => (
-            <NavLink key={m.key} to={m.path} end={m.path === '/'}>
-              <span className="n">{MODULES.indexOf(m) + 1}</span>
-              {m.label}
-            </NavLink>
-          ))}
+          {MODULE_GROUPS.map(([g, glabel]) => {
+            const items = allowed.filter((m) => m.group === g);
+            if (!items.length) return null;
+            return (
+              <div key={g}>
+                <div className="group">{glabel}</div>
+                {items.map((m) => (
+                  <NavLink key={m.key} to={m.path} end={m.path === '/'}>{m.label}</NavLink>
+                ))}
+              </div>
+            );
+          })}
         </nav>
         <div className="user">
           <div style={{ color: '#fff', fontWeight: 600 }}>{user.name}</div>
           <div style={{ color: '#9fbcbc', marginBottom: 6 }}>{ROLES[user.role]}</div>
           <NavLink to="/conta" style={{ color: '#9fd0d0', marginRight: 12 }}>Minha conta</NavLink>
+          <button onClick={toggleDark}>{dark ? 'Modo claro' : 'Modo escuro'}</button>
           <button onClick={logout}>Sair</button>
         </div>
       </aside>

@@ -89,3 +89,17 @@ comunicação e uma biblioteca inicial de exercícios. Nenhum aluno, lead ou reg
 ```bash
 npm test
 ```
+
+## Escritório 360 (todo o grupo)
+
+Além dos módulos da Gika Treinadora, o sistema tem o **Escritório 360**, com visão de todas as empresas
+(Gika Treinadora, GFIT Trainer, Game Soul Sports, Grupo e Pessoal): CEO 360, Tarefas, Reuniões, Agenda,
+Marketing, Financeiro, Operacional & Comercial, Cultura & Pessoas, Estratégia, Processos/Checklists/Fluxograma,
+Documentação e Links e **Acessos (cofre)**. Cada registro tem o campo **Empresa**, e todas as telas filtram por empresa.
+
+- **Cofre de acessos:** senhas criptografadas com AES-256-GCM. A chave fica em `VAULT_KEY` (variável de ambiente)
+  ou, se não houver, em `DATA_DIR/.vault_key` (gerada automaticamente). Guarde uma cópia dessa chave junto com os
+  backups: sem ela as senhas do cofre não podem ser abertas. Cada visualização de senha fica no histórico.
+- **Importar do escritório antigo:** Configurações → Importar escritório. Lê o painel do Horizons e distribui os dados
+  nos módulos (financeiro, metas, indicadores, ideias, cultura, marketing, links, reuniões, checklists e anotações).
+  Pode ser executado de novo sem duplicar.

@@ -1,11 +1,12 @@
 import { useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { Navigate, useSearchParams } from 'react-router-dom';
+import { BizTag, BusinessTabs, useBusiness } from '../components/office.jsx';
 import { api, data, todayStr } from '../api.js';
 import { Badge, EntityForm, EntityTable, Loading, PageHead, Tabs, useLoad, useToast } from '../components/ui.jsx';
 
 const FREQ_LABEL = { diario: 'Hoje', semanal: 'Esta semana', mensal: 'Este mês' };
 
-function Checklists() {
+function Checklists({ business }) {
   const toast = useToast();
   const [date, setDate] = useState(todayStr());
   const [rk, setRk] = useState(0);
@@ -30,12 +31,12 @@ function Checklists() {
       <Loading state={state}>
         {(lists) => (
           <div className="grid g3">
-            {lists.map((l) => {
+            {lists.filter((l) => !business || l.business === business).map((l) => {
               const pct = l.items.length ? Math.round((l.done.length / l.items.length) * 100) : 0;
               return (
                 <div key={l.id} className="card stack checklist" style={{ gap: 6 }}>
                   <div className="spread">
-                    <h3 style={{ margin: 0 }}>{l.name}</h3>
+                    <h3 style={{ margin: 0 }}>{l.name} {!business && <BizTag value={l.business} />}</h3>
                     <button className="btn sm ghost" onClick={() => setEditing(l)}>Editar</button>
                   </div>
                   <div className="small muted">{FREQ_LABEL[l.frequency]} · {l.done.length}/{l.items.length} concluídos</div>
@@ -57,10 +58,10 @@ function Checklists() {
   );
 }
 
-function ProcessCards() {
+function ProcessCards({ business }) {
   const [rk, setRk] = useState(0);
   const [editing, setEditing] = useState(null);
-  const state = useLoad(() => data.list('processes'), [rk]);
+  const state = useLoad(() => data.list('processes', business ? { business } : {}), [rk, business]);
   return (
     <div className="stack">
       <div><button className="btn primary" onClick={() => setEditing({})}>+ Novo processo</button></div>
@@ -70,7 +71,7 @@ function ProcessCards() {
             {rows.map((p) => (
               <div key={p.id} className="card stack" style={{ gap: 8 }}>
                 <div className="spread">
-                  <h3 style={{ margin: 0 }}>{p.name}</h3>
+                  <h3 style={{ margin: 0 }}>{p.name} {!business && <BizTag value={p.business} />}</h3>
                   <div className="row"><Badge value={p.status}>{p.status === 'ativo' ? 'Ativo' : p.status === 'em_revisao' ? 'Em revisão' : 'Inativo'}</Badge><button className="btn sm ghost" onClick={() => setEditing(p)}>Editar</button></div>
                 </div>
                 <div className="muted">{p.objective}</div>
@@ -89,22 +90,48 @@ function ProcessCards() {
   );
 }
 
+function Flow({ business }) {
+  const state = useLoad(() => data.list('processes', business ? { business } : {}), [business]);
+  return (
+    <Loading state={state}>
+      {(rows) => (
+        <div className="stack">
+          {!rows.length && <div className="empty">Cadastre processos com etapas para ver o fluxograma.</div>}
+          {rows.map((p) => (
+            <div key={p.id} className="card">
+              <div className="spread" style={{ marginBottom: 10 }}>
+                <h3 style={{ margin: 0 }}>{p.name}</h3>
+                <span className="row small muted"><BizTag value={p.business} />Responsável: {p.owner || '—'}</span>
+              </div>
+              <div className="flow">
+                <span className="node" style={{ background: 'var(--brand)', color: '#fff' }}>Início</span>
+                {p.steps.map((st, i) => (
+                  <span key={i} className="row" style={{ gap: 6 }}><span className="arrow">→</span><span className="node">{i + 1}. {st}</span></span>
+                ))}
+                <span className="arrow">→</span><span className="node" style={{ background: 'var(--ok-soft)', color: 'var(--ok)' }}>Concluído</span>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+    </Loading>
+  );
+}
+
 export default function Processes() {
   const [params, setParams] = useSearchParams();
   const tab = params.get('tab') || 'processos';
-  const toast = useToast();
+  const [business, setBusiness] = useBusiness();
+  if (tab === 'tarefas') return <Navigate to="/tarefas" replace />;
+  const setTab = (t) => { const n = new URLSearchParams(params); n.set('tab', t); setParams(n, { replace: true }); };
   return (
     <div>
-      <PageHead title="Processos operacionais" sub="Processos padronizados, rotinas recorrentes e tarefas da operação." />
-      <Tabs tabs={[['processos', 'Processos'], ['checklists', 'Checklists'], ['tarefas', 'Tarefas']]} value={tab} onChange={(t) => setParams({ tab: t })} />
-      {tab === 'processos' && <ProcessCards />}
-      {tab === 'checklists' && <Checklists />}
-      {tab === 'tarefas' && (
-        <EntityTable entity="tasks" defaultFilters={{ status: 'pendente' }} createLabel="Nova tarefa"
-          rowActions={(r, reload) => r.status === 'pendente' && (
-            <button className="btn sm" onClick={() => data.update('tasks', r.id, { status: 'concluida' }).then(reload).catch((e) => toast(e.message, 'error'))}>Concluir</button>
-          )} />
-      )}
+      <PageHead title="Processos, checklists e fluxograma" sub="Processos padronizados e rotinas recorrentes de todas as empresas." />
+      <BusinessTabs value={business} onChange={setBusiness} />
+      <Tabs tabs={[['processos', 'Processos'], ['checklists', 'Checklists'], ['fluxograma', 'Fluxograma']]} value={tab} onChange={setTab} />
+      {tab === 'processos' && <ProcessCards business={business} />}
+      {tab === 'checklists' && <Checklists business={business} />}
+      {tab === 'fluxograma' && <Flow business={business} />}
     </div>
   );
 }

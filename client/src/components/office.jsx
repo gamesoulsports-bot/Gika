@@ -1,0 +1,83 @@
+import { useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
+import { BUSINESSES, NOTE_AREAS, optionLabel } from '@shared/schema.js';
+import { data } from '../api.js';
+import { EntityForm, Loading, useLoad } from './ui.jsx';
+
+export const money = (v) => (Number(v) || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+export const bizLabel = (k) => optionLabel(BUSINESSES, k);
+export const BIZ_COLOR = { grupo: '#0F3D3E', gika: '#3E8E8F', gfit: '#B88A2E', gamesoul: '#7A9CC6', pessoal: '#8C8C8C' };
+export const BizTag = ({ value }) => (
+  <span className="biz" style={{ background: (BIZ_COLOR[value] || '#888') + '22', color: BIZ_COLOR[value] || '#555' }}>{bizLabel(value)}</span>
+);
+
+/** Filtro de empresa guardado na URL (?empresa=gika). */
+export function useBusiness() {
+  const [sp, setSp] = useSearchParams();
+  const business = sp.get('empresa') || '';
+  const set = (v) => {
+    const n = new URLSearchParams(sp);
+    if (v) n.set('empresa', v);
+    else n.delete('empresa');
+    setSp(n, { replace: true });
+  };
+  return [business, set];
+}
+
+export function BusinessTabs({ value, onChange, include = BUSINESSES.map((b) => b[0]) }) {
+  return (
+    <div className="biz-tabs" role="tablist" aria-label="Empresa">
+      <button className={!value ? 'active' : ''} onClick={() => onChange('')}>Todas</button>
+      {BUSINESSES.filter(([k]) => include.includes(k)).map(([k, l]) => (
+        <button key={k} className={value === k ? 'active' : ''} onClick={() => onChange(k)} style={value === k ? { borderColor: BIZ_COLOR[k], color: BIZ_COLOR[k] } : undefined}>{l}</button>
+      ))}
+    </div>
+  );
+}
+
+/** Quadro de anotações (texto livre) por área. */
+export function NotesBoard({ business, areas, title = 'Anotações', reloadKey }) {
+  const [rk, setRk] = useState(0);
+  const [editing, setEditing] = useState(null);
+  const state = useLoad(() => data.list('business_notes', business ? { business } : {}), [business, rk, reloadKey]);
+  return (
+    <div className="stack">
+      <div className="spread">
+        <h2 style={{ margin: 0 }}>{title}</h2>
+        <button className="btn sm" onClick={() => setEditing({})}>+ Nova anotação</button>
+      </div>
+      <Loading state={state}>
+        {(rows) => {
+          const list = rows.filter((r) => !areas || areas.includes(r.area));
+          if (!list.length) return <div className="empty">Nenhuma anotação ainda.</div>;
+          return (
+            <div className="grid g2">
+              {list.map((n) => (
+                <div key={n.id} className="card note">
+                  <div className="spread" style={{ marginBottom: 6 }}>
+                    <h3 style={{ margin: 0 }}>{n.title}</h3>
+                    <div className="row"><BizTag value={n.business} /><span className="small muted">{optionLabel(NOTE_AREAS, n.area)}</span><button className="btn sm ghost" onClick={() => setEditing(n)}>Editar</button></div>
+                  </div>
+                  <div className="pre">{n.content || <span className="muted">—</span>}</div>
+                </div>
+              ))}
+            </div>
+          );
+        }}
+      </Loading>
+      {editing && (
+        <EntityForm
+          entity="business_notes"
+          initial={editing.id ? editing : { business: business || 'grupo', area: areas?.[0] || 'geral' }}
+          onClose={() => setEditing(null)}
+          onSaved={() => { setEditing(null); setRk((x) => x + 1); }}
+        />
+      )}
+    </div>
+  );
+}
+
+export function Progress({ value }) {
+  const v = Math.max(0, Math.min(100, Number(value) || 0));
+  return <div className="progress" title={`${v}%`}><div style={{ width: v + '%' }} /></div>;
+}

@@ -2,6 +2,7 @@ import Database from 'better-sqlite3';
 import fs from 'node:fs';
 import path from 'node:path';
 import { ENTITIES } from '../shared/schema.js';
+import { migrateVault } from './vault.js';
 
 export const DATA_DIR = path.resolve(process.env.DATA_DIR || 'data');
 export const UPLOAD_DIR = path.join(DATA_DIR, 'uploads');
@@ -19,6 +20,7 @@ export function openDb(file = DB_PATH) {
   db.pragma('journal_mode = WAL');
   db.pragma('foreign_keys = ON');
   migrate();
+  migrateVault();
   return db;
 }
 
@@ -73,6 +75,12 @@ function migrate() {
     CREATE INDEX IF NOT EXISTS idx_audit_entity ON audit_log(entity, entity_id);
     CREATE INDEX IF NOT EXISTS idx_audit_student ON audit_log(student_id);
     CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT);
+    CREATE TABLE IF NOT EXISTS import_map (
+      source_key TEXT PRIMARY KEY,
+      entity TEXT NOT NULL,
+      entity_id INTEGER NOT NULL,
+      imported_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
     CREATE TABLE IF NOT EXISTS checklist_runs (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       checklist_id INTEGER NOT NULL REFERENCES checklists(id) ON DELETE CASCADE,
@@ -104,7 +112,11 @@ function migrate() {
     // Colunas novas adicionadas ao schema depois da criação.
     const existing = new Set(db.prepare(`PRAGMA table_info(${name})`).all().map((c) => c.name));
     for (const f of ent.fields) {
-      if (!existing.has(f.name)) db.exec(`ALTER TABLE ${name} ADD COLUMN "${f.name}" ${sqlType(f.type)}`);
+      if (!existing.has(f.name)) {
+        db.exec(`ALTER TABLE ${name} ADD COLUMN "${f.name}" ${sqlType(f.type)}`);
+        // Registros antigos recebem o valor padrão do novo campo (ex.: empresa).
+        if (f.default != null && f.default !== 'today') db.prepare(`UPDATE ${name} SET "${f.name}" = ? WHERE "${f.name}" IS NULL`).run(f.default);
+      }
       if (f.type === 'ref' || f.filter) db.exec(`CREATE INDEX IF NOT EXISTS idx_${name}_${f.name} ON ${name}("${f.name}")`);
     }
   }

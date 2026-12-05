@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { DOC_CATEGORIES, optionLabel } from '@shared/schema.js';
 import { api, qs, br } from '../api.js';
-import { Loading, Modal, PageHead, RefSelect, useLoad, useToast } from '../components/ui.jsx';
+import { EntityTable, Loading, Modal, PageHead, RefSelect, Tabs, useLoad, useToast } from '../components/ui.jsx';
+import { BusinessTabs, useBusiness } from '../components/office.jsx';
 import { useAuth } from '../auth.js';
 
 const VIS = [['equipe', 'Equipe (administrador e profissionais)'], ['admin', 'Somente administrador'], ['aluno', 'Equipe + o próprio aluno']];
@@ -114,10 +115,21 @@ export function DocumentsPanel({ studentId }) {
 }
 
 export default function Documents() {
+  const [tab, setTab] = useState('docs');
+  const [business, setBusiness] = useBusiness();
   return (
     <div>
-      <PageHead title="Documentação" sub="Anamneses, avaliações, relatórios, planejamentos, onboarding, protocolos, procedimentos e modelos. Cada documento possui controle de acesso." />
-      <DocumentsPanel />
+      <PageHead title="Documentação e links" sub="Documentos com controle de acesso e os links das ferramentas de todas as empresas." />
+      <Tabs tabs={[['docs', 'Documentos'], ['links', 'Links e ferramentas']]} value={tab} onChange={setTab} />
+      {tab === 'docs' && <DocumentsPanel />}
+      {tab === 'links' && (
+        <>
+          <BusinessTabs value={business} onChange={setBusiness} />
+          <p className="small muted">Links da área “Geral” aparecem como atalhos no topo do CEO 360 (ex.: Treinadora Gika, Game Soul Sports, GFIT Trainer).</p>
+          <EntityTable entity="links" params={business ? { business } : {}} createLabel="Novo link"
+            columns={['business', 'area', { name: 'title', label: 'Nome', render: (r) => <a href={r.url} target="_blank" rel="noreferrer noopener" onClick={(e) => e.stopPropagation()}>{r.title} ↗</a> }, 'url']} />
+        </>
+      )}
     </div>
   );
 }

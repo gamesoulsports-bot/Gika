@@ -11,6 +11,8 @@ import adminRoutes from './routes/admin.js';
 import opsRoutes from './routes/ops.js';
 import documentRoutes from './routes/documents.js';
 import studentRoutes from './routes/student-area.js';
+import vaultRoutes from './routes/vault.js';
+import officeRoutes from './routes/office.js';
 
 export function createApp() {
   const app = express();
@@ -45,6 +47,8 @@ export function createApp() {
   app.use('/api/me', studentRoutes);
   app.use('/api/admin', adminRoutes);
   app.use('/api/documents', documentRoutes);
+  app.use('/api/vault', vaultRoutes);
+  app.use('/api/office', officeRoutes);
   app.use('/api/data', crudRouter());
   app.use('/api', opsRoutes);
   app.use('/api', (req, res) => res.status(404).json({ error: 'Recurso não encontrado.' }));
