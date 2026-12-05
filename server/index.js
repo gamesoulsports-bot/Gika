@@ -14,6 +14,7 @@ import studentRoutes from './routes/student-area.js';
 import vaultRoutes from './routes/vault.js';
 import officeRoutes from './routes/office.js';
 import calendarRoutes from './routes/calendar.js';
+import agentRoutes from './routes/agents.js';
 import { userByToken, buildIcs } from './calendar.js';
 import { canAccess, publicUser } from './auth.js';
 
@@ -61,6 +62,7 @@ export function createApp() {
   app.use('/api/admin', adminRoutes);
   app.use('/api/documents', documentRoutes);
   app.use('/api/calendar', calendarRoutes);
+  app.use('/api/agentes', agentRoutes);
   app.use('/api/vault', vaultRoutes);
   app.use('/api/office', officeRoutes);
   app.use('/api/data', crudRouter());

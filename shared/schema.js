@@ -14,6 +14,7 @@ export const MODULE_GROUPS = [
 export const MODULES = [
   // Escritório 360 — visão de todo o grupo (Gika, GFIT, Game Soul)
   { key: 'ceo', label: 'CEO 360', path: '/', group: 'escritorio' },
+  { key: 'agentes', label: 'Agentes de IA', path: '/agentes', group: 'escritorio' },
   { key: 'tarefas', label: 'Tarefas e checklists', path: '/tarefas', group: 'escritorio' },
   { key: 'reunioes', label: 'Reuniões', path: '/reunioes', group: 'escritorio' },
   { key: 'agenda', label: 'Agenda', path: '/agenda', group: 'escritorio' },

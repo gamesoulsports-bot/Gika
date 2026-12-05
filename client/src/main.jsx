@@ -10,6 +10,7 @@ import './styles.css';
 
 const pages = {
   ceo: lazy(() => import('./pages/office/Ceo.jsx')),
+  agentes: lazy(() => import('./pages/office/Agents.jsx')),
   tarefas: lazy(() => import('./pages/office/Tasks.jsx')),
   reunioes: lazy(() => import('./pages/office/Meetings.jsx')),
   marketing: lazy(() => import('./pages/office/Marketing.jsx')),

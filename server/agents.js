@@ -1,0 +1,361 @@
+// Agentes de IA do Escritório 360.
+// Cada agente é um assistente (Claude) com foco em uma área. Ele consulta os dados do sistema
+// por ferramentas somente leitura, respeitando as permissões do usuário, e pode criar tarefas.
+import Anthropic from '@anthropic-ai/sdk';
+import { db, audit } from './db.js';
+import { HttpError } from './errors.js';
+import { ENTITIES, BUSINESSES, MODULES } from '../shared/schema.js';
+import { canAccess } from './auth.js';
+import { encrypt, decrypt } from './vault.js';
+
+export const MODEL = 'claude-opus-5-5';
+const MAX_STEPS = 8;
+const MAX_MESSAGES = 60;
+
+const BASE = `Você é um agente de IA do "Ecossistema Gika 360", o escritório virtual do grupo que reúne três empresas:
+- Gika Treinadora (grupo/gika): consultoria e treinamento personalizado, alunos, avaliações, programas.
+- GFIT (gfit): aplicativo de treino para personal trainers e seus alunos (assinantes, funil comercial, roadmap do produto).
+- Game Soul Sports (gamesoul): loja de produtos esportivos (produtos, estoque, pedidos por canal).
+"pessoal" são assuntos pessoais da dona. "grupo" é o que vale para todas as empresas.
+
+Como trabalhar:
+- Responda sempre em português do Brasil, de forma direta e prática, como um sócio experiente.
+- Antes de afirmar números, consulte os dados com as ferramentas. Nunca invente dados; se algo não estiver cadastrado, diga isso e sugira o que cadastrar.
+- Valores em reais (R$). Datas no formato dd/mm/aaaa na resposta.
+- Termine com próximos passos concretos quando fizer sentido (no máximo 5).
+- Você só pode criar tarefas quando o usuário pedir ou concordar; diga claramente quais tarefas criou.
+- Use listas e negrito com moderação; nada de tabelas muito largas.`;
+
+export const AGENTS = [
+  {
+    key: 'ceo', name: 'Agente CEO 360', icon: '🧭',
+    role: 'Visão geral do grupo: prioridades, riscos, metas e o que fazer nesta semana.',
+    prompt: 'Seu foco é a visão de CEO: cruzar finanças, metas, KPIs, tarefas, reuniões e comercial das três empresas para dizer o que é prioridade, o que está atrasado e onde está o risco.',
+    entities: ['business_kpis', 'goals', 'finance_entries', 'tasks', 'meetings', 'ideas', 'marketing_items', 'leads', 'gfit_customers', 'gfit_leads', 'gs_orders', 'gs_products', 'events', 'business_notes'],
+    starters: ['O que devo priorizar esta semana?', 'Quais tarefas e contas estão atrasadas?', 'Como estão as metas do grupo?'],
+  },
+  {
+    key: 'financeiro', name: 'Agente Financeiro', icon: '💰',
+    role: 'Fluxo de caixa, contas a pagar e receber, custos e resultado por empresa.',
+    prompt: 'Seu foco é financeiro: fluxo de caixa, contas em aberto e atrasadas, receitas e despesas por categoria e por empresa, margem e recorrência. Aponte gastos que podem ser cortados e riscos de caixa.',
+    entities: ['finance_entries', 'goals', 'business_kpis', 'gfit_customers', 'gs_orders', 'gs_products'],
+    starters: ['Como está o caixa deste mês?', 'Quais contas vencem nos próximos 7 dias?', 'Onde estou gastando mais?'],
+  },
+  {
+    key: 'marketing', name: 'Agente de Marketing', icon: '📣',
+    role: 'Calendário de conteúdo, campanhas, ideias e captação de leads.',
+    prompt: 'Seu foco é marketing: calendário de conteúdo, campanhas, banco de ideias e geração de leads para Gika, GFIT e Game Soul. Sugira pautas, ganchos e campanhas alinhadas às metas.',
+    entities: ['marketing_items', 'ideas', 'leads', 'gfit_leads', 'goals', 'business_kpis', 'tasks'],
+    starters: ['Monte um calendário de posts para a próxima semana', 'Quais ideias de conteúdo estão paradas?', 'Sugira uma campanha para captar alunos'],
+  },
+  {
+    key: 'comercial', name: 'Agente Comercial', icon: '🤝',
+    role: 'Funil de vendas da Gika e da GFIT, follow-ups e conversão.',
+    prompt: 'Seu foco é comercial: funil de leads da Gika e da GFIT, quem precisa de retorno, negociações paradas, conversão e renovação. Sugira mensagens de follow-up curtas e humanas.',
+    entities: ['leads', 'lead_interactions', 'gfit_leads', 'gfit_customers', 'gs_orders', 'tasks', 'templates'],
+    starters: ['Quais leads precisam de retorno hoje?', 'Onde o funil está travando?', 'Escreva um follow-up para leads parados'],
+  },
+  {
+    key: 'operacional', name: 'Agente Operacional', icon: '⚙️',
+    role: 'Processos, checklists, tarefas, reuniões e rotina da equipe.',
+    prompt: 'Seu foco é operação: processos, checklists, tarefas, reuniões, agenda e equipe. Ajude a organizar a rotina, padronizar processos e cobrar pendências.',
+    entities: ['processes', 'checklists', 'tasks', 'meetings', 'events', 'people', 'culture_items', 'business_notes', 'links'],
+    starters: ['Organize minhas tarefas por prioridade', 'Quais processos ainda não estão documentados?', 'Monte a pauta da próxima reunião'],
+  },
+  {
+    key: 'gfit', name: 'Agente GFIT', icon: '📱',
+    role: 'Assinantes, churn, funil de personais e roadmap do app GFIT.',
+    prompt: 'Seu foco é a GFIT, app de treino para personal trainers e alunos: assinantes, MRR, cancelamentos, funil comercial de personais e roadmap do produto.',
+    entities: ['gfit_customers', 'gfit_leads', 'product_items', 'tasks', 'goals', 'business_kpis', 'finance_entries'],
+    starters: ['Como estão assinantes e cancelamentos?', 'O que priorizar no roadmap?', 'Quais personais estão perto de fechar?'],
+  },
+  {
+    key: 'gamesoul', name: 'Agente Game Soul', icon: '🛒',
+    role: 'Produtos, estoque, pedidos e canais de venda da Game Soul Sports.',
+    prompt: 'Seu foco é a Game Soul Sports: produtos, estoque baixo, pedidos por canal, margem e giro. Sugira reposição, promoções e ações de venda.',
+    entities: ['gs_products', 'gs_orders', 'marketing_items', 'tasks', 'goals', 'finance_entries'],
+    starters: ['Quais produtos estão com estoque baixo?', 'Quais canais vendem mais?', 'Sugira uma promoção para girar estoque'],
+  },
+];
+export const agentByKey = (k) => AGENTS.find((a) => a.key === k);
+
+// ---------- Chave da API (variável ANTHROPIC_API_KEY ou salva criptografada pelo administrador) ----------
+export function getApiKey() {
+  if (process.env.ANTHROPIC_API_KEY) return process.env.ANTHROPIC_API_KEY;
+  const enc = db.prepare(`SELECT value FROM settings WHERE key = 'ai_api_key'`).get()?.value;
+  if (!enc) return null;
+  try { return decrypt(JSON.parse(enc)); } catch { return null; }
+}
+export function aiStatus() {
+  return { configured: !!getApiKey(), source: process.env.ANTHROPIC_API_KEY ? 'env' : 'sistema', model: MODEL };
+}
+export function setApiKey(key, user) {
+  const k = String(key || '').trim();
+  if (!k) {
+    db.prepare(`DELETE FROM settings WHERE key = 'ai_api_key'`).run();
+    audit({ user, entity: 'agentes', action: 'update', summary: 'Chave da IA removida' });
+    return;
+  }
+  if (!/^sk-ant-[\w-]{20,}$/.test(k)) throw new HttpError(400, 'Chave inválida. Ela começa com "sk-ant-".', { key: 'Chave inválida.' });
+  db.prepare(`INSERT INTO settings(key, value) VALUES ('ai_api_key', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value`).run(JSON.stringify(encrypt(k)));
+  audit({ user, entity: 'agentes', action: 'update', summary: 'Chave da IA configurada' });
+}
+
+// ---------- Conversas ----------
+// Texto visível de uma mensagem gravada (para a tela).
+export function visible(role, content) {
+  if (typeof content === 'string') return content;
+  if (role === 'user') {
+    const t = content.filter((b) => b.type === 'text').map((b) => b.text).join('\n');
+    return t.replace(/^\[Hoje: [^\]]+\]\n/, '');
+  }
+  return content.filter((b) => b.type === 'text').map((b) => b.text).join('\n\n');
+}
+const toolsUsed = (content) => (Array.isArray(content) ? content.filter((b) => b.type === 'tool_use').map((b) => b.name) : []);
+
+export function chatView(chatId) {
+  const rows = db.prepare('SELECT role, content, created_at FROM agent_messages WHERE chat_id = ? ORDER BY id').all(chatId);
+  const out = [];
+  let pendingTools = [];
+  for (const r of rows) {
+    const c = JSON.parse(r.content);
+    if (r.role === 'assistant' && toolsUsed(c).length) {
+      pendingTools.push(...toolsUsed(c)); // passo intermediário: mostra só quais consultas foram feitas
+      continue;
+    }
+    const text = visible(r.role, c);
+    if (!text.trim()) continue; // resultados de ferramentas e passos intermediários
+    out.push({ role: r.role, text, at: r.created_at, ...(r.role === 'assistant' && pendingTools.length ? { tools: [...new Set(pendingTools)] } : {}) });
+    if (r.role === 'assistant') pendingTools = [];
+  }
+  return out;
+}
+
+// ---------- Ferramentas ----------
+const HIDDEN_TYPES = new Set(['secret', 'file']);
+function cleanRow(name, row) {
+  const ent = ENTITIES[name];
+  const out = { id: row.id };
+  for (const f of ent.fields) {
+    if (HIDDEN_TYPES.has(f.type)) continue;
+    let v = row[f.name];
+    if (v === null || v === undefined || v === '') continue;
+    if (f.type === 'ref' && row[`${f.name}_label`]) v = `${row[`${f.name}_label`]} (#${v})`;
+    if (f.options) v = f.options.find((o) => o[0] === v)?.[1] ?? v;
+    if (typeof v === 'string' && v.length > 600) v = v.slice(0, 600) + '…';
+    out[f.name] = v;
+  }
+  return out;
+}
+function describeEntity(name) {
+  const e = ENTITIES[name];
+  const fields = e.fields.filter((f) => !HIDDEN_TYPES.has(f.type)).map((f) => `${f.name}${f.options ? ` (${f.options.map((o) => o[0]).join('|')})` : ''}`);
+  return `- ${name}: ${e.plural}. Campos: ${fields.join(', ')}`;
+}
+const allowedEntities = (agent, user) => agent.entities.filter((n) => ENTITIES[n] && canAccess(user, ENTITIES[n].module));
+const limitJson = (obj, max = 40000) => {
+  const s = JSON.stringify(obj);
+  return s.length > max ? s.slice(0, max) + '…(resultado cortado; refine os filtros)' : s;
+};
+
+function buildTools(agent, user, ctx) {
+  const ents = allowedEntities(agent, user);
+  const bizKeys = BUSINESSES.map((b) => b[0]);
+  const tools = [
+    {
+      name: 'listar_registros',
+      description: `Lista registros de um cadastro do sistema, do mais recente para o mais antigo (ou na ordem natural do cadastro). Use filtros para trazer só o necessário. "de"/"ate" filtram pelo primeiro campo de data do cadastro (vencimento, prazo, data do pedido etc.). "filtros" aceita igualdade em campos do cadastro, ex.: {"status":"pendente"} ou {"paid":"false"}. Cadastros disponíveis:\n${ents.map(describeEntity).join('\n')}`,
+      input_schema: {
+        type: 'object',
+        properties: {
+          cadastro: { type: 'string', enum: ents },
+          empresa: { type: 'string', enum: bizKeys, description: 'Filtra por empresa (quando o cadastro tiver o campo business).' },
+          busca: { type: 'string', description: 'Texto livre buscado nos campos de texto.' },
+          de: { type: 'string', description: 'Data inicial AAAA-MM-DD.' },
+          ate: { type: 'string', description: 'Data final AAAA-MM-DD.' },
+          filtros: { type: 'object', additionalProperties: { type: 'string' } },
+          limite: { type: 'integer', minimum: 1, maximum: 300, description: 'Padrão 100.' },
+        },
+        required: ['cadastro'],
+      },
+      run(input) {
+        if (!ents.includes(input.cadastro)) throw new Error('Cadastro não disponível para este agente ou usuário.');
+        const ent = ENTITIES[input.cadastro];
+        const q = { limit: Math.min(Number(input.limite) || 100, 300) };
+        for (const [k, v] of Object.entries(input.filtros || {})) if (ent.fields.some((f) => f.name === k && !HIDDEN_TYPES.has(f.type))) q[k] = String(v);
+        if (input.empresa && ent.fields.some((f) => f.name === 'business')) q.business = input.empresa;
+        if (input.busca) q.q = input.busca;
+        if (input.de) q.from = input.de;
+        if (input.ate) q.to = input.ate;
+        const rows = ctx.list(input.cadastro, q);
+        return limitJson({ cadastro: ent.plural, total: rows.length, registros: rows.map((r) => cleanRow(input.cadastro, r)) });
+      },
+    },
+    {
+      name: 'resumir_registros',
+      description: 'Agrega um cadastro: contagem e soma de um campo numérico, agrupado por um campo (ex.: lançamentos financeiros somando "amount" agrupados por "category", ou pedidos contados por "channel"). Use para totais em vez de listar tudo.',
+      input_schema: {
+        type: 'object',
+        properties: {
+          cadastro: { type: 'string', enum: ents },
+          agrupar_por: { type: 'string', description: 'Nome do campo para agrupar (opcional). Use "mes" para agrupar pelo mês do primeiro campo de data.' },
+          somar: { type: 'string', description: 'Campo numérico a somar (opcional).' },
+          empresa: { type: 'string', enum: bizKeys },
+          de: { type: 'string' },
+          ate: { type: 'string' },
+          filtros: { type: 'object', additionalProperties: { type: 'string' } },
+        },
+        required: ['cadastro'],
+      },
+      run(input) {
+        if (!ents.includes(input.cadastro)) throw new Error('Cadastro não disponível para este agente ou usuário.');
+        const ent = ENTITIES[input.cadastro];
+        const field = (n) => ent.fields.find((f) => f.name === n && !HIDDEN_TYPES.has(f.type));
+        const dateField = ent.fields.find((f) => f.type === 'date' || f.type === 'datetime');
+        if (input.somar && field(input.somar)?.type !== 'number') throw new Error(`"${input.somar}" não é um campo numérico.`);
+        if (input.agrupar_por && input.agrupar_por !== 'mes' && !field(input.agrupar_por)) throw new Error(`Campo "${input.agrupar_por}" não existe.`);
+        const q = { limit: 5000 };
+        for (const [k, v] of Object.entries(input.filtros || {})) if (field(k)) q[k] = String(v);
+        if (input.empresa && field('business')) q.business = input.empresa;
+        if (input.de) q.from = input.de;
+        if (input.ate) q.to = input.ate;
+        const rows = ctx.list(input.cadastro, q);
+        const groups = new Map();
+        for (const r of rows) {
+          let g = 'total';
+          if (input.agrupar_por === 'mes') g = String(r[dateField?.name] || 'sem data').slice(0, 7);
+          else if (input.agrupar_por) {
+            const f = field(input.agrupar_por);
+            g = r[f.name] ?? '(vazio)';
+            if (f.options) g = f.options.find((o) => o[0] === g)?.[1] ?? g;
+          }
+          const cur = groups.get(g) || { grupo: g, quantidade: 0, ...(input.somar ? { soma: 0 } : {}) };
+          cur.quantidade++;
+          if (input.somar) cur.soma = Math.round((cur.soma + (Number(r[input.somar]) || 0)) * 100) / 100;
+          groups.set(g, cur);
+        }
+        return limitJson({ cadastro: ent.plural, registros_considerados: rows.length, grupos: [...groups.values()].sort((a, b) => (b.soma ?? b.quantidade) - (a.soma ?? a.quantidade)) });
+      },
+    },
+  ];
+  if (canAccess(user, 'tarefas')) {
+    tools.push({
+      name: 'criar_tarefa',
+      description: 'Cria uma tarefa no módulo Tarefas do sistema. Use somente quando o usuário pedir ou aprovar a criação.',
+      input_schema: {
+        type: 'object',
+        properties: {
+          titulo: { type: 'string' },
+          empresa: { type: 'string', enum: bizKeys },
+          prazo: { type: 'string', description: 'AAAA-MM-DD (opcional).' },
+          prioridade: { type: 'string', enum: (ENTITIES.tasks.fields.find((f) => f.name === 'priority')?.options || []).map((o) => o[0]) },
+          responsavel: { type: 'string' },
+          descricao: { type: 'string' },
+        },
+        required: ['titulo', 'empresa'],
+      },
+      run(input) {
+        const row = ctx.createTask({
+          title: String(input.titulo).slice(0, 200),
+          business: input.empresa,
+          due_date: input.prazo || null,
+          priority: input.prioridade || undefined,
+          responsible: input.responsavel || null,
+          notes: [input.descricao, `Criada pelo ${agent.name}.`].filter(Boolean).join('\n'),
+        });
+        ctx.created.push({ id: row.id, title: row.title });
+        return JSON.stringify({ ok: true, id: row.id, titulo: row.title });
+      },
+    });
+  }
+  return tools;
+}
+
+function systemPrompt(agent, user) {
+  const ents = allowedEntities(agent, user);
+  const mods = MODULES.filter((m) => canAccess(user, m.key)).map((m) => m.label).join(', ');
+  return `${BASE}\n\nSua função: ${agent.name}. ${agent.prompt}\n\nUsuário: ${user.name} (${user.role}). Módulos que ele acessa: ${mods}.\nCadastros que você pode consultar: ${ents.map((n) => ENTITIES[n].plural).join(', ') || 'nenhum'}.`;
+}
+
+let clientFactory = (apiKey) => new Anthropic({ apiKey, maxRetries: 2, timeout: 120000 });
+export const setClientFactory = (fn) => (clientFactory = fn); // usado nos testes
+
+/**
+ * Executa uma rodada do agente: envia a pergunta, roda as ferramentas pedidas e devolve a resposta.
+ * onStep recebe o nome de cada ferramenta usada (para mostrar o progresso na tela).
+ */
+export async function runAgent({ agent, user, chatId, text, ctx, onStep }) {
+  const apiKey = getApiKey();
+  if (!apiKey) throw new HttpError(400, 'A IA ainda não foi configurada. Um administrador precisa informar a chave da API em Agentes de IA → Configurar.');
+  const history = db.prepare('SELECT role, content FROM agent_messages WHERE chat_id = ? ORDER BY id').all(chatId).map((r) => ({ role: r.role, content: JSON.parse(r.content) }));
+  if (history.length >= MAX_MESSAGES) throw new HttpError(400, 'Esta conversa ficou longa demais. Comece uma nova conversa.');
+  const save = db.prepare('INSERT INTO agent_messages (chat_id, role, content) VALUES (?, ?, ?)');
+  const tools = buildTools(agent, user, ctx);
+  const byName = Object.fromEntries(tools.map((t) => [t.name, t]));
+  const apiTools = tools.map(({ run, ...t }) => t);
+  const userMsg = { role: 'user', content: [{ type: 'text', text: `[Hoje: ${new Date().toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo', weekday: 'long', day: '2-digit', month: '2-digit', year: 'numeric' })}]\n${text}` }] };
+  const messages = [...history, userMsg];
+  const fresh = [userMsg];
+  const client = clientFactory(apiKey);
+  let final = '';
+  try {
+    for (let step = 0; step < MAX_STEPS; step++) {
+      const res = await client.beta.messages.create({
+        model: MODEL,
+        max_tokens: 16000,
+        output_config: { effort: 'medium' },
+        betas: ['server-side-fallback-2026-07-01'],
+        fallbacks: 'default',
+        cache_control: { type: 'ephemeral' },
+        system: systemPrompt(agent, user),
+        tools: apiTools,
+        messages,
+      });
+      const assistant = { role: 'assistant', content: res.content };
+      messages.push(assistant);
+      fresh.push(assistant);
+      if (res.stop_reason === 'refusal') {
+        final = 'Não consigo ajudar com esse pedido. Tente reformular a pergunta.';
+        fresh.push({ role: 'assistant', content: [{ type: 'text', text: final }] });
+        break;
+      }
+      if (res.stop_reason === 'pause_turn') continue;
+      const calls = res.content.filter((b) => b.type === 'tool_use');
+      if (!calls.length || res.stop_reason !== 'tool_use') {
+        final = visible('assistant', res.content);
+        if (res.stop_reason === 'max_tokens') final += '\n\n(Resposta interrompida por ser longa demais.)';
+        break;
+      }
+      const results = [];
+      for (const c of calls) {
+        onStep?.(c.name);
+        try {
+          const tool = byName[c.name];
+          if (!tool) throw new Error('Ferramenta desconhecida.');
+          results.push({ type: 'tool_result', tool_use_id: c.id, content: await tool.run(c.input || {}) });
+        } catch (e) {
+          results.push({ type: 'tool_result', tool_use_id: c.id, content: e.message || 'Erro ao executar.', is_error: true });
+        }
+      }
+      const toolMsg = { role: 'user', content: results };
+      messages.push(toolMsg);
+      fresh.push(toolMsg);
+      if (step === MAX_STEPS - 1) {
+        final = 'Precisei de muitas consultas e parei por aqui. Tente uma pergunta mais específica.';
+        fresh.push({ role: 'assistant', content: [{ type: 'text', text: final }] });
+      }
+    }
+  } catch (e) {
+    if (e instanceof Anthropic.AuthenticationError) throw new HttpError(400, 'A chave da IA é inválida ou foi revogada. Peça ao administrador para configurá-la de novo.');
+    if (e instanceof Anthropic.RateLimitError) throw new HttpError(429, 'Muitas perguntas em pouco tempo. Aguarde um minuto e tente de novo.');
+    if (e instanceof Anthropic.PermissionDeniedError) throw new HttpError(400, 'A conta da IA não tem permissão ou créditos para este uso. Verifique o plano no console da Anthropic.');
+    if (e instanceof Anthropic.APIError) throw new HttpError(502, `A IA não respondeu agora (erro ${e.status ?? 'de conexão'}). Tente de novo em instantes.`);
+    throw e;
+  }
+  // Grava a rodada inteira (pergunta, ferramentas e resposta) só quando terminou.
+  db.transaction(() => {
+    for (const m of fresh) save.run(chatId, m.role, JSON.stringify(m.content));
+    db.prepare(`UPDATE agent_chats SET updated_at = datetime('now') WHERE id = ?`).run(chatId);
+  })();
+  return { text: final, created: ctx.created };
+}

@@ -91,6 +91,23 @@ function migrate() {
       updated_at TEXT NOT NULL DEFAULT (datetime('now')),
       UNIQUE (checklist_id, period_key)
     );
+    CREATE TABLE IF NOT EXISTS agent_chats (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      agent TEXT NOT NULL,
+      user_id INTEGER NOT NULL,
+      title TEXT,
+      created_at TEXT NOT NULL DEFAULT (datetime('now')),
+      updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+    CREATE TABLE IF NOT EXISTS agent_messages (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      chat_id INTEGER NOT NULL REFERENCES agent_chats(id) ON DELETE CASCADE,
+      role TEXT NOT NULL,
+      content TEXT NOT NULL,
+      created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+    CREATE INDEX IF NOT EXISTS idx_agent_messages_chat ON agent_messages(chat_id);
+    CREATE INDEX IF NOT EXISTS idx_agent_chats_user ON agent_chats(user_id, agent);
   `);
 
   // Ordem de criação respeitando referências.

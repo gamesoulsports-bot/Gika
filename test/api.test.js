@@ -27,7 +27,7 @@ after(() => {
 // Cliente simples com cookie de sessão.
 function client() {
   let cookie = '';
-  return async (method, url, body) => {
+  const fn = async (method, url, body) => {
     const res = await fetch(base + url, {
       method,
       headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'gika', cookie },
@@ -40,6 +40,8 @@ function client() {
     try { json = JSON.parse(text); } catch {}
     return { status: res.status, body: json };
   };
+  fn.cookie = () => cookie;
+  return fn;
 }
 
 const admin = client();
@@ -291,4 +293,59 @@ test('Google Agenda: link .ics privado e validação do endereço', async () => 
   assert.equal(bad.status, 400);
   const bad2 = await admin('POST', '/calendar/feeds', { name: 'X', url: 'https://evil.example.com/x.ics', business: 'grupo' });
   assert.equal(bad2.status, 400);
+});
+
+test('Agentes de IA: consulta dados, cria tarefa e guarda a conversa', async () => {
+  const agents = await import('../server/agents.js');
+  const calls = [];
+  agents.setClientFactory(() => ({
+    beta: {
+      messages: {
+        create: async (params) => {
+          calls.push(JSON.parse(JSON.stringify(params)));
+          if (calls.length === 1) return { stop_reason: 'tool_use', content: [
+            { type: 'text', text: 'Vou consultar.' },
+            { type: 'tool_use', id: 't1', name: 'resumir_registros', input: { cadastro: 'finance_entries', agrupar_por: 'kind', somar: 'amount' } },
+            { type: 'tool_use', id: 't2', name: 'criar_tarefa', input: { titulo: 'Revisar caixa', empresa: 'gika', prazo: '2030-01-05' } },
+            { type: 'tool_use', id: 't3', name: 'listar_registros', input: { cadastro: 'students' } },
+          ] };
+          return { stop_reason: 'end_turn', content: [{ type: 'text', text: 'Resumo: **caixa ok**.' }] };
+        },
+      },
+    },
+  }));
+  // Sem chave configurada, o agente avisa.
+  const st = await admin('GET', '/agentes');
+  assert.equal(st.status, 200);
+  assert.ok(st.body.agents.some((a) => a.key === 'financeiro'));
+  if (!process.env.ANTHROPIC_API_KEY) {
+    const res = await fetch(base + '/agentes/financeiro/ask', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'gika', cookie: admin.cookie() }, body: JSON.stringify({ text: 'Oi' }) });
+    assert.match(await res.text(), /event: error[\s\S]*não foi configurada/);
+  }
+  assert.equal((await admin('PUT', '/agentes/key', { key: 'abc' })).status, 400);
+  assert.equal((await admin('PUT', '/agentes/key', { key: 'sk-ant-api03-' + 'x'.repeat(40) })).status, 200);
+  assert.equal((await admin('GET', '/agentes')).body.status.configured, true);
+
+  const res = await fetch(base + '/agentes/financeiro/ask', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'gika', cookie: admin.cookie() }, body: JSON.stringify({ text: 'Como está o caixa?' }) });
+  const body = await res.text();
+  assert.match(body, /event: step/);
+  assert.match(body, /event: done[\s\S]*caixa ok/);
+  const done = JSON.parse(body.match(/event: done\ndata: (.*)/)[1]);
+  assert.equal(done.created.length, 1);
+  // O segundo pedido à IA leva os resultados das ferramentas; cadastro fora do agente é recusado.
+  const results = calls[1].messages.at(-1).content;
+  assert.equal(results.length, 3);
+  assert.match(results[0].content, /registros_considerados/);
+  assert.equal(results[2].is_error, true);
+  assert.equal(calls[0].model, 'claude-opus-5-5');
+  assert.ok(calls[0].system.includes('Agente Financeiro'));
+  // Conversa salva e visível só para o dono.
+  const chat = await admin('GET', `/agentes/chats/${done.chatId}`);
+  assert.equal(chat.body.messages.length, 2);
+  assert.equal(chat.body.messages[0].text, 'Como está o caixa?');
+  assert.deepEqual(chat.body.messages[1].tools.sort(), ['criar_tarefa', 'listar_registros', 'resumir_registros']);
+  const tasks = await admin('GET', '/data/tasks?q=Revisar caixa');
+  assert.ok(tasks.body.some((t) => t.title === 'Revisar caixa'));
+  assert.equal((await admin('DELETE', `/agentes/chats/${done.chatId}`)).status, 204);
+  await admin('PUT', '/agentes/key', { key: '' });
 });
