@@ -14,7 +14,7 @@ export const MODULE_GROUPS = [
 export const MODULES = [
   // Escritório 360 — visão de todo o grupo (Gika, GFIT, Game Soul)
   { key: 'ceo', label: 'CEO 360', path: '/', group: 'escritorio' },
-  { key: 'tarefas', label: 'Tarefas', path: '/tarefas', group: 'escritorio' },
+  { key: 'tarefas', label: 'Tarefas e checklists', path: '/tarefas', group: 'escritorio' },
   { key: 'reunioes', label: 'Reuniões', path: '/reunioes', group: 'escritorio' },
   { key: 'agenda', label: 'Agenda', path: '/agenda', group: 'escritorio' },
   { key: 'marketing', label: 'Marketing', path: '/marketing', group: 'escritorio' },
@@ -420,7 +420,7 @@ export const ENTITIES = {
     ],
   },
   checklists: {
-    label: 'Checklist', plural: 'Checklists', module: 'processos', title: 'name', order: 'id',
+    label: 'Checklist', plural: 'Checklists', module: 'tarefas', title: 'name', order: 'id',
     fields: [
       BUSINESS('grupo'),
       { name: 'name', label: 'Nome', type: 'text', required: true, list: true },

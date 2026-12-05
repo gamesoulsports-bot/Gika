@@ -217,7 +217,7 @@ export function periodKey(freq, date = today()) {
   d.setUTCDate(d.getUTCDate() - dow);
   return 'S' + d.toISOString().slice(0, 10);
 }
-r.get('/checklist-runs', requireModule('processos'), (req, res) => {
+r.get('/checklist-runs', requireModule('tarefas'), (req, res) => {
   const date = req.query.date || today();
   const lists = db.prepare('SELECT * FROM checklists ORDER BY id').all();
   res.json(
@@ -228,7 +228,7 @@ r.get('/checklist-runs', requireModule('processos'), (req, res) => {
     })
   );
 });
-r.put('/checklist-runs/:id', requireModule('processos'), (req, res) => {
+r.put('/checklist-runs/:id', requireModule('tarefas'), (req, res) => {
   const cid = id(req);
   const { period_key, done } = req.body || {};
   if (!period_key || !Array.isArray(done)) throw new HttpError(400, 'Dados inválidos.');

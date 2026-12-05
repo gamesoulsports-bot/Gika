@@ -1,16 +1,23 @@
+import { useSearchParams } from 'react-router-dom';
 import { data } from '../../api.js';
-import { EntityTable, PageHead, useToast } from '../../components/ui.jsx';
+import { Checklists } from '../Processes.jsx';
+import { EntityTable, PageHead, Tabs, useToast } from '../../components/ui.jsx';
 import { BizTag, BusinessTabs, useBusiness } from '../../components/office.jsx';
 
 export default function Tasks() {
   const [business, setBusiness] = useBusiness();
   const toast = useToast();
   const params = business ? { business } : {};
+  const [sp, setSp] = useSearchParams();
+  const tab = sp.get('tab') || 'tarefas';
+  const setTab = (t) => { const n = new URLSearchParams(sp); n.set('tab', t); setSp(n, { replace: true }); };
   return (
     <div>
-      <PageHead title="Tarefas" sub="Tarefas de todas as empresas, com prazo, prioridade e responsável." />
+      <PageHead title="Tarefas e checklists" sub="Tarefas e rotinas (checklists diários, semanais e mensais) de todas as empresas." />
       <BusinessTabs value={business} onChange={setBusiness} />
-      <EntityTable
+      <Tabs tabs={[['tarefas', 'Tarefas'], ['checklists', 'Checklists']]} value={tab} onChange={setTab} />
+      {tab === 'checklists' && <Checklists business={business} />}
+      {tab === 'tarefas' && <EntityTable
         entity="tasks"
         params={params}
         fixed={business ? { business } : {}}
@@ -22,7 +29,7 @@ export default function Tasks() {
             <button className="btn sm" onClick={() => data.update('tasks', r.id, { status: 'concluida' }).then(reload).catch((e) => toast(e.message, 'error'))}>Concluir</button>
           )
         }
-      />
+      />}
     </div>
   );
 }

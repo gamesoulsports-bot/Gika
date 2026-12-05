@@ -11,7 +11,7 @@ import { Badge, EntityForm, EntityTable, Loading, PageHead, Tabs, useLoad, useTo
 
 const FREQ_LABEL = { diario: 'Hoje', semanal: 'Esta semana', mensal: 'Este mês' };
 
-function Checklists({ business }) {
+export function Checklists({ business }) {
   const toast = useToast();
   const [date, setDate] = useState(todayStr());
   const [rk, setRk] = useState(0);
@@ -129,19 +129,19 @@ export default function Processes() {
   const [business, setBusiness] = useBusiness();
   const { user } = useAuth();
   if (tab === 'tarefas') return <Navigate to="/tarefas" replace />;
+  if (tab === 'checklists') return <Navigate to={`/tarefas?tab=checklists${business ? `&empresa=${business}` : ''}`} replace />;
   const setTab = (t) => { const n = new URLSearchParams(params); n.set('tab', t); setParams(n, { replace: true }); };
   const tabs = [
-    ['processos', 'Processos'], ['checklists', 'Checklists'], ['fluxograma', 'Fluxograma'],
+    ['processos', 'Processos'], ['fluxograma', 'Fluxograma'],
     ...(can(user, 'operacional') ? OPERATIONAL_TABS : []),
   ];
   const isOp = OPERATIONAL_TABS.some(([k]) => k === tab);
   return (
     <div>
-      <PageHead title="Processos, Operacional & Comercial" sub="Processos, checklists, fluxogramas, operação, comercial e produto de todas as empresas." />
+      <PageHead title="Processos, Operacional & Comercial" sub="Processos, fluxogramas, operação, comercial e produto de todas as empresas." />
       <BusinessTabs value={business} onChange={setBusiness} />
       <Tabs tabs={tabs} value={tab} onChange={setTab} />
       {tab === 'processos' && <ProcessCards business={business} />}
-      {tab === 'checklists' && <Checklists business={business} />}
       {tab === 'fluxograma' && <Flow business={business} />}
       {isOp && can(user, 'operacional') && <OperationalTab tab={tab} business={business} />}
     </div>
