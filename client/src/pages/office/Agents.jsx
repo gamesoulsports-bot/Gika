@@ -4,7 +4,7 @@ import { api, brDateTime } from '../../api.js';
 import { Loading, Modal, PageHead, useLoad, useToast } from '../../components/ui.jsx';
 import { AuthCtx } from '../../auth.js';
 
-const TOOL_LABEL = { listar_registros: 'consultando cadastros', resumir_registros: 'calculando totais', criar_tarefa: 'criando tarefa' };
+const TOOL_LABEL = { listar_registros: 'consultando cadastros', resumir_registros: 'calculando totais', criar_tarefa: 'criando tarefa', agendar_compromisso: 'agendando', criar_anotacao: 'salvando anotação' };
 
 // Markdown simples e seguro (sem HTML): títulos, listas, negrito.
 function inline(text) {
@@ -92,7 +92,7 @@ export default function Agents() {
   const nav = useNavigate();
   const [params, setParams] = useSearchParams();
   const st = useLoad(() => api('/agentes'), []);
-  const [agentKey, setAgentKey] = useState(params.get('agente') || 'ceo');
+  const [agentKey, setAgentKey] = useState(params.get('agente') || 'secretaria');
   const [chatId, setChatId] = useState(null);
   const [msgs, setMsgs] = useState([]);
   const [text, setText] = useState('');
@@ -129,7 +129,7 @@ export default function Agents() {
         if (ev === 'done') {
           setChatId(d.chatId);
           setMsgs((m) => [...m, { role: 'assistant', text: d.text, tools: [...tools] }]);
-          if (d.created?.length) toast(`${d.created.length} tarefa(s) criada(s) em Tarefas.`);
+          if (d.created?.length) toast(`Criado: ${d.created.map((c) => `${c.kind} "${c.title}"`).join(', ')}.`);
         }
         if (ev === 'error') throw new Error(d.message);
       });
@@ -193,7 +193,12 @@ export default function Agents() {
                     <div key={i} className={`agent-msg ${m.role}`}>
                       {m.role === 'assistant' ? <Rich text={m.text} /> : <div className="pre">{m.text}</div>}
                       {m.tools?.length > 0 && <div className="small muted" style={{ marginTop: 6 }}>Consultou: {m.tools.map((t) => TOOL_LABEL[t] || t).join(', ')}</div>}
-                      {m.role === 'assistant' && m.tools?.includes('criar_tarefa') && <button className="btn sm" style={{ marginTop: 6 }} onClick={() => nav('/tarefas')}>Ver tarefas</button>}
+                      {m.role === 'assistant' && (m.tools?.includes('criar_tarefa') || m.tools?.includes('agendar_compromisso')) && (
+                        <div className="row" style={{ marginTop: 6 }}>
+                          {m.tools.includes('criar_tarefa') && <button className="btn sm" onClick={() => nav('/tarefas')}>Ver tarefas</button>}
+                          {m.tools.includes('agendar_compromisso') && <button className="btn sm" onClick={() => nav('/agenda')}>Ver agenda</button>}
+                        </div>
+                      )}
                     </div>
                   ))}
                   {busy && <div className="agent-msg assistant muted"><span className="agent-dots" /> {agent.name} está {busy}</div>}
@@ -206,7 +211,7 @@ export default function Agents() {
                 </form>
               </section>
             </div>
-            <div className="muted small">Os agentes leem os dados do sistema conforme as suas permissões e podem errar: confira números importantes. Eles só criam tarefas quando você pede.</div>
+            <div className="muted small">Os agentes leem os dados do sistema conforme as suas permissões e podem errar: confira números importantes. Eles só criam tarefas, compromissos ou anotações quando você pede.</div>
             {keyModal && <KeyModal status={d.status} onClose={() => setKeyModal(false)} onSaved={() => { setKeyModal(false); st.reload(); }} />}
           </div>
         );

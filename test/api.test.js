@@ -349,3 +349,23 @@ test('Agentes de IA: consulta dados, cria tarefa e guarda a conversa', async () 
   assert.equal((await admin('DELETE', `/agentes/chats/${done.chatId}`)).status, 204);
   await admin('PUT', '/agentes/key', { key: '' });
 });
+
+test('Secretária Pessoal: agenda compromisso e salva anotação', async () => {
+  const agents = await import('../server/agents.js');
+  let n = 0;
+  agents.setClientFactory(() => ({ beta: { messages: { create: async () => (++n === 1
+    ? { stop_reason: 'tool_use', content: [
+      { type: 'tool_use', id: 'a', name: 'agendar_compromisso', input: { titulo: 'Ligar para o contador', inicio: '2030-02-01T10:00', empresa: 'pessoal' } },
+      { type: 'tool_use', id: 'b', name: 'criar_anotacao', input: { titulo: 'Levar documentos', empresa: 'pessoal' } },
+    ] }
+    : { stop_reason: 'end_turn', content: [{ type: 'text', text: 'Pronto, agendado.' }] }) } } }));
+  await admin('PUT', '/agentes/key', { key: 'sk-ant-api03-' + 'y'.repeat(40) });
+  assert.ok((await admin('GET', '/agentes')).body.agents.some((a) => a.key === 'secretaria'));
+  const res = await fetch(base + '/agentes/secretaria/ask', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'gika', cookie: admin.cookie() }, body: JSON.stringify({ text: 'Me lembre de ligar para o contador dia 1/2 às 10h' }) });
+  const done = JSON.parse((await res.text()).match(/event: done\ndata: (.*)/)[1]);
+  assert.equal(done.created.length, 2);
+  const ev = (await admin('GET', '/data/events?q=contador')).body.find((e) => e.title === 'Ligar para o contador');
+  assert.equal(ev.start_at, '2030-02-01T10:00');
+  assert.equal(ev.type, 'compromisso');
+  await admin('PUT', '/agentes/key', { key: '' });
+});

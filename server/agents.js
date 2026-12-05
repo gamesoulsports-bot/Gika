@@ -23,10 +23,19 @@ Como trabalhar:
 - Antes de afirmar números, consulte os dados com as ferramentas. Nunca invente dados; se algo não estiver cadastrado, diga isso e sugira o que cadastrar.
 - Valores em reais (R$). Datas no formato dd/mm/aaaa na resposta.
 - Termine com próximos passos concretos quando fizer sentido (no máximo 5).
-- Você só pode criar tarefas quando o usuário pedir ou concordar; diga claramente quais tarefas criou.
+- Você só cria registros (tarefas, compromissos, anotações) quando o usuário pedir ou concordar; diga claramente o que criou.
 - Use listas e negrito com moderação; nada de tabelas muito largas.`;
 
 export const AGENTS = [
+  {
+    key: 'secretaria', name: 'Secretária Pessoal', icon: '🗂️', writes: ['tarefa', 'compromisso', 'anotacao'],
+    role: 'Sua agenda, tarefas, lembretes, contas pessoais e organização do dia.',
+    prompt: `Você é a secretária pessoal e executiva da dona do grupo. Cuide da agenda dela (inclusive compromissos que vêm do Google Agenda), das tarefas e prazos, das reuniões, das contas a pagar (pessoais e das empresas) e das anotações.
+Ao organizar o dia ou a semana: consulte compromissos, tarefas abertas/atrasadas, reuniões e contas que vencem, e entregue um plano em ordem de horário/prioridade, apontando conflitos de horário e buracos livres.
+Pode redigir mensagens, e-mails e lembretes prontos para copiar. Você só agenda compromissos, cria tarefas ou anotações quando ela pedir; antes de criar, confirme data e hora se estiverem ambíguas. Horários no fuso de Brasília. Seja cordial, breve e organizada.`,
+    entities: ['events', 'tasks', 'meetings', 'finance_entries', 'business_notes', 'checklists', 'goals', 'people', 'links', 'leads'],
+    starters: ['Como está meu dia hoje?', 'Organize minha semana', 'Quais contas vencem esta semana?', 'Me lembre de ligar para o contador amanhã às 10h'],
+  },
   {
     key: 'ceo', name: 'Agente CEO 360', icon: '🧭',
     role: 'Visão geral do grupo: prioridades, riscos, metas e o que fazer nesta semana.',
@@ -238,7 +247,9 @@ function buildTools(agent, user, ctx) {
       },
     },
   ];
-  if (canAccess(user, 'tarefas')) {
+  const writes = agent.writes || ['tarefa'];
+  const enumOf = (ent, field) => (ENTITIES[ent].fields.find((f) => f.name === field)?.options || []).map((o) => o[0]);
+  if (writes.includes('tarefa') && canAccess(user, 'tarefas')) {
     tools.push({
       name: 'criar_tarefa',
       description: 'Cria uma tarefa no módulo Tarefas do sistema. Use somente quando o usuário pedir ou aprovar a criação.',
@@ -248,23 +259,82 @@ function buildTools(agent, user, ctx) {
           titulo: { type: 'string' },
           empresa: { type: 'string', enum: bizKeys },
           prazo: { type: 'string', description: 'AAAA-MM-DD (opcional).' },
-          prioridade: { type: 'string', enum: (ENTITIES.tasks.fields.find((f) => f.name === 'priority')?.options || []).map((o) => o[0]) },
+          prioridade: { type: 'string', enum: enumOf('tasks', 'priority') },
           responsavel: { type: 'string' },
           descricao: { type: 'string' },
         },
         required: ['titulo', 'empresa'],
       },
       run(input) {
-        const row = ctx.createTask({
+        const row = ctx.create('tasks', {
           title: String(input.titulo).slice(0, 200),
           business: input.empresa,
           due_date: input.prazo || null,
           priority: input.prioridade || undefined,
           responsible: input.responsavel || null,
-          notes: [input.descricao, `Criada pelo ${agent.name}.`].filter(Boolean).join('\n'),
+          notes: [input.descricao, `Criada pelo agente ${agent.name}.`].filter(Boolean).join('\n'),
         });
-        ctx.created.push({ id: row.id, title: row.title });
+        ctx.created.push({ kind: 'tarefa', id: row.id, title: row.title });
         return JSON.stringify({ ok: true, id: row.id, titulo: row.title });
+      },
+    });
+  }
+  if (writes.includes('compromisso') && canAccess(user, 'agenda')) {
+    tools.push({
+      name: 'agendar_compromisso',
+      description: 'Cria um compromisso na Agenda do sistema (que também aparece no Google Agenda de quem assinou o link). Use somente quando o usuário pedir. Antes, verifique conflitos consultando os compromissos do dia.',
+      input_schema: {
+        type: 'object',
+        properties: {
+          titulo: { type: 'string' },
+          inicio: { type: 'string', description: 'AAAA-MM-DDTHH:MM (horário de Brasília).' },
+          fim: { type: 'string', description: 'AAAA-MM-DDTHH:MM (opcional).' },
+          empresa: { type: 'string', enum: bizKeys },
+          tipo: { type: 'string', enum: enumOf('events', 'type').filter((t) => t !== 'externo') },
+          observacoes: { type: 'string' },
+        },
+        required: ['titulo', 'inicio', 'empresa'],
+      },
+      run(input) {
+        const types = enumOf('events', 'type');
+        const row = ctx.create('events', {
+          title: String(input.titulo).slice(0, 200),
+          start_at: input.inicio,
+          end_at: input.fim || null,
+          business: input.empresa,
+          type: types.includes(input.tipo) && input.tipo !== 'externo' ? input.tipo : 'compromisso',
+          status: 'pendente',
+          notes: [input.observacoes, `Agendado pelo agente ${agent.name}.`].filter(Boolean).join('\n'),
+        });
+        ctx.created.push({ kind: 'compromisso', id: row.id, title: row.title });
+        return JSON.stringify({ ok: true, id: row.id, titulo: row.title, inicio: row.start_at });
+      },
+    });
+  }
+  if (writes.includes('anotacao') && canAccess(user, 'operacional')) {
+    tools.push({
+      name: 'criar_anotacao',
+      description: 'Salva uma anotação (lembrete, ideia, resumo) no painel de anotações do sistema. Use somente quando o usuário pedir.',
+      input_schema: {
+        type: 'object',
+        properties: {
+          titulo: { type: 'string' },
+          conteudo: { type: 'string' },
+          empresa: { type: 'string', enum: bizKeys, description: 'Use "pessoal" para assuntos pessoais.' },
+          area: { type: 'string', enum: enumOf('business_notes', 'area') },
+        },
+        required: ['titulo', 'empresa'],
+      },
+      run(input) {
+        const areas = enumOf('business_notes', 'area');
+        const row = ctx.create('business_notes', {
+          title: String(input.titulo).slice(0, 200),
+          content: input.conteudo || '',
+          business: input.empresa,
+          area: areas.includes(input.area) ? input.area : areas[0],
+        });
+        ctx.created.push({ kind: 'anotação', id: row.id, title: row.title });
+        return JSON.stringify({ ok: true, id: row.id });
       },
     });
   }

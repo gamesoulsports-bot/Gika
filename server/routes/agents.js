@@ -66,7 +66,7 @@ r.post('/:agent/ask', async (req, res) => {
   const ctx = {
     created: [],
     list: (name, q) => list(name, q),
-    createTask: (body) => create('tasks', body, req.user),
+    create: (name, body) => create(name, body, req.user),
   };
   try {
     const out = await runAgent({ agent, user: req.user, chatId, text, ctx, onStep: (tool) => send('step', { tool }) });
