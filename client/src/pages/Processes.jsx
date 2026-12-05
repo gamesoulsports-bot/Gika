@@ -4,6 +4,9 @@ import { ENTITIES, optionLabel } from '@shared/schema.js';
 
 const FREQ_OPTS = ENTITIES.processes.fields.find((f) => f.name === 'frequency').options;
 import { BizTag, BusinessTabs, useBusiness } from '../components/office.jsx';
+import { OPERATIONAL_TABS, OperationalTab } from './office/Operational.jsx';
+import { CULTURE_TABS, CultureTab } from './office/Culture.jsx';
+import { useAuth, can } from '../auth.js';
 import { api, data, todayStr } from '../api.js';
 import { Badge, EntityForm, EntityTable, Loading, PageHead, Tabs, useLoad, useToast } from '../components/ui.jsx';
 
@@ -125,16 +128,26 @@ export default function Processes() {
   const [params, setParams] = useSearchParams();
   const tab = params.get('tab') || 'processos';
   const [business, setBusiness] = useBusiness();
+  const { user } = useAuth();
   if (tab === 'tarefas') return <Navigate to="/tarefas" replace />;
   const setTab = (t) => { const n = new URLSearchParams(params); n.set('tab', t); setParams(n, { replace: true }); };
+  const tabs = [
+    ['processos', 'Processos'], ['checklists', 'Checklists'], ['fluxograma', 'Fluxograma'],
+    ...(can(user, 'operacional') ? OPERATIONAL_TABS : []),
+    ...(can(user, 'cultura') ? CULTURE_TABS : []),
+  ];
+  const isOp = OPERATIONAL_TABS.some(([k]) => k === tab);
+  const isCult = CULTURE_TABS.some(([k]) => k === tab);
   return (
     <div>
-      <PageHead title="Processos, checklists e fluxograma" sub="Processos padronizados e rotinas recorrentes de todas as empresas." />
+      <PageHead title="Processos, Operação & Cultura" sub="Processos, rotinas, fluxogramas, operação, comercial, produto, cultura e equipe de todas as empresas." />
       <BusinessTabs value={business} onChange={setBusiness} />
-      <Tabs tabs={[['processos', 'Processos'], ['checklists', 'Checklists'], ['fluxograma', 'Fluxograma']]} value={tab} onChange={setTab} />
+      <Tabs tabs={tabs} value={tab} onChange={setTab} />
       {tab === 'processos' && <ProcessCards business={business} />}
       {tab === 'checklists' && <Checklists business={business} />}
       {tab === 'fluxograma' && <Flow business={business} />}
+      {isOp && can(user, 'operacional') && <OperationalTab tab={tab} business={business} />}
+      {isCult && can(user, 'cultura') && <CultureTab tab={tab} business={business} />}
     </div>
   );
 }

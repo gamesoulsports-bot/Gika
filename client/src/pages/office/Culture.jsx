@@ -1,8 +1,9 @@
 import { useState } from 'react';
+import { Navigate } from 'react-router-dom';
 import { ENTITIES } from '@shared/schema.js';
 import { data } from '../../api.js';
-import { EntityForm, EntityTable, Loading, PageHead, Tabs, useLoad } from '../../components/ui.jsx';
-import { BizTag, BusinessTabs, useBusiness } from '../../components/office.jsx';
+import { EntityForm, EntityTable, Loading, useLoad } from '../../components/ui.jsx';
+import { BizTag } from '../../components/office.jsx';
 
 const SECTIONS = ENTITIES.culture_items.fields.find((f) => f.name === 'section').options;
 
@@ -42,18 +43,16 @@ function CultureBoard({ business }) {
   );
 }
 
-export default function Culture() {
-  const [business, setBusiness] = useBusiness();
-  const [tab, setTab] = useState('cultura');
+export const CULTURE_TABS = [['cultura', 'Cultura'], ['pessoas', 'Equipe e parceiros'], ['gestao', 'Gestão de pessoas']];
+
+export function CultureTab({ tab, business }) {
   const bp = business ? { business } : {};
-  return (
-    <div>
-      <PageHead title="Cultura & Pessoas" sub="Propósito, valores, comunicação e a equipe de todas as empresas." />
-      <BusinessTabs value={business} onChange={setBusiness} />
-      <Tabs tabs={[['cultura', 'Cultura'], ['pessoas', 'Equipe e parceiros'], ['tarefas', 'Gestão de pessoas']]} value={tab} onChange={setTab} />
-      {tab === 'cultura' && <CultureBoard business={business} />}
-      {tab === 'pessoas' && <EntityTable entity="people" params={bp} createLabel="Nova pessoa" />}
-      {tab === 'tarefas' && <EntityTable entity="tasks" params={{ ...bp, area: 'pessoas' }} fixed={bp} defaultFilters={{ status: 'pendente' }} createLabel="Nova tarefa" />}
-    </div>
-  );
+  if (tab === 'cultura') return <CultureBoard business={business} />;
+  if (tab === 'pessoas') return <EntityTable entity="people" params={bp} createLabel="Nova pessoa" />;
+  return <EntityTable entity="tasks" params={{ ...bp, area: 'pessoas' }} fixed={bp} defaultFilters={{ status: 'pendente' }} createLabel="Nova tarefa" />;
+}
+
+// Endereço antigo: agora é uma aba de Processos.
+export default function Culture() {
+  return <Navigate to="/processos?tab=cultura" replace />;
 }

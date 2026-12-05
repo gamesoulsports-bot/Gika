@@ -76,7 +76,7 @@ function Shell({ user, logout }) {
         <div className="logo">ECOSSISTEMA GIKA 360<span>Gika Treinadora · GFIT Trainer · Game Soul Sports</span></div>
         <nav aria-label="Módulos">
           {MODULE_GROUPS.map(([g, glabel]) => {
-            const items = allowed.filter((m) => m.group === g);
+            const items = allowed.filter((m) => m.group === g && m.menu !== false);
             const shortcuts = (MENU_SHORTCUTS[g] || []).filter(([mod]) => can(user, mod));
             if (!items.length && !shortcuts.length) return null;
             const isOpen = openGroups[g] ?? g === currentGroup;

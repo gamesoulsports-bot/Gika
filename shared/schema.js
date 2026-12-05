@@ -19,10 +19,10 @@ export const MODULES = [
   { key: 'agenda', label: 'Agenda', path: '/agenda', group: 'escritorio' },
   { key: 'marketing', label: 'Marketing', path: '/marketing', group: 'escritorio' },
   { key: 'financeiro', label: 'Financeiro', path: '/financeiro', group: 'escritorio' },
-  { key: 'operacional', label: 'Operacional & Comercial', path: '/operacional', group: 'escritorio' },
-  { key: 'cultura', label: 'Cultura & Pessoas', path: '/cultura', group: 'escritorio' },
+  { key: 'operacional', label: 'Operacional & Comercial', path: '/operacional', group: 'escritorio', menu: false },
+  { key: 'cultura', label: 'Cultura & Pessoas', path: '/cultura', group: 'escritorio', menu: false },
   { key: 'estrategia', label: 'Estratégia', path: '/estrategia', group: 'escritorio' },
-  { key: 'processos', label: 'Processos, Checklists e Fluxograma', path: '/processos', group: 'escritorio' },
+  { key: 'processos', label: 'Processos, Operação & Cultura', path: '/processos', group: 'escritorio' },
   { key: 'documentacao', label: 'Documentação e Links', path: '/documentacao', group: 'escritorio' },
   { key: 'acessos', label: 'Acessos (cofre)', path: '/acessos', group: 'escritorio' },
   // Gika Treinadora — operação técnica e comercial da treinadora

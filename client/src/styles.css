@@ -260,3 +260,4 @@ table.table { width: 100%; border-collapse: collapse; }
 .dropdown-menu a { display: block; padding: 7px 10px; border-radius: 6px; color: var(--text); }
 .dropdown-menu a:hover { background: var(--brand-soft); text-decoration: none; }
 .error-box { border-color: var(--danger); background: var(--danger-soft); }
+.tabs { flex-wrap: wrap; row-gap: 2px; }
