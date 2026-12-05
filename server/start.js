@@ -2,6 +2,7 @@
 import { openDb, backupNow, db } from './db.js';
 import { seed } from './seed.js';
 import { createApp } from './index.js';
+import { syncAll } from './calendar.js';
 
 openDb();
 seed();
@@ -13,6 +14,11 @@ app.listen(port, () => console.log(`Gika Treinadora — servidor em http://local
 const runBackup = () => backupNow('auto').catch((e) => console.error('Falha no backup', e));
 runBackup();
 setInterval(runBackup, 24 * 60 * 60 * 1000).unref();
+
+// Sincroniza as agendas externas (Google Agenda) a cada 15 minutos.
+const runSync = () => syncAll().catch((e) => console.error('Falha ao sincronizar agendas', e));
+setTimeout(runSync, 10_000).unref();
+setInterval(runSync, 15 * 60 * 1000).unref();
 
 process.on('SIGTERM', () => {
   db.close();

@@ -1,3 +1,4 @@
+import { toLocal } from './calendar.js';
 import { db, getSettings } from './db.js';
 import { today } from './crud.js';
 import { CATEGORIES, SOURCES, LEAD_STAGES, optionLabel } from '../shared/schema.js';
@@ -188,8 +189,8 @@ export function pendencies() {
 
   const tasks = db.prepare(`SELECT id, title, due_date, priority FROM tasks WHERE status = 'pendente' ORDER BY due_date IS NULL, due_date`).all();
   const overdueEvents = db
-    .prepare(`SELECT id, title, type, start_at FROM events WHERE status = 'pendente' AND start_at < ? ORDER BY start_at`)
-    .all(new Date().toISOString().slice(0, 16));
+    .prepare(`SELECT id, title, type, start_at FROM events WHERE status = 'pendente' AND feed_id IS NULL AND start_at < ? ORDER BY start_at`)
+    .all(toLocal(new Date()));
   const checkinsToReview = db
     .prepare(`SELECT c.id, c.date, c.student_id, s.full_name FROM checkins c JOIN students s ON s.id = c.student_id WHERE c.status = 'pendente' ORDER BY c.date`)
     .all();

@@ -241,3 +241,54 @@ test('planilhas: exporta, valida e importa dados colados', async () => {
   assert.equal((await admin('GET', `/data/finance_entries/${row.id}`)).body.amount, 99.9);
   assert.equal((await admin('GET', `/data/finance_entries/${row.id}`)).body.description, 'Hospedagem');
 });
+
+test('Google Agenda: importa .ics, recorrência, cancelados e remoções', async () => {
+  const { applyFeed, toLocal } = await import('../server/calendar.js');
+  const { db } = await import('../server/db.js');
+  const d = new Date(Date.now() + 3 * 86400000);
+  const ymd = d.toISOString().slice(0, 10).replace(/-/g, '');
+  const ics = (extra = '') => `BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:test\r\nBEGIN:VEVENT\r\nUID:a1\r\nDTSTART:${ymd}T130000Z\r\nDTEND:${ymd}T140000Z\r\nSUMMARY:Reunião Google\r\nEND:VEVENT\r\nBEGIN:VEVENT\r\nUID:r1\r\nDTSTART:${ymd}T110000Z\r\nDTEND:${ymd}T120000Z\r\nRRULE:FREQ=WEEKLY;COUNT=3\r\nSUMMARY:Semanal\r\nEND:VEVENT\r\nBEGIN:VEVENT\r\nUID:c1\r\nDTSTART:${ymd}T150000Z\r\nSUMMARY:Cancelado\r\nSTATUS:CANCELLED\r\nEND:VEVENT\r\n${extra}END:VCALENDAR\r\n`;
+  const id = db.prepare(`INSERT INTO calendar_feeds (name, url, business) VALUES ('Teste', 'https://calendar.google.com/x.ics', 'gika')`).run().lastInsertRowid;
+  const feed = db.prepare('SELECT * FROM calendar_feeds WHERE id = ?').get(id);
+  const r1 = applyFeed(feed, ics());
+  assert.equal(r1.total, 4);
+  assert.equal(r1.created, 4);
+  const ev = db.prepare(`SELECT * FROM events WHERE feed_id = ? AND external_uid = 'a1'`).get(id);
+  assert.equal(ev.start_at, toLocal(new Date(`${d.toISOString().slice(0, 10)}T13:00:00Z`)));
+  assert.equal(ev.start_at.slice(11, 16), '10:00'); // 13h UTC = 10h em Brasília
+  assert.equal(ev.business, 'gika');
+  // Re-sincronizar não duplica; evento removido no Google sai do sistema.
+  const noA1 = ics().replace(/BEGIN:VEVENT\r\nUID:a1[\s\S]*?END:VEVENT\r\n/, '');
+  const r2 = applyFeed(feed, noA1);
+  assert.equal(r2.created, 0);
+  assert.equal(db.prepare('SELECT COUNT(*) c FROM events WHERE feed_id = ?').get(id).c, 3);
+  // Evento externo não pode ser editado no sistema.
+  const sem = db.prepare(`SELECT id FROM events WHERE feed_id = ? LIMIT 1`).get(id);
+  assert.equal((await admin('PUT', `/data/events/${sem.id}`, { title: 'x' })).status, 400);
+  assert.equal((await admin('DELETE', `/data/events/${sem.id}`)).status, 400);
+  // Desconectar remove os eventos.
+  assert.equal((await admin('DELETE', `/calendar/feeds/${id}`)).status, 204);
+  assert.equal(db.prepare('SELECT COUNT(*) c FROM events WHERE feed_id = ?').get(id).c, 0);
+});
+
+test('Google Agenda: link .ics privado e validação do endereço', async () => {
+  const created = await admin('POST', '/data/events', { title: 'Avaliação Ana', type: 'avaliacao', start_at: '2030-01-10T09:00', business: 'gika' });
+  assert.equal(created.status, 201);
+  const { body } = await admin('POST', '/calendar/token');
+  assert.match(body.feedUrl, /\/api\/calendar\/feed\/[\w-]+\.ics$/);
+  const res = await fetch(base + body.feedUrl.split('/api')[1]);
+  assert.equal(res.status, 200);
+  assert.match(res.headers.get('content-type'), /text\/calendar/);
+  const text = await res.text();
+  assert.match(text, /BEGIN:VCALENDAR/);
+  assert.match(text, /Avaliação Ana/);
+  assert.equal((await fetch(base + '/calendar/feed/tokeninvalidotokeninvalidotokeninvalido.ics')).status, 404);
+  // Renovar o link invalida o anterior.
+  await admin('POST', '/calendar/token');
+  assert.equal((await fetch(base + body.feedUrl.split('/api')[1])).status, 404);
+  // Só aceita endereços de provedores de agenda.
+  const bad = await admin('POST', '/calendar/feeds', { name: 'X', url: 'http://127.0.0.1/x.ics', business: 'grupo' });
+  assert.equal(bad.status, 400);
+  const bad2 = await admin('POST', '/calendar/feeds', { name: 'X', url: 'https://evil.example.com/x.ics', business: 'grupo' });
+  assert.equal(bad2.status, 400);
+});

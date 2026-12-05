@@ -275,7 +275,7 @@ r.get('/agenda', requireModule('agenda'), (req, res) => {
     ...db
       .prepare(`SELECT id, title, due_date d FROM tasks WHERE status = 'pendente' AND due_date BETWEEN ? AND ?`)
       .all(from, to)
-      .map((t) => ({ key: `task-${t.id}`, date: t.d, type: 'tarefa', title: `Tarefa: ${t.title}`, link: `/processos?tab=tarefas` })),
+      .map((t) => ({ key: `task-${t.id}`, date: t.d, type: 'tarefa', title: `Tarefa: ${t.title}`, link: '/tarefas' })),
   ];
   res.json({ events, derived });
 });

@@ -7,13 +7,8 @@ import * as ss from './spreadsheet.js';
 
 const importUpload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 10 * 1024 * 1024 } });
 
-export class HttpError extends Error {
-  constructor(status, message, details) {
-    super(message);
-    this.status = status;
-    this.details = details;
-  }
-}
+import { HttpError } from './errors.js';
+export { HttpError };
 
 export const today = () => new Date().toISOString().slice(0, 10);
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
@@ -266,9 +261,12 @@ export function update(entityName, id, body, user, opts) {
   return db.transaction(() => updateRow(entityName, id, body, user, opts))();
 }
 
+const EXTERNAL_MSG = 'Este compromisso vem do Google Agenda (ou outra agenda conectada). Altere no Google: a sincronização atualiza aqui.';
+
 function updateRow(entityName, id, body, user, { includeSystem = false, summary } = {}) {
   const before = db.prepare(`SELECT * FROM ${entityName} WHERE id = ?`).get(id);
   if (!before) throw new HttpError(404, 'Registro não encontrado.');
+  if (entityName === 'events' && before.feed_id) throw new HttpError(400, EXTERNAL_MSG);
   const { data, errors } = validate(entityName, body, { partial: true, includeSystem });
   if (Object.keys(errors).length) throw new HttpError(400, 'Verifique os campos destacados.', errors);
   hooks[entityName]?.(data, before);
@@ -298,6 +296,7 @@ function updateRow(entityName, id, body, user, { includeSystem = false, summary 
 export function remove(entityName, id, user) {
   const before = getOne(entityName, id);
   if (!before) throw new HttpError(404, 'Registro não encontrado.');
+  if (entityName === 'events' && before.feed_id) throw new HttpError(400, EXTERNAL_MSG);
   db.transaction(() => {
     db.prepare(`DELETE FROM ${entityName} WHERE id = ?`).run(id);
     afterHooks[entityName]?.(before, null);

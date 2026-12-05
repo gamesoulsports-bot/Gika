@@ -13,6 +13,9 @@ import documentRoutes from './routes/documents.js';
 import studentRoutes from './routes/student-area.js';
 import vaultRoutes from './routes/vault.js';
 import officeRoutes from './routes/office.js';
+import calendarRoutes from './routes/calendar.js';
+import { userByToken, buildIcs } from './calendar.js';
+import { canAccess, publicUser } from './auth.js';
 
 export function createApp() {
   const app = express();
@@ -43,10 +46,21 @@ export function createApp() {
 
   app.get('/api/health', (req, res) => res.json({ ok: true }));
   app.use('/api/auth', authRoutes);
+  // Agenda pública por link privado (assinada pelo Google Agenda). Não usa cookie: o token é o acesso.
+  app.get('/api/calendar/feed/:file', (req, res) => {
+    const token = String(req.params.file).replace(/\.ics$/, '');
+    const user = userByToken(token);
+    if (!user || !canAccess(publicUser(user), 'agenda')) return res.status(404).send('Agenda não encontrada.');
+    const business = /^[a-z]+$/.test(req.query.empresa || '') ? req.query.empresa : null;
+    res.setHeader('Content-Type', 'text/calendar; charset=utf-8');
+    res.setHeader('Cache-Control', 'private, max-age=300');
+    res.send(buildIcs({ host: req.get('host'), business, calName: 'Ecossistema Gika 360' + (business ? ` — ${business}` : '') }));
+  });
   app.use('/api', authenticate);
   app.use('/api/me', studentRoutes);
   app.use('/api/admin', adminRoutes);
   app.use('/api/documents', documentRoutes);
+  app.use('/api/calendar', calendarRoutes);
   app.use('/api/vault', vaultRoutes);
   app.use('/api/office', officeRoutes);
   app.use('/api/data', crudRouter());

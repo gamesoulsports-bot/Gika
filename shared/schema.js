@@ -139,7 +139,7 @@ export const EVENT_TYPES = [
   ['retorno_comercial', 'Retorno comercial'],
   ['renovacao', 'Renovação'],
   ['lembrete', 'Lembrete'],
-  ['compromisso', 'Compromisso'],
+  ['compromisso', 'Compromisso'], ['externo', 'Google Agenda / externo'],
 ];
 
 export const TEMPLATE_CATEGORIES = [
@@ -382,6 +382,8 @@ export const ENTITIES = {
       { name: 'lead_id', label: 'Lead', type: 'ref', ref: 'leads' },
       { name: 'status', label: 'Situação', type: 'select', options: [['pendente', 'Pendente'], ['concluido', 'Concluído'], ['cancelado', 'Cancelado']], required: true, default: 'pendente', list: true, filter: true },
       { name: 'notes', label: 'Observações', type: 'textarea' },
+      { name: 'feed_id', label: 'Agenda externa', type: 'number', system: true },
+      { name: 'external_uid', label: 'ID externo', type: 'text', system: true },
     ],
   },
   communications: {

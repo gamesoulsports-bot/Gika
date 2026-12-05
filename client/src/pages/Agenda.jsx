@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { EVENT_TYPES, optionLabel } from '@shared/schema.js';
-import { api, data, br, todayStr, addDays } from '../api.js';
+import { EVENT_TYPES, BUSINESSES, optionLabel } from '@shared/schema.js';
+import { api, data, br, brDateTime, todayStr, addDays } from '../api.js';
 import { EntityForm, Loading, Modal, PageHead, Tabs, useLoad, useToast } from '../components/ui.jsx';
 
 const DOW = ['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom'];
@@ -28,9 +28,9 @@ function range(view, cursor) {
 }
 
 function EventChip({ e, onClick }) {
-  const late = e.status === 'pendente' && e.start_at < nowLocal();
+  const late = !e.feed_id && e.status === 'pendente' && e.start_at < nowLocal();
   return (
-    <button className={`ev ${late ? 'late' : ''} ${e.status !== 'pendente' ? 'done' : ''}`} onClick={(ev) => { ev.stopPropagation(); onClick(e); }} title={e.title}>
+    <button className={`ev ${e.feed_id ? 'ext' : ''} ${late ? 'late' : ''} ${!e.feed_id && e.status !== 'pendente' ? 'done' : ''}`} onClick={(ev) => { ev.stopPropagation(); onClick(e); }} title={e.title}>
       {e.start_at.slice(11, 16)} {e.title}
     </button>
   );
@@ -46,6 +46,16 @@ function EventModal({ ev, onClose, onEdit, onChanged }) {
       toast(e.message, 'error');
     }
   }
+  if (ev.feed_id)
+    return (
+      <Modal title={ev.title} onClose={onClose} footer={<button className="btn" onClick={onClose}>Fechar</button>}>
+        <div className="stack" style={{ gap: 6 }}>
+          <div>{br(ev.start_at)} {ev.start_at.slice(11, 16)}{ev.end_at ? `–${ev.end_at.slice(11, 16)}` : ''}</div>
+          {ev.notes && <div className="pre muted">{ev.notes}</div>}
+          <div className="alert">Este compromisso vem do Google Agenda. Para alterar ou excluir, faça no Google: a sincronização atualiza aqui em até 15 minutos.</div>
+        </div>
+      </Modal>
+    );
   return (
     <Modal title={ev.title} onClose={onClose} footer={
       <>
@@ -65,7 +75,98 @@ function EventModal({ ev, onClose, onEdit, onChanged }) {
   );
 }
 
+function GoogleModal({ onClose, onChanged }) {
+  const toast = useToast();
+  const st = useLoad(() => api('/calendar'), []);
+  const [form, setForm] = useState({ name: 'Google Agenda', url: '', business: 'grupo' });
+  const [busy, setBusy] = useState(false);
+  const run = async (fn, ok) => {
+    setBusy(true);
+    try {
+      const r = await fn();
+      if (ok) toast(typeof ok === 'function' ? ok(r) : ok);
+      st.reload();
+      onChanged();
+      return true;
+    } catch (e) {
+      toast(e.message, 'error');
+      return false;
+    } finally {
+      setBusy(false);
+    }
+  };
+  const copy = (t) => navigator.clipboard.writeText(t).then(() => toast('Link copiado.'));
+  return (
+    <Modal wide title="Conectar com o Google Agenda" onClose={onClose} footer={<button className="btn" onClick={onClose}>Fechar</button>}>
+      <Loading state={st}>
+        {(d) => (
+          <div className="stack">
+            <section className="stack" style={{ gap: 8 }}>
+              <h3 style={{ margin: 0 }}>1. Ver a agenda do sistema no Google</h3>
+              <div className="muted small">Seus compromissos do sistema aparecem no Google Agenda (celular e computador). O Google atualiza esse tipo de agenda sozinho, normalmente a cada algumas horas.</div>
+              {d.feedUrl ? (
+                <>
+                  <div className="row">
+                    <input readOnly value={d.feedUrl} onFocus={(e) => e.target.select()} style={{ flex: 1, minWidth: 220 }} />
+                    <button className="btn primary" onClick={() => copy(d.feedUrl)}>Copiar link</button>
+                  </div>
+                  <ol className="small" style={{ margin: 0, paddingLeft: 18 }}>
+                    <li>Abra o <a href="https://calendar.google.com/calendar/r/settings/addbyurl" target="_blank" rel="noreferrer">Google Agenda no computador → Outras agendas → + → Do URL</a>.</li>
+                    <li>Cole o link e clique em <strong>Adicionar agenda</strong>.</li>
+                  </ol>
+                  <div className="row">
+                    <button className="btn sm" disabled={busy} onClick={() => confirm('O link atual deixará de funcionar. Gerar um novo?') && run(() => api('/calendar/token', { method: 'POST' }), 'Novo link gerado. Atualize no Google.')}>Gerar novo link</button>
+                    <button className="btn sm" disabled={busy} onClick={() => confirm('Desativar o link? O Google deixará de receber os compromissos.') && run(() => api('/calendar/token', { method: 'DELETE' }), 'Link desativado.')}>Desativar link</button>
+                  </div>
+                  <div className="muted small">O link é pessoal e secreto: quem tiver o link vê títulos e horários dos compromissos. Não compartilhe.</div>
+                </>
+              ) : (
+                <button className="btn primary" disabled={busy} onClick={() => run(() => api('/calendar/token', { method: 'POST' }))}>Gerar link para o Google Agenda</button>
+              )}
+            </section>
+            <hr />
+            <section className="stack" style={{ gap: 8 }}>
+              <h3 style={{ margin: 0 }}>2. Trazer o Google Agenda para o sistema</h3>
+              <ol className="small" style={{ margin: 0, paddingLeft: 18 }}>
+                <li>No Google Agenda (computador), passe o mouse na sua agenda → ⋮ → <strong>Configurações e compartilhamento</strong>.</li>
+                <li>Em <strong>Integrar agenda</strong>, copie o <strong>Endereço secreto no formato iCal</strong> e cole abaixo.</li>
+              </ol>
+              <div className="grid g3">
+                <label>Nome<input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} /></label>
+                <label>Empresa<select value={form.business} onChange={(e) => setForm({ ...form, business: e.target.value })}>{BUSINESSES.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></label>
+                <label>Endereço secreto iCal<input value={form.url} placeholder="https://calendar.google.com/calendar/ical/…/basic.ics" onChange={(e) => setForm({ ...form, url: e.target.value })} /></label>
+              </div>
+              <div><button className="btn primary" disabled={busy || !form.url} onClick={() => run(() => api('/calendar/feeds', { method: 'POST', body: form }), (r) => `Agenda conectada: ${r.total} compromissos importados.`).then((ok) => ok && setForm({ ...form, url: '' }))}>{busy ? 'Conectando…' : 'Conectar agenda'}</button></div>
+              {d.feeds.length > 0 && (
+                <table className="table">
+                  <thead><tr><th>Agenda</th><th>Empresa</th><th>Compromissos</th><th>Última sincronização</th><th /></tr></thead>
+                  <tbody>
+                    {d.feeds.map((f) => (
+                      <tr key={f.id}>
+                        <td>{f.name}<div className="muted small">{f.url}</div>{f.last_error && <div className="small" style={{ color: 'var(--danger)' }}>{f.last_error}</div>}</td>
+                        <td>{optionLabel(BUSINESSES, f.business)}</td>
+                        <td>{f.events}</td>
+                        <td>{f.last_sync_at ? brDateTime(f.last_sync_at) : '—'}</td>
+                        <td className="row" style={{ justifyContent: 'flex-end' }}>
+                          <button className="btn sm" disabled={busy} onClick={() => run(() => api(`/calendar/feeds/${f.id}/sync`, { method: 'POST' }), 'Sincronizado.')}>Sincronizar agora</button>
+                          <button className="btn sm" disabled={busy} onClick={() => confirm(`Desconectar "${f.name}"? Os compromissos dela serão removidos do sistema (nada muda no Google).`) && run(() => api(`/calendar/feeds/${f.id}`, { method: 'DELETE' }), 'Agenda desconectada.')}>Desconectar</button>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              )}
+              <div className="muted small">A sincronização roda sozinha a cada 15 minutos. Compromissos do Google aparecem em verde e só podem ser alterados no Google.</div>
+            </section>
+          </div>
+        )}
+      </Loading>
+    </Modal>
+  );
+}
+
 export default function Agenda() {
+  const [google, setGoogle] = useState(false);
   const nav = useNavigate();
   const [view, setView] = useState('mes');
   const [cursor, setCursor] = useState(todayStr());
@@ -98,6 +199,7 @@ export default function Agenda() {
   return (
     <div className="stack">
       <PageHead title="Agenda e rotina" sub="Compromissos cadastrados e itens gerados automaticamente pelos demais módulos (retornos comerciais, renovações, reavaliações, revisões de treino e tarefas).">
+        <button className="btn" onClick={() => setGoogle(true)}>Google Agenda</button>
         <button className="btn primary" onClick={() => setCreating({ start_at: `${cursor}T08:00` })}>+ Novo compromisso</button>
       </PageHead>
       <div className="spread">
@@ -112,7 +214,7 @@ export default function Agenda() {
 
       <Loading state={upcoming}>
         {(u) => {
-          const late = u.events.filter((e) => e.status === 'pendente' && e.start_at < nowLocal());
+          const late = u.events.filter((e) => !e.feed_id && e.status === 'pendente' && e.start_at < nowLocal());
           const next = u.events.filter((e) => e.status === 'pendente' && e.start_at >= nowLocal() && e.start_at.slice(0, 10) <= addDays(today, 2));
           if (!late.length && !next.length) return null;
           return (
@@ -165,8 +267,10 @@ export default function Agenda() {
         <span className="ev" style={{ width: 'auto', display: 'inline' }}>Compromisso</span>
         <span className="ev late" style={{ width: 'auto', display: 'inline' }}>Atrasado</span>
         <span className="ev derived" style={{ width: 'auto', display: 'inline' }}>Gerado por outros módulos</span>
+        <span className="ev ext" style={{ width: 'auto', display: 'inline' }}>Google Agenda</span>
       </div>
 
+      {google && <GoogleModal onClose={() => setGoogle(false)} onChanged={() => state.reload()} />}
       {creating && <EntityForm entity="events" initial={creating} onClose={() => setCreating(null)} onSaved={() => { setCreating(null); state.reload(); }} title="Novo compromisso" />}
       {selected && <EventModal ev={selected} onClose={() => setSelected(null)} onChanged={reload} onEdit={() => { setEditing(selected); setSelected(null); }} />}
       {editing && <EntityForm entity="events" initial={editing} onClose={() => setEditing(null)} onSaved={() => { setEditing(null); state.reload(); }} />}

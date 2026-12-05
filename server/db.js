@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { ENTITIES } from '../shared/schema.js';
 import { migrateVault } from './vault.js';
+import { migrateCalendar } from './calendar.js';
 
 export const DATA_DIR = path.resolve(process.env.DATA_DIR || 'data');
 export const UPLOAD_DIR = path.join(DATA_DIR, 'uploads');
@@ -21,6 +22,7 @@ export function openDb(file = DB_PATH) {
   db.pragma('foreign_keys = ON');
   migrate();
   migrateVault();
+  migrateCalendar();
   return db;
 }
 
