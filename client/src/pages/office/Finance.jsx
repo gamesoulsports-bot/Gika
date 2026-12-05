@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { can, useAuth } from '../../auth.js';
 import { api, br, data, todayStr } from '../../api.js';
 import { EntityTable, Kpi, Loading, PageHead, Tabs, useLoad, useToast } from '../../components/ui.jsx';
 import { BarChart, DoughnutChart } from '../../components/Charts.jsx';
@@ -66,7 +67,26 @@ function Summary({ month, business, rk }) {
   );
 }
 
+function Plans() {
+  const [cat, setCat] = useState('presencial');
+  return (
+    <div className="stack">
+      <Tabs tabs={[['presencial', 'Personal'], ['online', 'Online']]} value={cat} onChange={setCat} />
+      <EntityTable
+        key={cat}
+        entity="programs"
+        params={{ category: cat }}
+        fixed={{ category: cat }}
+        createLabel="Novo plano"
+        sheet
+        columns={['name', { name: 'cycles', label: 'Período' }, { name: 'price', label: 'Preço', render: (r) => <strong>{r.price != null ? money(r.price) : '—'}</strong> }, 'active']}
+      />
+    </div>
+  );
+}
+
 export default function Finance() {
+  const { user } = useAuth();
   const [business, setBusiness] = useBusiness();
   const [month, setMonth] = useState(todayStr().slice(0, 7));
   const [tab, setTab] = useState('resumo');
@@ -88,7 +108,8 @@ export default function Finance() {
         <label className="row small">Mês <input type="month" value={month} onChange={(e) => e.target.value && setMonth(e.target.value)} style={{ width: 'auto' }} /></label>
       </PageHead>
       <BusinessTabs value={business} onChange={setBusiness} />
-      <Tabs tabs={[['resumo', 'Resumo'], ['lancamentos', 'Lançamentos do mês'], ['anotacoes', 'Anotações']]} value={tab} onChange={setTab} />
+      <Tabs tabs={[['resumo', 'Resumo'], ['lancamentos', 'Lançamentos do mês'], ...(can(user, 'programas') ? [['planos', 'Planos e preços']] : []), ['anotacoes', 'Anotações']]} value={tab} onChange={setTab} />
+      {tab === 'planos' && <Plans />}
       {tab === 'resumo' && <Summary month={month} business={business} rk={rk} />}
       {tab === 'lancamentos' && (
         <EntityTable

@@ -23,6 +23,71 @@ function upgrades() {
       setSetting('seed_version', 2);
     })();
   }
+  if (version < 3) {
+    db.transaction(() => {
+      seedDez26();
+      seedPlans();
+      setSetting('seed_version', 3);
+    })();
+  }
+}
+
+// Despesas e custos de dezembro/2026 informados pela Gika (planilha "Despesas / Custos").
+function seedDez26() {
+  const items = [
+    // [descrição, tipo, valor, dia, categoria]
+    ['Mobilus', 'despesa', 300, 15, 'fixa'],
+    ['Contabilidade', 'despesa', 412, 15, 'servicos'],
+    ['Grid', 'despesa', 259, 10, 'fixa'],
+    ['Imposto DARF', 'despesa', 300, 20, 'impostos'],
+    ['Imposto INSS', 'despesa', 356, 20, 'impostos'],
+    ['Sicred', 'despesa', 172, 10, 'fixa'],
+    ['Felipe', 'despesa', 120, 15, 'servicos'],
+    ['Send Grid', 'custo', 109, 1, 'ferramentas'],
+    ['Amazon AWS', 'custo', 100, 1, 'ferramentas'],
+    ['Nuvem Shop', 'custo', 69, 17, 'ferramentas'],
+    ['Hostinger', 'custo', 69, 20, 'ferramentas'],
+    ['CapCut', 'custo', 39, 10, 'ferramentas'],
+    ['Drive', 'custo', 30, 20, 'ferramentas'],
+    ['Tráfego pago', 'custo', 0, null, 'marketing'],
+    ['Cartão de crédito', 'custo', 300, null, 'outros'],
+    ['GPT', 'custo', 0, null, 'ferramentas'],
+  ];
+  // Compara sem acentos, espaços e símbolos ("Amazon Aw`s" = "Amazon AWS", "Cap cut" = "CapCut").
+  const norm = (t) => String(t || '').normalize('NFD').replace(/[^a-zA-Z0-9]/g, '').toLowerCase();
+  const have = new Set(db.prepare(`SELECT description FROM finance_entries WHERE kind = 'despesa' AND substr(due_date,1,7) = '2026-12'`).all().map((r) => norm(r.description)));
+  for (const [description, tipo, amount, day, category] of items) {
+    if (have.has(norm(description)) || (norm(description) === 'amazonaws' && have.has('amazonaws'))) continue;
+    const notes = [tipo === 'custo' ? 'Custo' : 'Despesa', day ? null : 'Data de pagamento não informada.', amount ? null : 'Valor ainda não informado.'].filter(Boolean).join(' · ');
+    create('finance_entries', {
+      business: 'grupo', kind: 'despesa', category, description, amount,
+      due_date: `2026-12-${String(day || 28).padStart(2, '0')}`, paid: false, recurring: true, notes,
+    }, SYS);
+  }
+}
+
+// Planos e preços da Gika Treinadora (Personal e Online).
+function seedPlans() {
+  const plans = [
+    ['Dupla (Clube)', 'presencial', '8 aulas', 1397],
+    ['Personal Dupla (Academia)', 'presencial', '8 aulas', 1297],
+    ['Aula Avulsa', 'presencial', '1 aula', 100],
+    ['Personal Clube (Pirabeiraba)', 'presencial', '12 aulas', 1560],
+    ['Personal Clube (Pirabeiraba)', 'presencial', '8 aulas', 1050],
+    ['Personal (Academia)', 'presencial', '8 aulas', 900],
+    ['Personal (Academia)', 'presencial', '12 aulas', 1290],
+    ['Anual + Nutricionista', 'online', '12 meses', 1290],
+    ['Consultoria Online', 'online', '6 meses', 897],
+    ['Consultoria Online', 'online', '3 meses', 450],
+    ['Consultoria Online + Nutricionista', 'online', '6 meses', 997],
+    ['Consultoria Online + Nutricionista', 'online', '3 meses', 647],
+  ];
+  const norm = (t) => String(t || '').normalize('NFD').replace(/[^a-zA-Z0-9]/g, '').toLowerCase().replace(/pirabeiraba|plrabeiraba/, 'pirabeiraba').replace(/aulas?$/, 'aula');
+  const have = new Set(db.prepare('SELECT name, cycles FROM programs').all().map((r) => `${norm(r.name)}|${norm(r.cycles)}`));
+  for (const [name, category, cycles, price] of plans) {
+    if (have.has(`${norm(name)}|${norm(cycles)}`)) continue;
+    create('programs', { name, category, cycles, price, active: true, audience: category === 'online' ? 'Plano Online' : 'Plano Personal' }, SYS);
+  }
 }
 
 /** Processos e checklists da GFIT Trainer (app de treino para personais e seus alunos). */

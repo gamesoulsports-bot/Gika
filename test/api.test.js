@@ -439,3 +439,15 @@ test('Agente prepara mensagem para revisão (não envia sozinho)', async () => {
   assert.equal(chat.body.messages[1].drafts[0].text, 'Oi Ana!');
   await admin('PUT', '/agentes/key', { key: '' });
 });
+
+test('Dados de dezembro/2026 e planos foram carregados (sem duplicar)', async () => {
+  const { seed } = await import('../server/seed.js');
+  seed();
+  const fin = (await admin('GET', '/data/finance_entries?from=2026-12-01&to=2026-12-31&limit=100')).body.filter((r) => r.business === 'grupo' && r.kind === 'despesa');
+  const total = fin.reduce((s, r) => s + r.amount, 0);
+  assert.equal(fin.length, 16);
+  assert.equal(total, 2635);
+  const plans = (await admin('GET', '/data/programs?limit=100')).body;
+  assert.equal(plans.filter((p) => p.price != null).length, 12);
+  assert.equal(plans.find((p) => p.name === 'Consultoria Online + Nutricionista' && p.cycles === '6 meses').price, 997);
+});
