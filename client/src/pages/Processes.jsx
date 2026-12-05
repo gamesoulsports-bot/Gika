@@ -137,7 +137,7 @@ export default function Processes() {
   const isOp = OPERATIONAL_TABS.some(([k]) => k === tab);
   return (
     <div>
-      <PageHead title="Processos & Operacional" sub="Processos, checklists, fluxogramas, operação, comercial e produto de todas as empresas." />
+      <PageHead title="Processos, Operacional & Comercial" sub="Processos, checklists, fluxogramas, operação, comercial e produto de todas as empresas." />
       <BusinessTabs value={business} onChange={setBusiness} />
       <Tabs tabs={tabs} value={tab} onChange={setTab} />
       {tab === 'processos' && <ProcessCards business={business} />}
