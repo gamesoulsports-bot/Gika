@@ -145,3 +145,12 @@ test('anonimização remove dados pessoais (LGPD)', async () => {
   assert.equal(s.email, null);
   assert.equal(s.status, 'arquivado');
 });
+
+test('escritório virtual lista agentes com as filas de trabalho', async () => {
+  const r = await admin('GET', '/office');
+  assert.equal(r.status, 200);
+  const keys = r.body.agents.map((a) => a.key);
+  assert.deepEqual(keys, ['comercial', 'relacionamento', 'avaliacoes', 'treinos', 'consultoria', 'agenda', 'processos']);
+  for (const a of r.body.agents) assert.ok(Array.isArray(a.items) && a.name && a.link);
+  assert.ok(Array.isArray(r.body.feed));
+});

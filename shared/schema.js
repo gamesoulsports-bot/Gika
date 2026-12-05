@@ -5,6 +5,7 @@
 
 export const MODULES = [
   { key: 'dashboard', label: 'Dashboard', path: '/' },
+  { key: 'escritorio', label: 'Escritório', path: '/escritorio' },
   { key: 'crm', label: 'CRM e Comercial', path: '/crm' },
   { key: 'alunos', label: 'Alunos', path: '/alunos' },
   { key: 'programas', label: 'Programas e Serviços', path: '/programas' },

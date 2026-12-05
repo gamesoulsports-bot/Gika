@@ -1,7 +1,7 @@
 import express from 'express';
 import { db, audit, getSettings } from '../db.js';
 import { HttpError, create, update, getOne, today } from '../crud.js';
-import { requireModule, requireRole } from '../auth.js';
+import { requireModule, requireRole, canAccess } from '../auth.js';
 import { dashboard, indicators, pendencies, addDays } from '../metrics.js';
 import { assessmentPdf, monthlyPdf, exportStudentData } from '../reports.js';
 import { CONSULTING_STEPS } from '../../shared/schema.js';
@@ -278,6 +278,67 @@ r.get('/agenda', requireModule('agenda'), (req, res) => {
       .map((t) => ({ key: `task-${t.id}`, date: t.d, type: 'tarefa', title: `Tarefa: ${t.title}`, link: `/processos?tab=tarefas` })),
   ];
   res.json({ events, derived });
+});
+
+// ---------- Escritório virtual: cada setor é um agente com a sua fila de trabalho ----------
+r.get('/office', requireModule('escritorio'), (req, res) => {
+  const p = pendencies();
+  const t = today();
+  const todayEvents = db
+    .prepare(
+      `SELECT e.id, e.title, e.start_at, s.full_name student_name FROM events e LEFT JOIN students s ON s.id = e.student_id
+       WHERE e.status = 'pendente' AND substr(e.start_at,1,10) = ? ORDER BY e.start_at`
+    )
+    .all(t);
+  const hm = (s) => String(s).slice(11, 16);
+  const item = (text, detail, link, urgent = false) => ({ text, detail, link, urgent });
+  const agents = [
+    {
+      key: 'comercial', module: 'crm', name: 'Bia', role: 'Comercial', link: '/crm',
+      items: [
+        ...p.leadsNoReply.map((l) => item(`Retornar ${l.name}`, l.reason, `/crm?lead=${l.id}`, true)),
+        ...p.stalledNegotiations.map((l) => item(`Destravar negociação: ${l.name}`, `parada desde ${brd(l.stage_changed_at)}`, `/crm?lead=${l.id}`, true)),
+      ],
+    },
+    {
+      key: 'relacionamento', module: 'alunos', name: 'Rafa', role: 'Relacionamento', link: '/alunos',
+      items: p.renewals.map((s) => item(`Renovação de ${s.full_name}`, `contrato até ${brd(s.contract_end_date)}`, `/alunos/${s.id}`, s.contract_end_date < t)),
+    },
+    {
+      key: 'avaliacoes', module: 'avaliacoes', name: 'Ana', role: 'Avaliações', link: '/avaliacoes',
+      items: [
+        ...p.pendingAssessments.map((s) => item(`Avaliar ${s.full_name}`, s.scheduled ? `agendada ${brd(s.scheduled)}` : 'ainda não agendada', `/alunos/${s.id}?tab=avaliacoes`, !s.scheduled)),
+        ...p.reassessments.map((s) => item(`Reavaliar ${s.full_name}`, `prevista ${brd(s.due)}`, `/alunos/${s.id}?tab=avaliacoes`, s.due < t)),
+      ],
+    },
+    {
+      key: 'treinos', module: 'treinamentos', name: 'Téo', role: 'Treinos', link: '/treinamentos',
+      items: [
+        ...p.studentsWithoutPlan.map((s) => item(`Montar treino de ${s.full_name}`, 'sem programa de treino', '/treinamentos', true)),
+        ...p.plansToUpdate.map((x) => item(`${x.status === 'entregue' ? 'Atualizar' : 'Finalizar'} treino de ${x.full_name}`, x.status === 'entregue' ? `revisar ${brd(x.review_date || x.end_date)}` : 'em montagem', `/treinamentos?plan=${x.id}`)),
+      ],
+    },
+    {
+      key: 'consultoria', module: 'consultoria', name: 'Clara', role: 'Consultoria online', link: '/consultoria',
+      items: p.checkinsToReview.map((c) => item(`Analisar check-in de ${c.full_name}`, `enviado ${brd(c.date)}`, '/consultoria', c.date < addDays(t, -2))),
+    },
+    {
+      key: 'agenda', module: 'agenda', name: 'Sol', role: 'Secretaria', link: '/agenda',
+      items: [
+        ...p.overdueEvents.map((e) => item(`Atrasado: ${e.title}`, brd(e.start_at), '/agenda', true)),
+        ...todayEvents.map((e) => item(`${hm(e.start_at)} ${e.title}`, e.student_name || 'hoje', '/agenda')),
+      ],
+    },
+    {
+      key: 'processos', module: 'processos', name: 'Davi', role: 'Operações', link: '/processos?tab=tarefas',
+      items: p.tasks.map((x) => item(x.title, x.due_date ? `prazo ${brd(x.due_date)}` : 'sem prazo', '/processos?tab=tarefas', Boolean(x.due_date && x.due_date < t))),
+    },
+  ].filter((a) => canAccess(req.user, a.module));
+
+  const feed = req.user.role === 'admin'
+    ? db.prepare(`SELECT id, at, user_name, entity, action, summary FROM audit_log ORDER BY id DESC LIMIT 12`).all()
+    : db.prepare(`SELECT id, at, user_name, entity, action, summary FROM audit_log WHERE user_id = ? ORDER BY id DESC LIMIT 12`).all(req.user.id);
+  res.json({ agents, feed, today: t });
 });
 
 export default r;

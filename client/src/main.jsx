@@ -10,6 +10,7 @@ import './styles.css';
 
 const pages = {
   dashboard: lazy(() => import('./pages/Dashboard.jsx')),
+  escritorio: lazy(() => import('./pages/Office.jsx')),
   crm: lazy(() => import('./pages/Crm.jsx')),
   alunos: lazy(() => import('./pages/Students.jsx')),
   programas: lazy(() => import('./pages/Programs.jsx')),
