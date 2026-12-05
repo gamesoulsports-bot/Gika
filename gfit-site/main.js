@@ -113,7 +113,7 @@ $$('[data-stores]').forEach((box) => {
 
 /* ---------- Nota e números (só aparecem com dados reais) ---------- */
 if (CONFIG.rating) {
-  $$('[data-rating-inline]').forEach((el) => { el.innerHTML = ` <span aria-hidden="true">•</span> Nota ${CONFIG.rating} nas lojas`; });
+  $$('[data-rating-inline]').forEach((el) => { el.textContent = `Nota ${CONFIG.rating} nas lojas`; el.hidden = false; });
   const b = $('[data-rating-block]');
   b.textContent = `Avaliação ${CONFIG.rating} ★ na App Store e no Google Play`;
   b.hidden = false;
@@ -123,6 +123,19 @@ if (Array.isArray(CONFIG.stats) && CONFIG.stats.length) {
   $('.stats__grid', sec).innerHTML = CONFIG.stats
     .map((s) => `<div><strong>${s.value}</strong><span>${s.label}</span></div>`).join('');
   sec.hidden = false;
+}
+
+/* ---------- Faixa de fotos: só aparece com as fotos reais em /img ---------- */
+const band = $('[data-photoband]');
+if (band) {
+  const imgs = $$('img', band);
+  let pending = imgs.length;
+  const done = () => { if (--pending === 0 && $$('img', band).length) band.hidden = false; };
+  imgs.forEach((img) => {
+    if (img.complete) { if (!img.naturalWidth) img.remove(); done(); return; }
+    img.addEventListener('load', done, { once: true });
+    img.addEventListener('error', () => { img.remove(); done(); }, { once: true });
+  });
 }
 
 /* ---------- Planos ---------- */
