@@ -4,8 +4,6 @@ import cookieParser from 'cookie-parser';
 import path from 'node:path';
 import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { openDb, backupNow, db } from './db.js';
-import { seed } from './seed.js';
 import { authenticate } from './auth.js';
 import { crudRouter, HttpError } from './crud.js';
 import authRoutes from './routes/auth.js';
@@ -69,20 +67,4 @@ export function createApp() {
     res.status(500).json({ error: 'Erro interno. Tente novamente.' });
   });
   return app;
-}
-
-if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  openDb();
-  seed();
-  const app = createApp();
-  const port = Number(process.env.PORT) || 3001;
-  app.listen(port, () => console.log(`Gika Treinadora — API em http://localhost:${port}`));
-
-  // Backup automático diário (e um na inicialização).
-  backupNow('auto').catch((e) => console.error('Falha no backup', e));
-  setInterval(() => backupNow('auto').catch((e) => console.error('Falha no backup', e)), 24 * 60 * 60 * 1000).unref();
-  process.on('SIGTERM', () => {
-    db.close();
-    process.exit(0);
-  });
 }

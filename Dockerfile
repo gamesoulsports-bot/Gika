@@ -15,4 +15,4 @@ COPY server ./server
 COPY shared ./shared
 VOLUME /data
 EXPOSE 3001
-CMD ["node", "server/index.js"]
+CMD ["node", "server/start.js"]
