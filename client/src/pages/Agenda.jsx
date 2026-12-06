@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { EVENT_TYPES, BUSINESSES, optionLabel } from '@shared/schema.js';
 import { api, data, br, brDateTime, todayStr, addDays } from '../api.js';
 import { EntityForm, Loading, Modal, PageHead, Tabs, useLoad, useToast } from '../components/ui.jsx';
+import { BusinessTabs, useBusiness } from '../components/office.jsx';
 
 const DOW = ['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom'];
 const MONTHS = ['Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho', 'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'];
@@ -167,6 +168,7 @@ function GoogleModal({ onClose, onChanged }) {
 
 export default function Agenda() {
   const [google, setGoogle] = useState(false);
+  const [business, setBusiness] = useBusiness();
   const nav = useNavigate();
   const [view, setView] = useState('mes');
   const [cursor, setCursor] = useState(todayStr());
@@ -174,8 +176,8 @@ export default function Agenda() {
   const [selected, setSelected] = useState(null);
   const [editing, setEditing] = useState(null);
   const r = useMemo(() => range(view, cursor), [view, cursor]);
-  const state = useLoad(() => api(`/agenda?from=${r.from}&to=${r.to}`), [r.from, r.to]);
-  const upcoming = useLoad(() => api(`/agenda?from=${addDays(todayStr(), -30)}&to=${addDays(todayStr(), 7)}`), [state.data]);
+  const state = useLoad(() => api(`/agenda?from=${r.from}&to=${r.to}&business=${business}`), [r.from, r.to, business]);
+  const upcoming = useLoad(() => api(`/agenda?from=${addDays(todayStr(), -30)}&to=${addDays(todayStr(), 7)}&business=${business}`), [state.data, business]);
   const today = todayStr();
   const step = (dir) => {
     if (view === 'dia') setCursor(addDays(cursor, dir));
@@ -200,8 +202,9 @@ export default function Agenda() {
     <div className="stack">
       <PageHead title="Agenda e rotina" sub="Compromissos cadastrados e itens gerados automaticamente pelos demais módulos (retornos comerciais, renovações, reavaliações, revisões de treino e tarefas).">
         <button className="btn" onClick={() => setGoogle(true)}>Google Agenda</button>
-        <button className="btn primary" onClick={() => setCreating({ start_at: `${cursor}T08:00` })}>+ Novo compromisso</button>
+        <button className="btn primary" onClick={() => setCreating({ start_at: `${cursor}T08:00`, business })}>+ Novo compromisso</button>
       </PageHead>
+      <BusinessTabs value={business} onChange={setBusiness} />
       <div className="spread">
         <div className="row">
           <button className="btn sm" onClick={() => step(-1)} aria-label="Anterior">‹</button>
@@ -234,7 +237,7 @@ export default function Agenda() {
               {r.days.map((d) => {
                 const it = dayItems(d, all);
                 return (
-                  <div key={d} className={`day ${d.slice(5, 7) !== cursor.slice(5, 7) ? 'other' : ''} ${d === today ? 'today' : ''}`} onClick={() => setCreating({ start_at: `${d}T08:00` })}>
+                  <div key={d} className={`day ${d.slice(5, 7) !== cursor.slice(5, 7) ? 'other' : ''} ${d === today ? 'today' : ''}`} onClick={() => setCreating({ start_at: `${d}T08:00`, business })}>
                     <span className="dn">{Number(d.slice(8))}</span>
                     {it.events.slice(0, 4).map((e) => <EventChip key={e.id} e={e} onClick={setSelected} />)}
                     {it.derived.slice(0, 3).map((x) => <button key={x.key} className="ev derived" onClick={(ev) => { ev.stopPropagation(); nav(x.link); }} title={x.title}>{x.title}</button>)}
@@ -251,7 +254,7 @@ export default function Agenda() {
                   <div key={d} className="card" style={{ padding: 12 }}>
                     <div className="spread" style={{ marginBottom: 8 }}>
                       <strong style={d === today ? { color: 'var(--brand)' } : {}}>{DOW[(new Date(d + 'T12:00:00').getDay() + 6) % 7]} {br(d).slice(0, 5)}</strong>
-                      <button className="btn sm ghost" onClick={() => setCreating({ start_at: `${d}T08:00` })}>+</button>
+                      <button className="btn sm ghost" onClick={() => setCreating({ start_at: `${d}T08:00`, business })}>+</button>
                     </div>
                     {it.events.map((e) => <EventChip key={e.id} e={e} onClick={setSelected} />)}
                     {it.derived.map((x) => <button key={x.key} className="ev derived" onClick={() => nav(x.link)}>{x.title}</button>)}

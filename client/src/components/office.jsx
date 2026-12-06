@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { BUSINESSES, NOTE_AREAS, optionLabel } from '@shared/schema.js';
 import { data } from '../api.js';
@@ -12,13 +12,25 @@ export const BizTag = ({ value }) => (
 );
 
 /** Filtro de empresa guardado na URL (?empresa=gika). */
+// As informações de cada empresa ficam separadas: sempre há uma empresa selecionada (não existe "Todas").
+// A escolha é lembrada entre as páginas.
+const BIZ_KEYS = BUSINESSES.map((b) => b[0]);
+export const currentBusiness = () => {
+  const v = localStorage.getItem('gika_empresa');
+  return BIZ_KEYS.includes(v) ? v : 'gika';
+};
 export function useBusiness() {
   const [sp, setSp] = useSearchParams();
-  const business = sp.get('empresa') || '';
+  const fromUrl = sp.get('empresa');
+  const business = BIZ_KEYS.includes(fromUrl) ? fromUrl : currentBusiness();
+  useEffect(() => {
+    localStorage.setItem('gika_empresa', business);
+  }, [business]);
   const set = (v) => {
+    if (!BIZ_KEYS.includes(v)) return;
+    localStorage.setItem('gika_empresa', v);
     const n = new URLSearchParams(sp);
-    if (v) n.set('empresa', v);
-    else n.delete('empresa');
+    n.set('empresa', v);
     setSp(n, { replace: true });
   };
   return [business, set];
@@ -27,7 +39,6 @@ export function useBusiness() {
 export function BusinessTabs({ value, onChange, include = BUSINESSES.map((b) => b[0]) }) {
   return (
     <div className="biz-tabs" role="tablist" aria-label="Empresa">
-      <button className={!value ? 'active' : ''} onClick={() => onChange('')}>Todas</button>
       {BUSINESSES.filter(([k]) => include.includes(k)).map(([k, l]) => (
         <button key={k} className={value === k ? 'active' : ''} onClick={() => onChange(k)} style={value === k ? { borderColor: BIZ_COLOR[k], color: BIZ_COLOR[k] } : undefined}>{l}</button>
       ))}

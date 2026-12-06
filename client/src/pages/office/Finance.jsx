@@ -108,8 +108,8 @@ export default function Finance() {
         <label className="row small">Mês <input type="month" value={month} onChange={(e) => e.target.value && setMonth(e.target.value)} style={{ width: 'auto' }} /></label>
       </PageHead>
       <BusinessTabs value={business} onChange={setBusiness} />
-      <Tabs tabs={[['resumo', 'Resumo'], ['lancamentos', 'Lançamentos do mês'], ...(can(user, 'programas') ? [['planos', 'Planos e preços']] : []), ['anotacoes', 'Anotações']]} value={tab} onChange={setTab} />
-      {tab === 'planos' && <Plans />}
+      <Tabs tabs={[['resumo', 'Resumo'], ['lancamentos', 'Lançamentos do mês'], ...(can(user, 'programas') && business === 'gika' ? [['planos', 'Planos e preços']] : []), ['anotacoes', 'Anotações']]} value={tab} onChange={setTab} />
+      {tab === 'planos' && business === 'gika' && <Plans />}
       {tab === 'resumo' && <Summary month={month} business={business} rk={rk} />}
       {tab === 'lancamentos' && (
         <EntityTable

@@ -243,38 +243,43 @@ r.put('/checklist-runs/:id', requireModule('tarefas'), (req, res) => {
 r.get('/agenda', requireModule('agenda'), (req, res) => {
   const { from, to } = req.query;
   if (!from || !to) throw new HttpError(400, 'Informe o período.');
+  // Cada empresa vê só a sua agenda.
+  const business = /^[a-z]+$/.test(req.query.business || '') ? req.query.business : null;
+  const bw = business ? 'AND e.business = ?' : '';
+  const bp = business ? [business] : [];
   const events = db
     .prepare(
       `SELECT e.*, s.full_name student_name, l.name lead_name FROM events e
        LEFT JOIN students s ON s.id = e.student_id LEFT JOIN leads l ON l.id = e.lead_id
-       WHERE substr(e.start_at,1,10) BETWEEN ? AND ? ORDER BY e.start_at`
+       WHERE substr(e.start_at,1,10) BETWEEN ? AND ? ${bw} ORDER BY e.start_at`
     )
-    .all(from, to);
-  // Itens derivados de outros módulos (somente leitura na agenda).
+    .all(from, to, ...bp);
+  // Itens derivados de outros módulos (somente leitura na agenda). Leads, alunos, avaliações e treinos são da Gika Treinadora.
+  const gika = !business || business === 'gika';
   const derived = [
-    ...db
+    ...(!gika ? [] : db
       .prepare(`SELECT id, name, next_contact_date d, next_action FROM leads WHERE stage NOT IN ('fechado','perdido') AND next_contact_date BETWEEN ? AND ?`)
       .all(from, to)
-      .map((l) => ({ key: `lead-${l.id}`, date: l.d, type: 'retorno_comercial', title: `Retorno: ${l.name}${l.next_action ? ` — ${l.next_action}` : ''}`, link: `/crm?lead=${l.id}` })),
-    ...db
+      .map((l) => ({ key: `lead-${l.id}`, date: l.d, type: 'retorno_comercial', title: `Retorno: ${l.name}${l.next_action ? ` — ${l.next_action}` : ''}`, link: `/crm?lead=${l.id}` }))),
+    ...(!gika ? [] : db
       .prepare(`SELECT id, full_name, contract_end_date d FROM students WHERE status = 'ativo' AND contract_end_date BETWEEN ? AND ?`)
       .all(from, to)
-      .map((s) => ({ key: `ren-${s.id}`, date: s.d, type: 'renovacao', title: `Renovação: ${s.full_name}`, link: `/alunos/${s.id}` })),
-    ...db
+      .map((s) => ({ key: `ren-${s.id}`, date: s.d, type: 'renovacao', title: `Renovação: ${s.full_name}`, link: `/alunos/${s.id}` }))),
+    ...(!gika ? [] : db
       .prepare(
         `SELECT a.id, a.next_reassessment d, s.full_name, s.id sid FROM assessments a JOIN students s ON s.id = a.student_id
          WHERE s.status = 'ativo' AND a.next_reassessment BETWEEN ? AND ?
          AND a.id = (SELECT a2.id FROM assessments a2 WHERE a2.student_id = s.id ORDER BY a2.date DESC, a2.id DESC LIMIT 1)`
       )
       .all(from, to)
-      .map((a) => ({ key: `rea-${a.id}`, date: a.d, type: 'reavaliacao', title: `Reavaliação prevista: ${a.full_name}`, link: `/alunos/${a.sid}?tab=avaliacoes` })),
-    ...db
+      .map((a) => ({ key: `rea-${a.id}`, date: a.d, type: 'reavaliacao', title: `Reavaliação prevista: ${a.full_name}`, link: `/alunos/${a.sid}?tab=avaliacoes` }))),
+    ...(!gika ? [] : db
       .prepare(`SELECT tp.id, tp.name, tp.review_date d, s.full_name, s.id sid FROM training_plans tp JOIN students s ON s.id = tp.student_id WHERE tp.status = 'entregue' AND tp.review_date BETWEEN ? AND ?`)
       .all(from, to)
-      .map((p) => ({ key: `plan-${p.id}`, date: p.d, type: 'entrega', title: `Atualizar treino: ${p.full_name} (${p.name})`, link: `/treinamentos?plan=${p.id}` })),
+      .map((p) => ({ key: `plan-${p.id}`, date: p.d, type: 'entrega', title: `Atualizar treino: ${p.full_name} (${p.name})`, link: `/treinamentos?plan=${p.id}` }))),
     ...db
-      .prepare(`SELECT id, title, due_date d FROM tasks WHERE status = 'pendente' AND due_date BETWEEN ? AND ?`)
-      .all(from, to)
+      .prepare(`SELECT id, title, due_date d FROM tasks WHERE status = 'pendente' AND due_date BETWEEN ? AND ? ${business ? 'AND business = ?' : ''}`)
+      .all(from, to, ...bp)
       .map((t) => ({ key: `task-${t.id}`, date: t.d, type: 'tarefa', title: `Tarefa: ${t.title}`, link: '/tarefas' })),
   ];
   res.json({ events, derived });
