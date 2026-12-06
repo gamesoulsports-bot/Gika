@@ -63,9 +63,9 @@ function upgrades() {
   }
 }
 
-// Checklists de atendimento comercial da Gika Treinadora (venda, pós-venda e cancelamento).
+// Checklists de atendimento comercial (venda, pós-venda e cancelamento) da Gika Treinadora e da GFIT Trainer.
 export const SALES_CHECKLISTS = [
-  ['venda', 'Checklist de atendimento — Venda', [
+  ['gika', 'venda', 'Checklist de atendimento — Venda', [
     'Entrada do contato - Registrar nome, telefone e origem do interessado.',
     'Identificação da necessidade - Entender objetivo, disponibilidade e modalidade desejada.',
     'Apresentação do serviço - Explicar como funciona o acompanhamento e quais são os diferenciais.',
@@ -80,7 +80,7 @@ export const SALES_CHECKLISTS = [
     'Solicitar feedback sobre a experiência de compra.',
     'Registrar oportunidades de recompra.',
   ]],
-  ['pos_venda', 'Checklist de atendimento — Pós-venda', [
+  ['gika', 'pos_venda', 'Checklist de atendimento — Pós-venda', [
     'Confirmar a contratação e o pagamento.',
     'Enviar mensagem de boas-vindas.',
     'Coletar informações necessárias para o atendimento.',
@@ -94,7 +94,7 @@ export const SALES_CHECKLISTS = [
     'Verificar a proximidade do vencimento do plano.',
     'Apresentar a opção de renovação.',
   ]],
-  ['cancelamento', 'Checklist de atendimento — Cancelamento', [
+  ['gika', 'cancelamento', 'Checklist de atendimento — Cancelamento', [
     'Receber e registrar a solicitação de cancelamento.',
     'Identificar o motivo: financeiro, falta de tempo, insatisfação, mudança de rotina ou outro.',
     'Verificar o plano contratado e as condições de cancelamento.',
@@ -106,12 +106,47 @@ export const SALES_CHECKLISTS = [
     'Atualizar o status do cliente no sistema.',
     'Registrar o motivo final do cancelamento.',
   ]],
+  ['gfit', 'venda', 'Checklist de atendimento — Venda', [
+    'Registrar o profissional interessado.',
+    'Identificar como ele conheceu o GFIT Trainer.',
+    'Entender suas necessidades e dificuldades na prescrição de treinos.',
+    'Apresentar as funcionalidades da plataforma.',
+    'Demonstrar como funciona o cadastro e a organização dos treinos.',
+    'Apresentar os planos e valores.',
+    'Enviar a proposta ou o link de contratação.',
+    'Confirmar a assinatura e o pagamento.',
+    'Registrar o profissional como cliente ativo.',
+  ]],
+  ['gfit', 'pos_venda', 'Checklist de atendimento — Pós-venda', [
+    'Confirmar a ativação da assinatura.',
+    'Enviar as instruções de acesso.',
+    'Orientar o profissional sobre o primeiro acesso (onboarding).',
+    'Auxiliar no preenchimento do cadastro profissional.',
+    'Orientar sobre a criação e organização dos treinos.',
+    'Explicar como cadastrar e convidar alunos.',
+    'Orientar sobre a disponibilização dos treinos.',
+    'Confirmar que o profissional conseguiu executar as principais funções.',
+    'Registrar dificuldades e solicitações de suporte.',
+    'Comunicar a proximidade da renovação, quando aplicável.',
+  ]],
+  ['gfit', 'cancelamento', 'Checklist de atendimento — Cancelamento', [
+    'Receber a solicitação de cancelamento.',
+    'Registrar o motivo informado pelo profissional.',
+    'Identificar se a causa é preço, dificuldade de uso, falta de necessidade, problema técnico ou outra.',
+    'Verificar o plano e as condições de cancelamento.',
+    'Investigar problemas técnicos relatados, se houver.',
+    'Oferecer orientação ou alternativa de plano, se pertinente.',
+    'Confirmar o cancelamento conforme as condições contratadas.',
+    'Verificar a interrupção das cobranças futuras, quando aplicável.',
+    'Informar o que acontecerá com o acesso à plataforma e os dados, conforme as políticas aplicáveis.',
+    'Registrar o motivo final do cancelamento.',
+  ]],
 ];
 
 function seedSalesChecklists() {
-  for (const [stage, name, items] of SALES_CHECKLISTS) {
-    if (!db.prepare(`SELECT 1 FROM checklists WHERE business = 'gika' AND name = ?`).get(name)) {
-      create('checklists', { business: 'gika', name, frequency: 'atendimento', stage, items }, SYS);
+  for (const [business, stage, name, items] of SALES_CHECKLISTS) {
+    if (!db.prepare(`SELECT 1 FROM checklists WHERE business = ? AND name = ?`).get(business, name)) {
+      create('checklists', { business, name, frequency: 'atendimento', stage, items }, SYS);
     }
   }
 }
