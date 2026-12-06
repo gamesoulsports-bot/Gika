@@ -117,7 +117,7 @@ export default function Finance() {
   }
   return (
     <div>
-      <PageHead title="Financeiro" sub="Receitas, despesas e resultado de cada empresa e do pessoal. Todo dia 1º os lançamentos que repetem todo mês passam sozinhos para o mês novo — é só ajustar o necessário.">
+      <PageHead title="Financeiro" sub="Receitas, despesas e resultado de cada empresa e do pessoal.">
         <label className="row small">Mês <input type="month" value={month} onChange={(e) => e.target.value && setMonth(e.target.value)} style={{ width: 'auto' }} /></label>
       </PageHead>
       <BusinessTabs value={business} onChange={setBusiness} />
