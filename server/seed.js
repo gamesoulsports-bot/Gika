@@ -93,6 +93,12 @@ function upgrades() {
     fillProgramPrices();
     setSetting('seed_version', 13);
   }
+  if (version < 14) {
+    db.transaction(() => {
+      seedOperations();
+      setSetting('seed_version', 14);
+    })();
+  }
 }
 
 // Metas por empresa (prioridades do ano) informadas pela Gika.
@@ -505,6 +511,99 @@ const PLANS = [
   ['Consultoria Online + Nutricionista', 'online', '6 meses', 997],
   ['Consultoria Online + Nutricionista', 'online', '3 meses', 647],
 ];
+
+// Operacional de cada empresa: como a operação roda no dia a dia (rotinas, fluxo de entrega e controles).
+export const OPERATIONS = {
+  gika: [
+    ['Como a operação funciona', `Gika Treinadora: treinamento personalizado presencial (academia, clube Pirabeiraba, dupla e aula avulsa) e consultoria online (trimestral, semestral, anual, com ou sem nutricionista).
+Entrega: avaliação → programa de treino individual → aulas/acompanhamento → reavaliação a cada 8 semanas → renovação.
+Ferramentas: este sistema (alunos, treinos, consultoria, financeiro), WhatsApp e agenda.`],
+    ['Rotina diária', `• Abrir o Dashboard Gika: mensalidades vencidas e que vencem em 7 dias → cobrar e dar baixa.
+• Conferir a agenda de aulas presenciais do dia e confirmar horários com os alunos.
+• Responder os alunos da consultoria no WhatsApp (dúvidas, vídeos de execução).
+• Analisar os check-ins recebidos (Consultoria Online → Check-ins).
+• Registrar no cadastro do aluno qualquer ajuste, dor ou observação importante.`],
+    ['Rotina semanal', `• Segunda: revisar o Kanban de treinos (vencidos, em andamento, esperando aprovação).
+• Montar/entregar os treinos que estão em andamento e enviar para aprovação.
+• Enviar lembrete de check-in semanal para os alunos da consultoria.
+• Agendar avaliações e reavaliações pendentes.
+• Sexta: conferir renovações dos próximos 15 dias e preparar a conversa de renovação.`],
+    ['Rotina mensal', `• Dia 1º: conferir no Financeiro Gika as mensalidades do mês (a receber x recebido).
+• Revisar alunos pausados e cancelados (motivo e possibilidade de retorno).
+• Atualizar as avaliações e a evolução dos alunos que completaram ciclo.
+• Fechar os indicadores do mês: alunos ativos, novos, renovações, cancelamentos, receita.`],
+    ['Fluxo do aluno da consultoria online', `1. Venda confirmada → 2. Cadastro do aluno (entra sozinho na Consultoria Online) → 3. Envio do onboarding → 4. Anamnese → 5. Avaliação → 6. Planejamento → 7. Montagem do treino → 8. Entrega → 9. Check-ins semanais → 10. Ajustes → 11. Reavaliação → 12. Renovação.
+Fechando a consultoria o aluno ganha o plano bônus (trimestral/semestral conforme o pacote).`],
+    ['Fluxo do aluno presencial', `1. Aula experimental ou avaliação inicial → 2. Cadastro com plano (8 ou 12 aulas), valor e vencimento → 3. Programa de treino no sistema → 4. Aulas conforme a agenda → 5. Controle das aulas do pacote → 6. Reavaliação a cada 8 semanas → 7. Renovação no vencimento (dar baixa no painel).`],
+    ['Controles e indicadores', `• Mensalidades: vencidas, a vencer, recebido no mês (Dashboard Gika).
+• Treinos: vencidos e vencendo em 7 dias (Kanban).
+• Alunos ativos por modalidade, renovação e cancelamento.
+• Check-ins analisados no prazo.
+• Avaliações/reavaliações em dia.`],
+  ],
+  gfit: [
+    ['Como a operação funciona', `GFIT Trainer: plataforma (app) para treinadores, com assinatura recorrente (mensal, trimestral, semestral e anual), integrada à metodologia Gika.
+Entrega: cadastro do treinador → onboarding na plataforma → uso diário → suporte → renovação da assinatura.
+Custos fixos de tecnologia: servidor (AWS), e-mail (SendGrid), ferramentas e serviços — lançados no Financeiro GFIT.`],
+    ['Rotina diária', `• Responder o suporte dos treinadores (WhatsApp/e-mail) no mesmo dia.
+• Acompanhar novos cadastros e assinaturas (GFIT → Assinantes).
+• Conferir se a plataforma está no ar e sem erros relatados.
+• Registrar bugs e pedidos de melhoria em Produto e roadmap.`],
+    ['Rotina semanal', `• Revisar o funil comercial (GFIT → Comercial) e retornar os leads parados.
+• Priorizar as correções e melhorias da semana (roadmap).
+• Conversar com 1 ou 2 treinadores usuários para colher feedback.
+• Conferir assinaturas que vencem nos próximos 7 dias.`],
+    ['Rotina mensal', `• Fechar MRR (receita recorrente), novos assinantes, cancelamentos (churn).
+• Conferir os custos de tecnologia do mês no Financeiro GFIT.
+• Planejar as entregas do próximo mês (MVP → primeiros treinadores → modelo de assinatura).`],
+    ['Fluxo do assinante', `1. Lead (treinador interessado) → 2. Demonstração/teste → 3. Assinatura → 4. Onboarding (configurar conta, alunos e treinos) → 5. Acompanhamento nas primeiras 2 semanas → 6. Suporte contínuo → 7. Renovação ou cancelamento (registrar motivo).`],
+    ['Controles e indicadores', `• MRR e número de assinantes ativos.
+• Churn mensal e motivos de cancelamento.
+• Tempo de resposta do suporte.
+• Bugs abertos x resolvidos.
+• Custo de tecnologia x receita.`],
+  ],
+  gamesoul: [
+    ['Como a operação funciona', `Game Soul Sports: loja de produtos esportivos (loja online, WhatsApp e marketplaces).
+Entrega: venda/atendimento → confirmação do pagamento → separação e envio → pós-venda → troca/devolução quando houver.
+Foco: poucos produtos campeões, margem clara por produto e estoque controlado.`],
+    ['Rotina diária', `• Responder os contatos e pedidos (WhatsApp, loja, marketplaces).
+• Conferir pedidos pagos e despachar no mesmo dia ou no seguinte (Game Soul → Pedidos).
+• Enviar o código de rastreamento ao cliente.
+• Acompanhar entregas com atraso ou problema.
+• Atualizar o estoque a cada venda e reposição.`],
+    ['Rotina semanal', `• Conferir produtos esgotados ou com estoque baixo e decidir reposição.
+• Revisar preços, fotos e descrições dos produtos campeões.
+• Postar/atualizar os produtos nos canais (loja e redes).
+• Responder avaliações e pedidos de troca pendentes.`],
+    ['Rotina mensal', `• Fechar faturamento, número de pedidos e ticket médio.
+• Calcular a margem por produto (preço − custo − frete − taxas).
+• Arquivar produtos sem giro e planejar as compras do próximo mês.
+• Conferir as despesas da loja no Financeiro Game Soul.`],
+    ['Fluxo do pedido', `1. Novo (contato/pedido recebido) → 2. Pago (pagamento confirmado) → 3. Enviado (etiqueta gerada e rastreio enviado) → 4. Entregue (confirmação e pedido de avaliação).
+Troca/devolução: registrar → verificar condições → logística reversa → conferir produto → estornar/reenviar → atualizar estoque.`],
+    ['Controles e indicadores', `• Pedidos pagos, faturamento e ticket médio.
+• Tempo entre pagamento e despacho.
+• Pedidos entregues sem ocorrência.
+• Trocas/devoluções e motivos.
+• Estoque e margem por produto.`],
+  ],
+  grupo: [
+    ['Como o ecossistema opera', `Gika Treinadora (serviço), GFIT Trainer (tecnologia/assinatura) e Game Soul Sports (produtos) sob uma mesma gestão.
+O Escritório 360 concentra: CEO 360, financeiro por empresa, tarefas, reuniões, metas, processos e documentação.`],
+    ['Rotina da gestão', `• Diária: abrir o CEO 360 (contas em atraso, tarefas, compromissos) e o Dashboard Gika.
+• Semanal: reunião de planejamento (prioridades de cada empresa), revisar tarefas atrasadas e metas da semana.
+• Mensal: fechar o financeiro de cada empresa e do pessoal, revisar metas do mês, indicadores e melhorias.
+• Trimestral: revisar as metas por empresa e o portfólio (o que manter, ajustar ou parar).`],
+  ],
+};
+
+function seedOperations() {
+  const has = db.prepare(`SELECT 1 FROM business_notes WHERE business = ? AND area = 'operacional' AND lower(title) = lower(?)`);
+  for (const [business, notes] of Object.entries(OPERATIONS)) {
+    for (const [title, content] of notes) if (!has.get(business, title)) create('business_notes', { business, area: 'operacional', title, content }, SYS);
+  }
+}
 
 // Programas sem valor recebem o preço da tabela de planos (nome sem o número final + ciclo).
 function fillProgramPrices() {
