@@ -470,6 +470,11 @@ test('Dados de dezembro/2026 e planos foram carregados (sem duplicar)', async ()
   assert.equal(mel.filter((m) => m.business === 'gfit').length, 6);
   seed();
   assert.equal((await admin('GET', '/data/ideas?category=processo&limit=100')).body.length, 7);
+  const runs = (await admin('GET', '/checklist-runs')).body.filter((l) => l.frequency === 'atendimento' && l.business === 'gika');
+  assert.deepEqual(runs.map((l) => [l.stage, l.items.length]), [['venda', 13], ['pos_venda', 12], ['cancelamento', 10]]);
+  const venda = runs[0];
+  assert.equal((await admin('PUT', `/checklist-runs/${venda.id}`, { period_key: venda.period_key, done: [0, 1] })).status, 200);
+  assert.deepEqual((await admin('GET', '/checklist-runs')).body.find((l) => l.id === venda.id).done, [0, 1]);
 });
 
 test('Planilha de alunos: conversão das colunas', async () => {

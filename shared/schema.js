@@ -434,7 +434,8 @@ export const ENTITIES = {
     fields: [
       BUSINESS('grupo'),
       { name: 'name', label: 'Nome', type: 'text', required: true, list: true },
-      { name: 'frequency', label: 'Frequência', type: 'select', options: [['diario', 'Diário'], ['semanal', 'Semanal'], ['mensal', 'Mensal']], required: true, list: true },
+      { name: 'frequency', label: 'Frequência', type: 'select', options: [['diario', 'Diário'], ['semanal', 'Semanal'], ['mensal', 'Mensal'], ['atendimento', 'Por atendimento (comercial)']], required: true, list: true },
+      { name: 'stage', label: 'Etapa do atendimento', type: 'select', options: [['venda', 'Venda'], ['pos_venda', 'Pós-venda'], ['cancelamento', 'Cancelamento']], list: true, filter: true },
       { name: 'items', label: 'Itens (um por linha)', type: 'json', required: true },
     ],
   },

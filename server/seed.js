@@ -55,6 +55,65 @@ function upgrades() {
       setSetting('seed_version', 6);
     })();
   }
+  if (version < 7) {
+    db.transaction(() => {
+      seedSalesChecklists();
+      setSetting('seed_version', 7);
+    })();
+  }
+}
+
+// Checklists de atendimento comercial da Gika Treinadora (venda, pós-venda e cancelamento).
+export const SALES_CHECKLISTS = [
+  ['venda', 'Checklist de atendimento — Venda', [
+    'Entrada do contato - Registrar nome, telefone e origem do interessado.',
+    'Identificação da necessidade - Entender objetivo, disponibilidade e modalidade desejada.',
+    'Apresentação do serviço - Explicar como funciona o acompanhamento e quais são os diferenciais.',
+    'Apresentação dos planos - Informar valores, frequência, duração e condições.',
+    'Envio da proposta - Encaminhar a proposta comercial pelo WhatsApp / Ligação.',
+    'Acompanhamento - Retomar o contato se o interessado não responder.',
+    'Confirmação da contratação - Confirmar o plano escolhido e as condições acordadas.',
+    'Confirmação do pagamento - Verificar se o pagamento foi realizado.',
+    'Cadastro do cliente - Registrar os dados e o plano contratado.',
+    'Início do atendimento - Agendar a primeira sessão ou iniciar o processo de onboarding online.',
+    'Resolver eventuais problemas com o pedido.',
+    'Solicitar feedback sobre a experiência de compra.',
+    'Registrar oportunidades de recompra.',
+  ]],
+  ['pos_venda', 'Checklist de atendimento — Pós-venda', [
+    'Confirmar a contratação e o pagamento.',
+    'Enviar mensagem de boas-vindas.',
+    'Coletar informações necessárias para o atendimento.',
+    'Realizar anamnese e avaliação inicial, conforme o serviço contratado.',
+    'Definir os objetivos e as metas do aluno.',
+    'Organizar a agenda ou liberar o acesso à consultoria.',
+    'Elaborar e apresentar o planejamento de treinamento.',
+    'Confirmar que o aluno iniciou o programa.',
+    'Acompanhar a evolução e as dificuldades.',
+    'Registrar feedbacks e ajustes realizados.',
+    'Verificar a proximidade do vencimento do plano.',
+    'Apresentar a opção de renovação.',
+  ]],
+  ['cancelamento', 'Checklist de atendimento — Cancelamento', [
+    'Receber e registrar a solicitação de cancelamento.',
+    'Identificar o motivo: financeiro, falta de tempo, insatisfação, mudança de rotina ou outro.',
+    'Verificar o plano contratado e as condições de cancelamento.',
+    'Conferir pagamentos, valores pendentes e eventuais reembolsos.',
+    'Apresentar alternativas, quando pertinentes e de interesse do cliente.',
+    'Confirmar o encerramento conforme as condições contratuais.',
+    'Interromper cobranças futuras quando aplicável.',
+    'Encerrar ou ajustar os agendamentos.',
+    'Atualizar o status do cliente no sistema.',
+    'Registrar o motivo final do cancelamento.',
+  ]],
+];
+
+function seedSalesChecklists() {
+  for (const [stage, name, items] of SALES_CHECKLISTS) {
+    if (!db.prepare(`SELECT 1 FROM checklists WHERE business = 'gika' AND name = ?`).get(name)) {
+      create('checklists', { business: 'gika', name, frequency: 'atendimento', stage, items }, SYS);
+    }
+  }
 }
 
 // Estratégia do ecossistema (detalhes por negócio, portfólio, funil, missão) e lista de melhorias, informadas pela Gika.
