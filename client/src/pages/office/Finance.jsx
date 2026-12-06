@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { can, useAuth } from '../../auth.js';
 import { api, br, data, todayStr } from '../../api.js';
-import { EntityTable, Kpi, Loading, PageHead, Tabs, useLoad, useToast } from '../../components/ui.jsx';
+import { EntityForm, EntityTable, Kpi, Loading, PageHead, Tabs, useLoad, useToast } from '../../components/ui.jsx';
 import { BarChart, DoughnutChart } from '../../components/Charts.jsx';
 import { BizTag, BusinessTabs, NotesBoard, money, useBusiness } from '../../components/office.jsx';
 import { ENTITIES, optionLabel } from '@shared/schema.js';
@@ -14,7 +14,14 @@ const lastDay = (m) => {
 
 function Summary({ month, business, rk }) {
   const state = useLoad(() => api(`/office/finance?month=${month}${business ? `&business=${business}` : ''}`), [month, business, rk]);
+  const toast = useToast();
+  const [editing, setEditing] = useState(null);
+  const run = (p) => p.then(state.reload).catch((e) => toast(e.message, 'error'));
+  const edit = (id) => data.get('finance_entries', id).then(setEditing).catch((e) => toast(e.message, 'error'));
+  const del = (x) => window.confirm(`Excluir o lançamento "${x.description}"?`) && run(data.remove('finance_entries', x.id));
   return (
+    <>
+    {editing && <EntityForm entity="finance_entries" initial={editing} onClose={() => setEditing(null)} onSaved={() => { setEditing(null); state.reload(); }} onDeleted={() => { setEditing(null); state.reload(); }} />}
     <Loading state={state}>
       {(d) => (
         <div className="stack" style={{ gap: 16 }}>
@@ -52,10 +59,15 @@ function Summary({ month, business, rk }) {
             <div className="card">
               <h2>Contas em aberto</h2>
               <table className="table">
-                <thead><tr><th>Vencimento</th><th>Empresa</th><th>Descrição</th><th>Tipo</th><th className="right">Valor</th></tr></thead>
+                <thead><tr><th>Vencimento</th><th>Empresa</th><th>Descrição</th><th>Tipo</th><th className="right">Valor</th><th /></tr></thead>
                 <tbody>
                   {[...d.overdue.map((x) => ({ ...x, late: true })), ...d.upcoming].map((x) => (
-                    <tr key={x.id}><td className={x.late ? 'money-neg' : ''}>{br(x.due_date)}{x.late ? ' (atrasado)' : ''}</td><td><BizTag value={x.business} /></td><td>{x.description}</td><td>{x.kind === 'receita' ? 'A receber' : 'A pagar'}</td><td className="right">{money(x.amount)}</td></tr>
+                    <tr key={x.id}><td className={x.late ? 'money-neg' : ''}>{br(x.due_date)}{x.late ? ' (atrasado)' : ''}</td><td><BizTag value={x.business} /></td><td>{x.description}</td><td>{x.kind === 'receita' ? 'A receber' : 'A pagar'}</td><td className="right">{money(x.amount)}</td>
+                      <td className="actions">
+                        <button className="btn sm" onClick={() => run(data.update('finance_entries', x.id, { paid: true, paid_date: todayStr() }))}>{x.kind === 'receita' ? 'Recebido' : 'Pago'}</button>
+                        <button className="btn sm ghost" onClick={() => edit(x.id)}>Editar</button>
+                        <button className="btn sm ghost danger" onClick={() => del(x)}>Excluir</button>
+                      </td></tr>
                   ))}
                 </tbody>
               </table>
@@ -64,6 +76,7 @@ function Summary({ month, business, rk }) {
         </div>
       )}
     </Loading>
+    </>
   );
 }
 
