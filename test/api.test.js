@@ -451,7 +451,7 @@ test('Agente prepara mensagem para revisão (não envia sozinho)', async () => {
 test('Dados de dezembro/2026 e planos foram carregados (sem duplicar)', async () => {
   const { seed } = await import('../server/seed.js');
   seed();
-  const fin = (await admin('GET', '/data/finance_entries?from=2026-12-01&to=2026-12-31&limit=100')).body.filter((r) => r.business === 'grupo' && r.kind === 'despesa');
+  const fin = (await admin('GET', '/data/finance_entries?from=2026-12-01&to=2026-12-31&limit=100')).body.filter((r) => r.business === 'gfit' && r.kind === 'despesa' && r.notes && /Custo|Despesa/.test(r.notes));
   const total = fin.reduce((s, r) => s + r.amount, 0);
   assert.equal(fin.length, 16);
   assert.equal(total, 2635);

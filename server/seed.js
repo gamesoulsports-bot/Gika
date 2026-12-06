@@ -43,6 +43,20 @@ function upgrades() {
       setSetting('seed_version', 4);
     })();
   }
+  if (version < 5) {
+    db.transaction(() => {
+      moveDez26ToGfit();
+      setSetting('seed_version', 5);
+    })();
+  }
+}
+
+// As despesas/custos de Dez/26 são da GFIT Trainer (inclui lançamentos recorrentes já gerados a partir delas).
+function moveDez26ToGfit() {
+  const names = new Set(DEZ26.map(([d]) => normDesc(d)));
+  const rows = db.prepare(`SELECT id, description FROM finance_entries WHERE business = 'grupo' AND kind = 'despesa' AND due_date >= '2026-12-01'`).all();
+  const upd = db.prepare(`UPDATE finance_entries SET business = 'gfit' WHERE id = ?`);
+  for (const r of rows) if (names.has(normDesc(r.description))) upd.run(r.id);
 }
 
 // Cultura do Grupo (propósito, visão, valores, manual e comunicação) informada pela Gika.
@@ -94,8 +108,9 @@ function seedCulture() {
 }
 
 // Despesas e custos de dezembro/2026 informados pela Gika (planilha "Despesas / Custos").
-function seedDez26() {
-  const items = [
+// Compara sem acentos, espaços e símbolos ("Amazon Aw`s" = "Amazon AWS", "Cap cut" = "CapCut").
+const normDesc = (t) => String(t || '').normalize('NFD').replace(/[^a-zA-Z0-9]/g, '').toLowerCase();
+const DEZ26 = [
     // [descrição, tipo, valor, dia, categoria]
     ['Mobilus', 'despesa', 300, 15, 'fixa'],
     ['Contabilidade', 'despesa', 412, 15, 'servicos'],
@@ -113,15 +128,16 @@ function seedDez26() {
     ['Tráfego pago', 'custo', 0, null, 'marketing'],
     ['Cartão de crédito', 'custo', 300, null, 'outros'],
     ['GPT', 'custo', 0, null, 'ferramentas'],
-  ];
-  // Compara sem acentos, espaços e símbolos ("Amazon Aw`s" = "Amazon AWS", "Cap cut" = "CapCut").
-  const norm = (t) => String(t || '').normalize('NFD').replace(/[^a-zA-Z0-9]/g, '').toLowerCase();
+];
+function seedDez26() {
+  const items = DEZ26;
+  const norm = normDesc;
   const have = new Set(db.prepare(`SELECT description FROM finance_entries WHERE kind = 'despesa' AND substr(due_date,1,7) = '2026-12'`).all().map((r) => norm(r.description)));
   for (const [description, tipo, amount, day, category] of items) {
     if (have.has(norm(description)) || (norm(description) === 'amazonaws' && have.has('amazonaws'))) continue;
     const notes = [tipo === 'custo' ? 'Custo' : 'Despesa', day ? null : 'Data de pagamento não informada.', amount ? null : 'Valor ainda não informado.'].filter(Boolean).join(' · ');
     create('finance_entries', {
-      business: 'grupo', kind: 'despesa', category, description, amount,
+      business: 'gfit', kind: 'despesa', category, description, amount,
       due_date: `2026-12-${String(day || 28).padStart(2, '0')}`, paid: false, recurring: true, notes,
     }, SYS);
   }
