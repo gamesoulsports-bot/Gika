@@ -231,7 +231,50 @@ const hooks = {
 
 // Regras executadas depois de gravar (ex.: baixa de estoque dos pedidos).
 const stockEffect = (o) => (o && !['cancelado', 'devolvido'].includes(o.status) ? Number(o.quantity) || 0 : 0);
+const SYNC_USER = { id: null, name: 'Sistema (integração consultoria)', role: 'admin' };
+const CLOSED_STUDENT = ['cancelado', 'inativo', 'arquivado'];
+
+/**
+ * Integração Alunos ↔ Consultoria online: todo aluno com classificação "Consultoria online"
+ * tem um acompanhamento ativo; presenciais (e alunos cancelados/inativos) ficam de fora.
+ */
+export function syncConsultingFor(st) {
+  if (!st) return;
+  const active = db.prepare(`SELECT * FROM consulting WHERE student_id = ? AND status = 'ativo' ORDER BY id DESC`).get(st.id);
+  const wants = st.category === 'online' && !CLOSED_STUDENT.includes(st.status);
+  if (!wants) {
+    if (active) updateRow('consulting', active.id, { status: 'encerrado' }, SYNC_USER, { summary: st.category !== 'online' ? 'Consultoria encerrada: aluno não é mais da consultoria online' : 'Consultoria encerrada: aluno ' + st.status });
+    return;
+  }
+  if (active) {
+    const patch = {};
+    if (st.contract_end_date && st.contract_end_date !== active.end_date) patch.end_date = st.contract_end_date;
+    if (st.program_id && st.program_id !== active.program_id) patch.program_id = st.program_id;
+    if (Object.keys(patch).length) updateRow('consulting', active.id, patch, SYNC_USER, { summary: 'Consultoria atualizada pelo cadastro do aluno' });
+    return;
+  }
+  const last = db.prepare(`SELECT * FROM consulting WHERE student_id = ? ORDER BY id DESC`).get(st.id);
+  if (last) {
+    updateRow('consulting', last.id, { status: 'ativo', ...(st.contract_end_date ? { end_date: st.contract_end_date } : {}) }, SYNC_USER, { summary: 'Consultoria reaberta pelo cadastro do aluno' });
+    return;
+  }
+  createRow('consulting', {
+    student_id: st.id, program_id: st.program_id, start_date: st.start_date || today(), end_date: st.contract_end_date,
+    goal: st.goal, step: 2, status: 'ativo',
+  }, SYNC_USER);
+}
+export function syncAllConsulting() {
+  return db.transaction(() => {
+    const rows = db.prepare(`SELECT * FROM students`).all();
+    for (const st of rows) syncConsultingFor(st);
+    return db.prepare(`SELECT COUNT(*) n FROM consulting WHERE status = 'ativo'`).get().n;
+  })();
+}
+
 const afterHooks = {
+  students(before, after) {
+    syncConsultingFor(after);
+  },
   gs_orders(before, after) {
     const move = db.prepare('UPDATE gs_products SET stock = COALESCE(stock, 0) + ?, updated_at = datetime(\'now\') WHERE id = ?');
     if (before?.product_id) move.run(stockEffect(before), before.product_id);

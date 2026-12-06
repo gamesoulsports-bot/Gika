@@ -58,7 +58,7 @@ function Board({ onlyAlerts }) {
     <Loading state={state}>
       {(rows) => {
         const list = onlyAlerts ? rows.filter((r) => r.alerts.length) : rows;
-        if (!list.length) return <div className="card empty">{onlyAlerts ? 'Nenhum aluno da consultoria precisa de atenção no momento.' : 'Nenhum aluno com consultoria ativa. Alunos convertidos como "Consultoria online" aparecem aqui automaticamente.'}</div>;
+        if (!list.length) return <div className="card empty">{onlyAlerts ? 'Nenhum aluno da consultoria precisa de atenção no momento.' : 'Nenhum aluno com consultoria ativa. Todo aluno cadastrado com a classificação "Consultoria online" aparece aqui automaticamente (presenciais ficam de fora).'}</div>;
         return (
           <div className="stack">
             {list.map((c) => (
@@ -101,7 +101,7 @@ export default function Consulting() {
   const [tab, setTab] = useState('pendencias');
   return (
     <div>
-      <PageHead title="Consultoria online" sub="Fluxo: venda → cadastro → onboarding → anamnese → avaliação → planejamento → montagem → entrega → check-ins → ajustes → reavaliação → renovação." />
+      <PageHead title="Consultoria online" sub="Integrada ao cadastro de alunos: só entram os alunos da consultoria online. Fluxo: venda → cadastro → onboarding → anamnese → avaliação → planejamento → montagem → entrega → check-ins → ajustes → reavaliação → renovação." />
       <Tabs tabs={[['pendencias', 'Painel de pendências'], ['alunos', 'Todos os alunos'], ['checkins', 'Check-ins'], ['cadastro', 'Contratos de consultoria']]} value={tab} onChange={setTab} />
       {tab === 'pendencias' && <Board onlyAlerts />}
       {tab === 'alunos' && <Board />}

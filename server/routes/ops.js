@@ -55,9 +55,7 @@ r.post('/leads/:id/convert', requireModule('crm'), requireModule('alunos'), (req
     update('leads', lead.id, { stage: 'fechado', student_id: student.id }, req.user, { includeSystem: true, summary: 'Lead convertido em aluno' });
     // Histórico de conversas segue para a comunicação do aluno.
     for (const h of history) create('communications', { student_id: student.id, date: h.date, type: 'contato', summary: `[Comercial] ${h.summary}`, status: 'resolvido' }, req.user);
-    if (student.category === 'online') {
-      create('consulting', { student_id: student.id, program_id: student.program_id, start_date: student.start_date, end_date: student.contract_end_date, goal: student.goal, step: 2, status: 'ativo' }, req.user);
-    }
+    // Consultoria online: criada automaticamente pela integração do cadastro do aluno (crud.syncConsultingFor).
     return student;
   });
   res.status(201).json(tx());

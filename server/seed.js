@@ -1,5 +1,5 @@
 import { db, getSettings, setSetting } from './db.js';
-import { create } from './crud.js';
+import { create, syncAllConsulting } from './crud.js';
 import { importStudentsFile } from './importers/alunos.js';
 
 // Dados de referência inseridos apenas quando a tabela correspondente está vazia.
@@ -79,6 +79,10 @@ function upgrades() {
       seedCompanyGoals();
       setSetting('seed_version', 10);
     })();
+  }
+  if (version < 11) {
+    syncAllConsulting(); // alunos "Consultoria online" já cadastrados entram na Consultoria
+    setSetting('seed_version', 11);
   }
 }
 

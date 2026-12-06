@@ -506,6 +506,31 @@ test('Dados de dezembro/2026 e planos foram carregados (sem duplicar)', async ()
   assert.deepEqual((await admin('GET', '/checklist-runs')).body.find((l) => l.id === venda.id).done, [0, 1]);
 });
 
+test('Integração alunos ↔ consultoria online (só alunos da consultoria)', async () => {
+  const on = (await admin('POST', '/data/students', { full_name: 'Aluna Online Sync', status: 'ativo', category: 'online', contract_end_date: '2027-03-01' })).body;
+  const pres = (await admin('POST', '/data/students', { full_name: 'Aluno Presencial Sync', status: 'ativo', category: 'presencial' })).body;
+  const cons = async (sid) => (await admin('GET', `/data/consulting?student_id=${sid}`)).body;
+  assert.equal((await cons(on.id)).length, 1);
+  assert.equal((await cons(on.id))[0].status, 'ativo');
+  assert.equal((await cons(on.id))[0].end_date, '2027-03-01');
+  assert.equal((await cons(pres.id)).length, 0);
+  const board = (await admin('GET', '/consulting-board')).body;
+  const names = (board.board || board).map((c) => c.full_name);
+  assert.ok(names.includes('Aluna Online Sync'));
+  assert.ok(!names.includes('Aluno Presencial Sync'));
+  // Cancelou → encerra; voltou → reabre o mesmo; virou presencial → encerra.
+  await admin('PUT', `/data/students/${on.id}`, { status: 'cancelado' });
+  assert.equal((await cons(on.id))[0].status, 'encerrado');
+  await admin('PUT', `/data/students/${on.id}`, { status: 'ativo' });
+  assert.equal((await cons(on.id)).length, 1);
+  assert.equal((await cons(on.id))[0].status, 'ativo');
+  await admin('PUT', `/data/students/${on.id}`, { category: 'presencial' });
+  assert.equal((await cons(on.id))[0].status, 'encerrado');
+  // Presencial que passa para consultoria online entra automaticamente.
+  await admin('PUT', `/data/students/${pres.id}`, { category: 'online' });
+  assert.equal((await cons(pres.id))[0].status, 'ativo');
+});
+
 test('Planilha de alunos: conversão das colunas', async () => {
   const { mapRow } = await import('../server/importers/alunos.js');
   const r = mapRow({ Aluno: 'MARIA  SILVA', Plano: 'Trimestral', Produto: 'Consultoria Online', 'Situação': 'Cancelado', 'Status pagamento': 'Não Pago', Vencimento: '15/12/2026', Mensalidade: 'R$ 1.349,00', Recorrente: 'Não', 'Início': '', Telefone: '47 9999-0000', 'E-mail': 'maria@example.com' });
