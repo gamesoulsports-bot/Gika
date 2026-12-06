@@ -496,6 +496,7 @@ test('Dados de dezembro/2026 e planos foram carregados (sem duplicar)', async ()
     assert.ok(runsAll.some((l) => l.business === b && l.frequency === 'diario'), b + ' diário');
     assert.ok(runsAll.some((l) => l.business === b && l.frequency === 'semanal'), b + ' semanal');
   }
+  assert.ok(runsAll.some((l) => l.business === 'grupo' && l.frequency === 'mensal' && l.name === 'Gestão — Rotina mensal'));
   assert.ok(runsAll.find((l) => l.business === 'gika' && l.name === 'Rotina diária').items[0].startsWith('Abrir o Dashboard Gika'));
   // Treino vencido aparece no painel da Gika.
   const st = (await admin('POST', '/data/students', { full_name: 'Aluno Treino Vencido', status: 'ativo', category: 'presencial' })).body;

@@ -105,6 +105,12 @@ function upgrades() {
       setSetting('seed_version', 15);
     })();
   }
+  if (version < 16) {
+    db.transaction(() => {
+      seedOpsRoutines(); // inclui a rotina mensal da gestão
+      setSetting('seed_version', 16);
+    })();
+  }
 }
 
 // Metas por empresa (prioridades do ano) informadas pela Gika.
@@ -635,6 +641,8 @@ export const OPS_ROUTINES = {
   grupo: {
     diario: ['Gestão — Rotina diária', null,
       ['Abrir o CEO 360: contas em atraso, tarefas e compromissos do dia', 'Conferir o Dashboard Gika (mensalidades e treinos vencendo)', 'Dar baixa no Financeiro nas contas pagas do dia', 'Resolver as pendências urgentes das 3 empresas']],
+    mensal: ['Gestão — Rotina mensal', null,
+      ['Dia 1º: conferir no Financeiro os lançamentos que viraram para o mês novo e ajustar valores', 'Fechar o financeiro do mês de cada empresa (Gika, GFIT, Game Soul) e do pessoal', 'Conferir mensalidades da Gika: recebido x a receber e inadimplentes', 'Revisar o resultado do mês no CEO 360 (receitas, despesas e resultado por empresa)', 'Revisar as metas do mês e definir as do próximo', 'Analisar os indicadores de cada empresa (alunos, assinantes, pedidos)', 'Revisar as melhorias e ideias registradas e escolher as prioridades', 'Revisar processos, checklists e documentos que precisam de ajuste', 'Baixar uma cópia de backup dos dados']],
     semanal: ['Gestão — Rotina semanal', null,
       ['Reunião de planejamento da semana (prioridades de cada empresa)', 'Revisar tarefas atrasadas de todas as empresas', 'Revisar as metas da semana', 'Conferir contas a pagar e a receber dos próximos 7 dias', 'Registrar ideias e melhorias']],
   },
