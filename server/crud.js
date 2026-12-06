@@ -223,7 +223,7 @@ const hooks = {
   },
   students(data, before) {
     if (data.status && data.status !== before?.status) {
-      if (['inativo', 'arquivado'].includes(data.status)) data.inactive_since = before?.inactive_since || today();
+      if (['inativo', 'arquivado', 'cancelado'].includes(data.status)) data.inactive_since = before?.inactive_since || today();
       else data.inactive_since = null;
     }
   },

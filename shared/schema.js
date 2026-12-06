@@ -112,6 +112,7 @@ export const CATEGORIES = [
 export const STUDENT_STATUS = [
   ['ativo', 'Ativo'],
   ['pausado', 'Pausado'],
+  ['cancelado', 'Cancelado'],
   ['inativo', 'Inativo'],
   ['arquivado', 'Arquivado'],
 ];
@@ -230,8 +231,13 @@ export const ENTITIES = {
       { name: 'goal', label: 'Objetivo', type: 'textarea' },
       { name: 'sport', label: 'Esporte praticado', type: 'text' },
       { name: 'sport_level', label: 'Nível esportivo', type: 'select', options: [['iniciante', 'Iniciante'], ['amador', 'Amador'], ['semiprofissional', 'Semiprofissional'], ['profissional', 'Profissional'], ['nao_atleta', 'Não atleta']] },
-      { name: 'start_date', label: 'Data de início', type: 'date', required: true, default: 'today', list: true },
-      { name: 'contract_end_date', label: 'Fim do contrato / renovação', type: 'date', list: true },
+      { name: 'start_date', label: 'Data de início', type: 'date', default: 'today', list: true },
+      { name: 'contract_end_date', label: 'Fim do contrato / renovação', type: 'date' },
+      { name: 'billing_period', label: 'Plano de cobrança', type: 'select', options: [['mensal', 'Mensal'], ['bimestral', 'Bimestral'], ['trimestral', 'Trimestral'], ['semestral', 'Semestral'], ['anual', 'Anual'], ['avulso', 'Avulso']], filter: true },
+      { name: 'monthly_fee', label: 'Mensalidade / valor (R$)', type: 'number', list: true },
+      { name: 'payment_due_date', label: 'Vencimento', type: 'date', list: true },
+      { name: 'payment_status', label: 'Pagamento', type: 'select', options: [['pago', 'Pago'], ['pendente', 'Não pago']], list: true, filter: true },
+      { name: 'recurring_billing', label: 'Cobrança recorrente', type: 'bool', default: false },
       { name: 'follow_type', label: 'Tipo de acompanhamento', type: 'select', options: [['presencial', 'Presencial'], ['online', 'Online'], ['hibrido', 'Híbrido']] },
       { name: 'frequency', label: 'Frequência (sessões/semana)', type: 'number' },
       { name: 'status', label: 'Status', type: 'select', options: STUDENT_STATUS, required: true, default: 'ativo', list: true, filter: true },

@@ -451,3 +451,12 @@ test('Dados de dezembro/2026 e planos foram carregados (sem duplicar)', async ()
   assert.equal(plans.filter((p) => p.price != null).length, 12);
   assert.equal(plans.find((p) => p.name === 'Consultoria Online + Nutricionista' && p.cycles === '6 meses').price, 997);
 });
+
+test('Planilha de alunos: conversão das colunas', async () => {
+  const { mapRow } = await import('../server/importers/alunos.js');
+  const r = mapRow({ Aluno: 'MARIA  SILVA', Plano: 'Trimestral', Produto: 'Consultoria Online', 'Situação': 'Cancelado', 'Status pagamento': 'Não Pago', Vencimento: '15/12/2026', Mensalidade: 'R$ 1.349,00', Recorrente: 'Não', 'Início': '', Telefone: '47 9999-0000', 'E-mail': 'maria@example.com' });
+  assert.deepEqual(
+    [r.full_name, r.category, r.status, r.billing_period, r.monthly_fee, r.payment_status, r.payment_due_date, r.recurring_billing, r.start_date, r.email],
+    ['Maria Silva', 'online', 'cancelado', 'trimestral', 1349, 'pendente', '2026-12-15', false, null, 'maria@example.com']
+  );
+});

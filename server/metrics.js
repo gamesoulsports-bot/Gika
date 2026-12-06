@@ -71,14 +71,14 @@ function buckets(period, n, ref = today()) {
 const one = (sql, ...p) => Object.values(db.prepare(sql).get(...p) || { v: 0 })[0] || 0;
 
 const activeAt = (d) =>
-  one(`SELECT COUNT(*) FROM students WHERE start_date <= ? AND (inactive_since IS NULL OR inactive_since > ?) AND status <> 'arquivado'`, d, d);
+  one(`SELECT COUNT(*) FROM students WHERE COALESCE(start_date, substr(created_at,1,10)) <= ? AND (inactive_since IS NULL OR inactive_since > ?) AND status <> 'arquivado'`, d, d);
 
 function rangeMetrics(from, to) {
   const leads = one('SELECT COUNT(*) FROM leads WHERE entry_date BETWEEN ? AND ?', from, to);
   const conversions = one('SELECT COUNT(*) FROM leads WHERE closed_at BETWEEN ? AND ?', from, to);
   const activeStart = activeAt(from);
   const retained = one(
-    `SELECT COUNT(*) FROM students WHERE start_date <= ? AND (inactive_since IS NULL OR inactive_since > ?) AND status <> 'arquivado'`,
+    `SELECT COUNT(*) FROM students WHERE COALESCE(start_date, substr(created_at,1,10)) <= ? AND (inactive_since IS NULL OR inactive_since > ?) AND status <> 'arquivado'`,
     from,
     to
   );
@@ -284,7 +284,7 @@ export function indicators({ from, to, compareFrom, compareTo }) {
   const p = pendencies();
   const snapshot = {
     active_students: one(`SELECT COUNT(*) FROM students WHERE status = 'ativo'`),
-    inactive_students: one(`SELECT COUNT(*) FROM students WHERE status IN ('inativo','pausado')`),
+    inactive_students: one(`SELECT COUNT(*) FROM students WHERE status IN ('inativo','pausado','cancelado')`),
     pending_reassessments: p.reassessments.length,
     overdue_tasks: p.overdueTasks.length + p.overdueEvents.length,
   };

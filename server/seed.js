@@ -1,5 +1,6 @@
 import { db, getSettings, setSetting } from './db.js';
 import { create } from './crud.js';
+import { importStudentsFile } from './importers/alunos.js';
 
 // Dados de referência inseridos apenas quando a tabela correspondente está vazia.
 // Nenhum aluno, lead ou registro operacional fictício é criado.
@@ -9,6 +10,12 @@ const SYS = { id: null, name: 'sistema' };
 export function seed() {
   seedBase();
   upgrades();
+  try {
+    const r = importStudentsFile();
+    if (r) console.log('Planilha de alunos importada', r);
+  } catch (e) {
+    console.error('Falha ao importar a planilha de alunos', e);
+  }
 }
 
 // Atualizações de dados de referência para bancos já existentes (executadas uma única vez).
