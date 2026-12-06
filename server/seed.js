@@ -68,7 +68,67 @@ function upgrades() {
       setSetting('seed_version', 8);
     })();
   }
+  if (version < 9) {
+    db.transaction(() => {
+      seedGsProducts();
+      setSetting('seed_version', 9);
+    })();
+  }
 }
+
+// Produtos da Game Soul (planilha exportada do sistema antigo em 06/12/2026): [nome, categoria, preço, estoque, situação, descrição].
+export const GS_PRODUCTS = [
+  ["Prancheta Tática Magnetica Profissional Kief + Caneta + Imas Campo", "Esportes", 147.0, 0, "Arquivado", "Prancheta tática magnética profissional Kief para futebol de campo, com caneta e ímãs. Ideal para treinadores organizarem jogadas e posicionamentos."],
+  ["Aquabag Bulgara 15 kg Treimamento Funcional", "Funcional", 379.0, 0, "Arquivado", "Aquabag búlgara 15kg para treinamento funcional. Saco de areia/búlgaro com água que desafia estabilidade e força — ideal para treinos funcionais e de potência."],
+  ["Prancheta Tática Magnetica Profissional Kief + Caneta + Imas Futsal", "Esportes", 137.0, 0, "Arquivado", "Prancheta tática magnética profissional Kief para futsal, com caneta e ímãs. Ideal para treinadores organizarem jogadas e posicionamentos em quadra."],
+  ["Kit de Rolo e Bola de Massagem Vollo", "Recuperação", 49.9, 2, "Ativo", "Kit com rolo e bola de massagem Vollo. Compacto e prático para automassagem, liberação miofascial e recuperação muscular."],
+  ["Tapete para Yoga e Pilates 4mm Cinza Vollo", "Yoga", 87.9, 2, "Ativo", "Tapete para yoga e pilates 4mm cinza Vollo, antiderrapante. Conforto e estabilidade para prática de yoga, pilates e alongamentos."],
+  ["Kit Faixas Elásticas Poliéster Vollo Hip Band P, M e G", "Elástico Resistido", 119.9, 3, "Ativo", "Kit com 3 faixas elásticas Hip Band de poliéster Vollo nos tamanhos P, M e G. Antiderrapantes, com intensidade progressiva para glúteos, pernas e quadris."],
+  ["Kit 4 Faixas Elásticas Mini Bands Vollo 4 pçs", "Elástico Resistido", 65.9, 0, "Esgotado", "Kit com 4 faixas elásticas mini bands Vollo. Leves e versáteis para treinos de resistência progressiva em glúteos, pernas e membros superiores."],
+  ["Placar de Mesa Contador de Pontos Manual", "Esportes", 127.0, 0, "Arquivado", "Placar de mesa contador de pontos manual, portátil. Prático para organizar partidas e marcar placares em qualquer modalidade."],
+  ["Kit 2 Bolas de Massagem Vollo", "Recuperação", 39.9, 3, "Ativo", "Kit com 2 bolas de massagem Vollo. Ideais para automassagem, liberação miofascial e alívio de pontos gatilho em áreas específicas."],
+  ["Kit Acessórios de Massagem Vollo Rolo + Bastão + Bola", "Recuperação", 197.9, 2, "Ativo", "Kit completo de acessórios de massagem Vollo com rolo (foam roller), bastão e bola de massagem. Solução prática para autocuidado, automassagem e recuperação pós-treino."],
+  ["Disco de Equilíbrio com Bomba Vollo", "Yoga", 147.9, 4, "Ativo", "Disco de equilíbrio com bomba Vollo. Melhora estabilidade, postura e força do core. Versátil para pilates, yoga e reabilitação."],
+  ["Fita de Treino de Suspensao TRX Vollo", "Funcional", 167.9, 6, "Ativo", "Fita de treino de suspensão TRX Vollo. Trabalha todos os grupos musculares com o peso corporal. Possui prendedor de porta fixo. Suporta até 120kg."],
+  ["Rolo de Liberação Miofascial Preto Vollo", "Recuperação", 109.9, 3, "Ativo", "Rolo de liberação miofascial preto Vollo. Textura firme para automassagem e recuperação muscular profunda."],
+  ["Bastao de Liberação Miofascial Cinza Vollo", "Recuperação", 79.9, 3, "Ativo", "Bastão de massagem e liberação miofascial cinza Vollo. Automassagem prática para alívio de dores e tensões musculares."],
+  ["Mini Massageador Corporal Elétrico Multifuncional Vollo", "Recuperação", 39.9, 2, "Ativo", "Mini massageador corporal elétrico multifuncional Vollo. Compacto e prático para alívio de tensões em qualquer lugar."],
+  ["Kit Tapete e Travesseiro de Acupressão Vollo", "Recuperação", 259.9, 1, "Ativo", "Kit com tapete e travesseiro de acupressão Vollo. Estimula pontos de pressão para relaxamento, alívio de dores e bem-estar."],
+  ["Bola Suíça para Pilates e Yoga Gym Ball com Bomba 55cm Vollo", "Yoga", 99.9, 2, "Ativo", "Bola suíça gym ball 55cm Vollo com bomba inclusa. Ideal para pilates, yoga e treinos de equilíbrio e core."],
+  ["Kit Yoga Vollo Tapete Antiderrapante Treino + Bloco de Yoga", "Yoga", 147.9, 2, "Ativo", "Kit de yoga Vollo com tapete antiderrapante e bloco de yoga. Suporte completo para prática de yoga e alongamentos."],
+  ["Bola de Futvolei Altinha Ftv Ft5 Penta Futmesa", "Esportes", 127.9, 4, "Ativo", "Bola de futvolei/altinha FTV FT5 Penta Futmesa. Resistente e com ótimo toque para futvolei e altinha."],
+  ["Bola de Tênis de Mesa Ping-Pong Laranja 3 Estrelas 6 Unidades Vollo", "Esportes", 39.0, 1, "Ativo", "Kit com 6 bolas de tênis de mesa (ping-pong) laranja 3 estrelas Vollo. Alta qualidade para treinos e partidas."],
+  ["Rolo de Liberação Miofascial Cinza Vollo", "Recuperação", 129.9, 3, "Ativo", "Rolo de liberação miofascial cinza Vollo, textura extra firme. Ideal para automassagem, liberação miofascial e recuperação muscular. Suporta até 100kg."],
+  ["Bastão de Liberação Miofascial Preto Vollo", "Recuperação", 97.9, 2, "Ativo", "Bastão de massagem e liberação miofascial preto Vollo. Prático para automassagem em costas, pescoço e pernas. Alivia tensões e acelera a recuperação."],
+  ["Roda de Abdominal Dupla Vollo", "Funcional", 79.9, 3, "Ativo", "Roda de exercício abdominal dupla Vollo. Estrutura de roda dupla para maior estabilidade. Fortalece abdômen, costas, lombar e membros superiores. Suporta até 120kg."],
+  ["Escada de Agilidade 4 Metros Vollo", "Esportes", 99.9, 3, "Ativo", "Escada de agilidade 4 metros Vollo com 8 degraus. Melhora coordenação motora, velocidade e agilidade. Ideal para circuitos funcionais, futebol, vôlei e cross training."],
+  ["Disco Cones Planos Esportes Antiderrapante 10 pçs", "Esportes", 97.0, 4, "Ativo", "Kit com 10 discos cones planos antiderrapantes para marcar campos e quadras. Práticos e fáceis de transportar."],
+  ["Paraquedas de Esportes Resistência", "Esportes", 67.0, 1, "Ativo", "Paraquedas de resistência para treino de velocidade e explosão. Ideal para corrida, futebol e treinos funcionais."],
+  ["Cronômetro Digital Profissional 200 Memórias Vollo", "Acessórios", 167.0, 2, "Ativo", "Cronômetro digital profissional com 200 memórias Vollo. Alta precisão para treinos, provas e avaliações."],
+  ["Kit Treino Vollo Extensor Elástico + Roda Abdominal Cross", "Funcional", 147.9, 1, "Ativo", "Kit de treino Vollo com extensor elástico e roda abdominal cross. Fortalece o core e trabalha todo o corpo com resistência progressiva."],
+  ["Kit Extensor Elástico Nível Leve, Medio, Forte Vollo", "Elástico Resistido", 169.9, 1, "Ativo", "Kit com 3 extensores elásticos Vollo nos níveis leve, médio e forte. Permite treinos de resistência progressiva para todos os grupos musculares."],
+  ["Kit Acessórios Rolo de Massagem + Bastão Cinza + Bola Vollo", "Recuperação", 179.9, 2, "Ativo", "Kit completo de acessórios de massagem Vollo: rolo de massagem (foam roller), bastão de massagem e bola de massagem. Ideal para automassagem, liberação miofascial e recuperação pós-treino."],
+  ["Mini Bola Overball para Pilates e Yoga 25cm Vollo", "Yoga", 31.9, 3, "Ativo", "Mini bola overball 25cm Vollo para pilates e yoga. Ajuda no fortalecimento, equilíbrio e correção postural."],
+  ["Kit 3 Faixas Elásticas Mini Bands de Poliéster 3 Intensidades Vollo", "Elástico Resistido", 119.9, 2, "Ativo", "Kit com 3 faixas elásticas mini bands de poliéster, em 3 intensidades. Excelentes para glúteos, pernas e treinos de resistência."],
+  ["Aquabag 20kg Treinamento Funcional 2 alças", "Funcional", 197.0, 3, "Ativo", "Saco de treinamento com peso de água até 20kg. Ideal para musculação, treinos funcionais e atividades ao ar livre. Permite ajuste fácil da carga enchendo com água; leve e compacto quando vazio. Material de alta resistência."],
+  ["Cones Disco Planos Esportes Antiderrapantes 12 pçs", "Esportes", 129.9, 4, "Ativo", "Kit com 12 cones planos em formato de disco, antiderrapantes. Excelentes para marcar campos, quadras e circuitos de treino."],
+  ["Kit Yoga Vollo Tapete Antiderrapante + Disco de Equilibrio Vollo", "Yoga", 249.9, 2, "Ativo", "Kit completo de yoga com tapete antiderrapante e disco de equilíbrio Vollo. Ideal para prática de yoga, pilates e treinos de equilíbrio."],
+  ["Cronômetro Digital Profissional 10 Memórias Vollo", "Acessórios", 135.0, 2, "Ativo", "Cronômetro digital profissional com 10 memórias. Preciso e prático para treinos, provas e avaliações físicas."],
+  ["Picky", "Raquete", 160.0, 2, "Ativo", ""],
+];
+
+function seedGsProducts() {
+  const find = db.prepare('SELECT id, name FROM gs_products');
+  const byName = new Map(find.all().map((p) => [normDesc(p.name), p.id]));
+  for (const [name, category, price, stock, situacao, description] of GS_PRODUCTS) {
+    const notes = [situacao === 'Esgotado' ? 'Esgotado no sistema antigo.' : situacao === 'Arquivado' ? 'Arquivado no sistema antigo.' : null, description || null].filter(Boolean).join('\n\n') || null;
+    const values = { name, category, price, stock, status: situacao === 'Arquivado' ? 'inativo' : 'ativo', notes };
+    const id = byName.get(normDesc(name));
+    if (id) db.prepare('UPDATE gs_products SET category = ?, price = ?, stock = ?, status = ?, notes = COALESCE(notes, ?) WHERE id = ?').run(category, price, stock, values.status, notes, id);
+    else create('gs_products', values, SYS);
+  }
+}
+
 
 /** Processos e rotinas da Game Soul Sports (loja de equipamentos e acessórios para o movimento). */
 function seedGameSoul() {
