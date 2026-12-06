@@ -96,44 +96,48 @@ r.post('/finance/recurring', requireModule('financeiro'), (req, res) => {
   res.json({ created });
 });
 
-// Painel CEO 360: visão consolidada de todas as empresas.
+// Painel CEO 360: por empresa (?business=gika|gfit|gamesoul|grupo) ou consolidado (sem parâmetro).
 r.get('/overview', requireModule('ceo'), (req, res) => {
   const t = today();
   const month = monthOf(t);
   const u = req.user;
-  const out = { today: t, month };
-  if (canAccess(u, 'financeiro')) out.finance = financeSummary(month, null);
+  const biz = BUSINESSES.some(([k]) => k === req.query.business) ? req.query.business : null;
+  const bw = biz ? 'AND business = ?' : '';
+  const bp = biz ? [biz] : [];
+  const show = (k) => !biz || biz === k;
+  const out = { today: t, month, business: biz };
+  if (canAccess(u, 'financeiro')) out.finance = financeSummary(month, biz);
   if (canAccess(u, 'tarefas')) {
-    const tasks = db.prepare(`SELECT id, business, title, due_date, priority, responsible FROM tasks WHERE status = 'pendente' ORDER BY due_date IS NULL, due_date`).all();
+    const tasks = db.prepare(`SELECT id, business, title, due_date, priority, responsible FROM tasks WHERE status = 'pendente' ${bw} ORDER BY due_date IS NULL, due_date`).all(...bp);
     out.tasks = { pending: tasks.length, overdue: tasks.filter((x) => x.due_date && x.due_date < t), next: tasks.filter((x) => !x.due_date || x.due_date >= t).slice(0, 8) };
   }
   if (canAccess(u, 'estrategia')) {
-    out.goals = db.prepare(`SELECT id, business, horizon, title, progress, status, due_date FROM goals WHERE status IN ('aberta','atrasada') ORDER BY CASE horizon WHEN 'semana' THEN 0 WHEN 'mes' THEN 1 WHEN 'trimestre' THEN 2 WHEN 'semestre' THEN 3 ELSE 4 END, due_date LIMIT 20`).all();
+    out.goals = db.prepare(`SELECT id, business, horizon, title, progress, status, due_date FROM goals WHERE status IN ('aberta','atrasada') ${bw} ORDER BY CASE horizon WHEN 'semana' THEN 0 WHEN 'mes' THEN 1 WHEN 'trimestre' THEN 2 WHEN 'semestre' THEN 3 ELSE 4 END, due_date LIMIT 20`).all(...bp);
   }
   if (canAccess(u, 'reunioes')) {
-    out.meetings = db.prepare(`SELECT id, business, date, title FROM meetings WHERE status = 'agendada' AND date >= ? ORDER BY date LIMIT 5`).all(t);
+    out.meetings = db.prepare(`SELECT id, business, date, title FROM meetings WHERE status = 'agendada' AND date >= ? ${bw} ORDER BY date LIMIT 5`).all(t, ...bp);
   }
   if (canAccess(u, 'agenda')) {
-    out.events = db.prepare(`SELECT id, business, title, type, start_at FROM events WHERE status = 'pendente' AND substr(start_at,1,10) BETWEEN ? AND ? ORDER BY start_at LIMIT 10`).all(t, shiftDays(t, 7));
+    out.events = db.prepare(`SELECT id, business, title, type, start_at FROM events WHERE status = 'pendente' AND substr(start_at,1,10) BETWEEN ? AND ? ${bw} ORDER BY start_at LIMIT 10`).all(t, shiftDays(t, 7), ...bp);
   }
   if (canAccess(u, 'marketing')) {
-    out.marketing = db.prepare(`SELECT business, status, COUNT(*) c FROM marketing_items GROUP BY business, status`).all();
+    out.marketing = db.prepare(`SELECT business, status, COUNT(*) c FROM marketing_items WHERE 1=1 ${bw} GROUP BY business, status`).all(...bp);
   }
-  if (canAccess(u, 'dashboard')) {
+  if (canAccess(u, 'dashboard') && show('gika')) {
     out.gika = {
       active_students: db.prepare(`SELECT COUNT(*) c FROM students WHERE status = 'ativo'`).get().c,
       open_leads: db.prepare(`SELECT COUNT(*) c FROM leads WHERE stage NOT IN ('fechado','perdido')`).get().c,
     };
   }
-  if (canAccess(u, 'gfit')) {
+  if (canAccess(u, 'gfit') && show('gfit')) {
     const a = db.prepare(`SELECT COUNT(*) c, SUM(COALESCE(amount,0)) mrr FROM gfit_customers WHERE status = 'ativo'`).get();
     out.gfit = { active: a.c, mrr: round(a.mrr), trial: db.prepare(`SELECT COUNT(*) c FROM gfit_customers WHERE status = 'trial'`).get().c };
   }
-  if (canAccess(u, 'gamesoul')) {
+  if (canAccess(u, 'gamesoul') && show('gamesoul')) {
     const o = db.prepare(`SELECT COUNT(*) c, SUM(total) v FROM gs_orders WHERE substr(date,1,7) = ? AND status NOT IN ('cancelado','devolvido')`).get(month);
     out.gamesoul = { orders: o.c, revenue: round(o.v), to_ship: db.prepare(`SELECT COUNT(*) c FROM gs_orders WHERE status IN ('novo','pago')`).get().c };
   }
-  out.kpis = db.prepare(`SELECT business, metric, value, target, unit, month FROM business_kpis WHERE month = (SELECT MAX(month) FROM business_kpis k2 WHERE k2.business = business_kpis.business AND k2.metric = business_kpis.metric) ORDER BY business, metric`).all();
+  out.kpis = db.prepare(`SELECT business, metric, value, target, unit, month FROM business_kpis WHERE month = (SELECT MAX(month) FROM business_kpis k2 WHERE k2.business = business_kpis.business AND k2.metric = business_kpis.metric) ${bw} ORDER BY business, metric`).all(...bp);
   res.json(out);
 });
 

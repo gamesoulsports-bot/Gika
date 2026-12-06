@@ -8,7 +8,7 @@ import { ENTITIES, BUSINESSES, MODULES } from '../shared/schema.js';
 import { canAccess } from './auth.js';
 import { encrypt, decrypt } from './vault.js';
 
-export const MODEL = 'claude-opus-5-5';
+export const MODEL = 'claude-sonnet-5-5';
 const MAX_STEPS = 8;
 const MAX_MESSAGES = 60;
 const HIDDEN_TYPES = new Set(['secret', 'file']);

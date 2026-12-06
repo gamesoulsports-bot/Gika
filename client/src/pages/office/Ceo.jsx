@@ -1,9 +1,10 @@
+import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { BUSINESSES, optionLabel } from '@shared/schema.js';
 import { api, br, brDateTime, data } from '../../api.js';
 import { Kpi, Loading, PageHead, useLoad } from '../../components/ui.jsx';
 import { BarChart } from '../../components/Charts.jsx';
-import { BizTag, Progress, money } from '../../components/office.jsx';
+import { BizTag, BusinessTabs, Progress, money, useBusiness } from '../../components/office.jsx';
 
 const HORIZON = { semana: 'Semana', mes: 'Mês', trimestre: 'Trimestre', semestre: 'Semestre', ano: 'Ano' };
 const MK = [['ideia', 'Ideias'], ['producao', 'Em produção'], ['agendado', 'Agendados'], ['publicado', 'Publicados']];
@@ -23,10 +24,17 @@ function Shortcuts() {
 
 export default function Ceo() {
   const nav = useNavigate();
-  const state = useLoad(() => api('/office/overview'), []);
+  const [business, setBusiness] = useBusiness();
+  const [all, setAll] = useState(false);
+  const biz = all ? null : business;
+  const state = useLoad(() => api(`/office/overview${biz ? `?business=${biz}` : ''}`), [biz]);
   return (
     <div>
-      <PageHead title="CEO 360" sub="Visão executiva de todo o ecossistema: Gika Treinadora, GFIT Trainer e Game Soul Sports." />
+      <PageHead title="CEO 360" sub={biz ? 'Visão executiva da empresa selecionada. Use "Consolidado" para ver o ecossistema todo.' : 'Visão consolidada de todo o ecossistema: Gika Treinadora, GFIT Trainer e Game Soul Sports.'} />
+      <div className="row" style={{ marginBottom: 14, alignItems: 'center' }}>
+        <BusinessTabs value={all ? null : business} onChange={(v) => { setAll(false); setBusiness(v); }} />
+        <button className={`btn sm${all ? ' primary' : ''}`} onClick={() => setAll(true)}>Consolidado</button>
+      </div>
       <Shortcuts />
       <Loading state={state}>
         {(d) => (
@@ -49,7 +57,7 @@ export default function Ceo() {
             {d.finance && (
               <div className="grid g2">
                 <div className="card">
-                  <h2>Resultado por empresa — mês atual</h2>
+                  <h2>{biz ? 'Resultado da empresa — mês atual' : 'Resultado por empresa — mês atual'}</h2>
                   <table className="table">
                     <thead><tr><th>Empresa</th><th className="right">Receitas</th><th className="right">Despesas</th><th className="right">Resultado</th></tr></thead>
                     <tbody>

@@ -161,6 +161,14 @@ test('financeiro consolida por empresa e gera recorrentes', async () => {
   assert.equal((await admin('POST', '/office/finance/recurring', { month: '2026-02' })).body.created, 0);
   const ov = (await admin('GET', '/office/overview')).body;
   assert.ok(ov.finance && ov.tasks && Array.isArray(ov.kpis));
+  // CEO 360 por empresa: só os dados da empresa escolhida.
+  const g = (await admin('GET', '/office/overview?business=gfit')).body;
+  assert.equal(g.business, 'gfit');
+  assert.deepEqual(g.finance.byBusiness.map((b) => b.business), ['gfit']);
+  assert.ok(g.tasks.next.every((x) => x.business === 'gfit') && g.tasks.overdue.every((x) => x.business === 'gfit'));
+  assert.equal(g.gika, undefined);
+  assert.equal(g.gamesoul, undefined);
+  assert.ok(g.gfit);
 });
 
 test('cofre guarda senha criptografada e registra visualização', async () => {
@@ -337,7 +345,7 @@ test('Agentes de IA: consulta dados, cria tarefa e guarda a conversa', async () 
   assert.equal(results.length, 3);
   assert.match(results[0].content, /registros_considerados/);
   assert.equal(results[2].is_error, true);
-  assert.equal(calls[0].model, 'claude-opus-5-5');
+  assert.equal(calls[0].model, 'claude-sonnet-5-5');
   assert.ok(calls[0].system.includes('Agente Financeiro'));
   // Conversa salva e visível só para o dono.
   const chat = await admin('GET', `/agentes/chats/${done.chatId}`);
