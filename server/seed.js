@@ -89,6 +89,10 @@ function upgrades() {
     syncAllCharges(); // mensalidades dos alunos ativos viram "a receber" no Financeiro da Gika
     setSetting('seed_version', 12);
   }
+  if (version < 13) {
+    fillProgramPrices();
+    setSetting('seed_version', 13);
+  }
 }
 
 // Metas por empresa (prioridades do ano) informadas pela Gika.
@@ -487,22 +491,35 @@ function seedDez26() {
   }
 }
 
+const PLANS = [
+  ['Dupla (Clube)', 'presencial', '8 aulas', 1397],
+  ['Personal Dupla (Academia)', 'presencial', '8 aulas', 1297],
+  ['Aula Avulsa', 'presencial', '1 aula', 100],
+  ['Personal Clube (Pirabeiraba)', 'presencial', '12 aulas', 1560],
+  ['Personal Clube (Pirabeiraba)', 'presencial', '8 aulas', 1050],
+  ['Personal (Academia)', 'presencial', '8 aulas', 900],
+  ['Personal (Academia)', 'presencial', '12 aulas', 1290],
+  ['Anual + Nutricionista', 'online', '12 meses', 1290],
+  ['Consultoria Online', 'online', '6 meses', 897],
+  ['Consultoria Online', 'online', '3 meses', 450],
+  ['Consultoria Online + Nutricionista', 'online', '6 meses', 997],
+  ['Consultoria Online + Nutricionista', 'online', '3 meses', 647],
+];
+
+// Programas sem valor recebem o preço da tabela de planos (nome sem o número final + ciclo).
+function fillProgramPrices() {
+  const key = (n, c) => `${String(n || '').normalize('NFD').replace(/\s*\d+\s*$/, '').replace(/[^a-zA-Z]/g, '').toLowerCase().replace(/^personal/, '')}|${String(c || '').replace(/\D/g, '')}`;
+  const price = new Map(PLANS.map(([n, , c, v]) => [key(n, c), v]));
+  const upd = db.prepare(`UPDATE programs SET price = ?, updated_at = datetime('now') WHERE id = ?`);
+  for (const p of db.prepare('SELECT id, name, cycles FROM programs WHERE price IS NULL').all()) {
+    const v = price.get(key(p.name, p.cycles));
+    if (v) upd.run(v, p.id);
+  }
+}
+
 // Planos e preços da Gika Treinadora (Personal e Online).
 function seedPlans() {
-  const plans = [
-    ['Dupla (Clube)', 'presencial', '8 aulas', 1397],
-    ['Personal Dupla (Academia)', 'presencial', '8 aulas', 1297],
-    ['Aula Avulsa', 'presencial', '1 aula', 100],
-    ['Personal Clube (Pirabeiraba)', 'presencial', '12 aulas', 1560],
-    ['Personal Clube (Pirabeiraba)', 'presencial', '8 aulas', 1050],
-    ['Personal (Academia)', 'presencial', '8 aulas', 900],
-    ['Personal (Academia)', 'presencial', '12 aulas', 1290],
-    ['Anual + Nutricionista', 'online', '12 meses', 1290],
-    ['Consultoria Online', 'online', '6 meses', 897],
-    ['Consultoria Online', 'online', '3 meses', 450],
-    ['Consultoria Online + Nutricionista', 'online', '6 meses', 997],
-    ['Consultoria Online + Nutricionista', 'online', '3 meses', 647],
-  ];
+  const plans = PLANS;
   const norm = (t) => String(t || '').normalize('NFD').replace(/[^a-zA-Z0-9]/g, '').toLowerCase().replace(/pirabeiraba|plrabeiraba/, 'pirabeiraba').replace(/aulas?$/, 'aula');
   const have = new Set(db.prepare('SELECT name, cycles FROM programs').all().map((r) => `${norm(r.name)}|${norm(r.cycles)}`));
   for (const [name, category, cycles, price] of plans) {
