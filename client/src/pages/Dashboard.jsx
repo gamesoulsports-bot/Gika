@@ -66,8 +66,8 @@ export default function Dashboard() {
               </div>
               <div className="kpis">
                 <Kpi label="Próximos da renovação" value={k.renewals_soon} tone={k.renewals_soon ? 'warn' : ''} />
-                <Kpi label="Avaliações pendentes" value={k.pending_assessments} tone={k.pending_assessments ? 'warn' : ''} onClick={() => nav('/avaliacoes')} />
-                <Kpi label="Reavaliações pendentes" value={k.pending_reassessments} tone={k.pending_reassessments ? 'warn' : ''} onClick={() => nav('/avaliacoes')} />
+                <Kpi label="Avaliações pendentes" value={k.pending_assessments} tone={k.pending_assessments ? 'warn' : ''} onClick={() => nav('/alunos')} />
+                <Kpi label="Reavaliações pendentes" value={k.pending_reassessments} tone={k.pending_reassessments ? 'warn' : ''} onClick={() => nav('/alunos')} />
                 <Kpi label="Treinos vencidos" value={k.plans_expired} sub={`${k.plans_expiring} vencendo em até 7 dias`} tone={k.plans_expired ? 'danger' : k.plans_expiring ? 'warn' : ''} onClick={() => nav('/treinamentos')} />
                 <Kpi label="Treinos para atualizar" value={k.plans_to_update} tone={k.plans_to_update ? 'warn' : ''} onClick={() => nav('/treinamentos')} />
                 <Kpi label="Tarefas pendentes" value={k.pending_tasks} sub={k.overdue_tasks ? `${k.overdue_tasks} atrasada(s)` : 'nenhuma atrasada'} tone={k.overdue_tasks ? 'danger' : ''} onClick={() => nav('/tarefas')} />

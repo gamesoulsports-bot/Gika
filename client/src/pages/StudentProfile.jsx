@@ -14,7 +14,7 @@ const TABS = [
   ['anamnese', 'Anamnese'],
   ['avaliacoes', 'Avaliações'],
   ['treinos', 'Histórico de treinamentos'],
-  ['evolucao', 'Evolução'],
+  ['evolucao', 'Acompanhamento e evolução'],
   ['relatorios', 'Relatórios'],
   ['comunicacao', 'Comunicação'],
   ['documentos', 'Documentos'],
