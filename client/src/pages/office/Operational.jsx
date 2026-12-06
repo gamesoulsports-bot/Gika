@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Navigate } from 'react-router-dom';
 import { api, data } from '../../api.js';
-import { EntityForm, EntityTable, Loading, Tabs, useLoad, useToast } from '../../components/ui.jsx';
+import { EntityForm, Loading, Tabs, useLoad, useToast } from '../../components/ui.jsx';
 import { NotesBoard } from '../../components/office.jsx';
 
 export const OPERATIONAL_TABS = [['operacional', 'Operacional'], ['comercial', 'Comercial'], ['produto', 'Produto'], ['tarefas_op', 'Tarefas da operação']];
@@ -125,18 +125,10 @@ function ChecklistBoard({ business, title, tabs, initialTab, match, defaults, ma
 }
 
 export function OperationalTab({ tab, business }) {
-  const toast = useToast();
-  const bp = business ? { business } : {};
   if (tab === 'operacional') return <NotesBoard business={business} areas={['operacional', 'geral']} title="Operacional" />;
   if (tab === 'comercial') return <><SalesChecklists business={business} /><NotesBoard business={business} areas={['comercial']} title="Comercial" /></>;
   if (tab === 'produto') return <NotesBoard business={business} areas={['produto']} title="Produto" />;
-  return (
-    <>
-    <RoutineChecklists business={business} />
-    <EntityTable entity="tasks" title="Tarefas avulsas da operação" params={{ ...bp, area: 'operacional' }} fixed={bp} defaultFilters={{ status: 'pendente' }} createLabel="Nova tarefa"
-      rowActions={(r, reload) => r.status === 'pendente' && <button className="btn sm" onClick={() => data.update('tasks', r.id, { status: 'concluida' }).then(reload).catch((e) => toast(e.message, 'error'))}>Concluir</button>} />
-    </>
-  );
+  return <RoutineChecklists business={business} />;
 }
 
 // Endereço antigo: agora é uma aba de Processos.
