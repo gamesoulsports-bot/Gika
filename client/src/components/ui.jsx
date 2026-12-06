@@ -82,7 +82,7 @@ export function Tabs({ tabs, value, onChange }) {
 const BADGE_TONE = {
   ativo: 'ok', realizada: 'ok', concluido: 'ok', concluida: 'ok', entregue: 'ok', fechado: 'ok', resolvido: 'ok', analisado: 'ok',
   pendente: 'warn', agendada: 'warn', rascunho: 'warn', revisao: 'warn', aberto: 'warn', pausado: 'warn', em_revisao: 'warn', negociacao: 'warn', proposta_enviada: 'warn',
-  inativo: 'danger', perdido: 'danger', cancelado: 'danger', inadimplente: 'danger', devolvido: 'danger', trial: 'warn', novo: 'warn', pago: 'brand', enviado: 'brand', publicado: 'ok', alta: 'danger', arquivado: '', encerrado: '',
+  inativo: 'danger', vencido: 'danger', perdido: 'danger', cancelado: 'danger', inadimplente: 'danger', devolvido: 'danger', trial: 'warn', novo: 'warn', pago: 'brand', enviado: 'brand', publicado: 'ok', alta: 'danger', arquivado: '', encerrado: '',
 };
 export const Badge = ({ value, children, tone }) => <span className={`badge ${tone ?? BADGE_TONE[value] ?? 'brand'}`}>{children}</span>;
 

@@ -138,7 +138,7 @@ export function PlanEditor({ planId, onClose }) {
                 <div className="row">
                   <Badge value={plan.status}>{optionLabel(PLAN_STATUS, plan.status)}</Badge>
                   {plan.status === 'rascunho' && <button className="btn" onClick={() => setStatus(plan, 'revisao')}>Enviar para revisão</button>}
-                  {['rascunho', 'revisao'].includes(plan.status) && <button className="btn primary" onClick={() => setStatus(plan, 'entregue')}>Marcar como entregue</button>}
+                  {['rascunho', 'revisao', 'vencido'].includes(plan.status) && <button className="btn primary" onClick={() => setStatus(plan, 'entregue')}>{plan.status === 'vencido' ? 'Reativar (ativo)' : 'Marcar como entregue'}</button>}
                   {plan.status === 'entregue' && <button className="btn" onClick={() => setStatus(plan, 'encerrado')}>Encerrar</button>}
                   <button className="btn" onClick={() => duplicate(plan)}>Nova fase a partir deste</button>
                   <button className="btn" onClick={() => setEditPlan(true)}>Editar dados</button>
@@ -211,16 +211,155 @@ function ExerciseDetail({ ex, onClose }) {
   );
 }
 
+const KCOLS = [
+  ['vencido', 'Vencido'],
+  ['rascunho', 'Em andamento'],
+  ['revisao', 'Esperando aprovação'],
+  ['entregue', 'Ativo'],
+];
+const daysBetween = (a, b) => Math.round((new Date(b) - new Date(a)) / 86400000);
+const planDue = (p) => p.review_date || p.end_date || null;
+/** Coluna do quadro: treino "ativo" com vencimento passado cai em Vencido automaticamente. */
+function planColumn(p, today) {
+  if (p.status === 'entregue' && planDue(p) && planDue(p) < today) return 'vencido';
+  return p.status;
+}
+
+function PlansKanban({ onOpen }) {
+  const toast = useToast();
+  const [rk, setRk] = useState(0);
+  const [over, setOver] = useState(null);
+  const [editing, setEditing] = useState(null);
+  const [q, setQ] = useState('');
+  const [showClosed, setShowClosed] = useState(false);
+  const state = useLoad(() => data.list('training_plans', { limit: 5000 }), [rk]);
+  const reload = () => setRk((x) => x + 1);
+  const today = todayStr();
+
+  async function move(plan, col) {
+    if (!plan || planColumn(plan, today) === col) return;
+    const patch = { status: col };
+    if (col === 'entregue' && !plan.delivered_at) patch.delivered_at = today;
+    try {
+      await data.update('training_plans', plan.id, patch);
+      if (col === 'entregue' && planDue(plan) && planDue(plan) < today) {
+        toast('Treino ativado, mas o vencimento já passou — informe a nova data de vencimento.', 'error');
+        setEditing({ ...plan, ...patch });
+      }
+      reload();
+    } catch (e) {
+      toast(e.message, 'error');
+    }
+  }
+  async function remove(plan) {
+    if (!window.confirm(`Excluir o treino "${plan.name}" de ${plan.student_id_label}? Os exercícios dele também serão removidos.`)) return;
+    try {
+      await data.remove('training_plans', plan.id);
+      reload();
+    } catch (e) {
+      toast(e.message, 'error');
+    }
+  }
+
+  return (
+    <Loading state={state}>
+      {(rows) => {
+        const term = q.trim().toLowerCase();
+        const list = rows.filter((p) => !term || `${p.name} ${p.student_id_label}`.toLowerCase().includes(term));
+        const active = list.filter((p) => p.status !== 'encerrado');
+        const withDue = active.filter((p) => ['entregue', 'vencido'].includes(p.status) && planDue(p));
+        const expired = active.filter((p) => planColumn(p, today) === 'vencido');
+        const soon = withDue.filter((p) => planDue(p) >= today && daysBetween(today, planDue(p)) <= 7);
+        const closed = list.filter((p) => p.status === 'encerrado');
+        return (
+          <div className="stack">
+            <div className="card">
+              <div className="spread">
+                <div>
+                  <h3 style={{ margin: 0 }}>Treinos que vão vencer</h3>
+                  <div className="muted small" style={{ marginTop: 4 }}>
+                    {withDue.length} com vencimento · <span className={expired.length ? 'money-neg' : ''}>{expired.length} vencidos</span> · {soon.length} vencendo em até 7 dias
+                  </div>
+                </div>
+                <div className="row">
+                  <input className="search" type="search" placeholder="Buscar treino ou aluno…" value={q} onChange={(e) => setQ(e.target.value)} />
+                  <button className="btn primary" onClick={() => setEditing({})}>+ Adicionar treino</button>
+                </div>
+              </div>
+            </div>
+            <div className="muted small">Arraste os cartões entre as colunas para mudar o status. Clique no cartão para montar os exercícios.</div>
+            <div className="kanban">
+              {KCOLS.map(([col, label]) => {
+                const items = active
+                  .filter((p) => planColumn(p, today) === col)
+                  .sort((a, b) => (planDue(a) || '9999').localeCompare(planDue(b) || '9999'));
+                return (
+                  <div key={col} className={`kcol ${over === col ? 'over' : ''}`}
+                    onDragOver={(e) => { e.preventDefault(); setOver(col); }}
+                    onDragLeave={() => setOver(null)}
+                    onDrop={(e) => { e.preventDefault(); setOver(null); move(rows.find((r) => r.id === Number(e.dataTransfer.getData('text/plain'))), col); }}>
+                    <div className="kcol-head"><span>{label}</span><span>{items.length}</span></div>
+                    {items.map((p) => {
+                      const due = planDue(p);
+                      const late = due && due < today;
+                      const left = due ? daysBetween(today, due) : null;
+                      return (
+                        <div key={p.id} className={`kcard ${late || p.status === 'vencido' ? 'alerted' : ''}`} draggable onDragStart={(e) => e.dataTransfer.setData('text/plain', String(p.id))} onClick={() => onOpen(p.id)}>
+                          <div className="t">{p.name}</div>
+                          <div className="muted">Aluno: {p.student_id_label}{p.phase ? ` · ${p.phase}` : ''}</div>
+                          {due && (
+                            <div className={late ? 'money-neg' : left <= 7 ? '' : 'muted'} style={{ marginTop: 4, color: !late && left <= 7 ? 'var(--warn)' : undefined }}>
+                              {br(due)} · {late ? `vencido há ${-left}d` : left === 0 ? 'vence hoje' : `vence em ${left}d`}
+                            </div>
+                          )}
+                          {p.notes && <div className="muted" style={{ marginTop: 4, whiteSpace: 'pre-wrap' }}>{p.notes.length > 120 ? p.notes.slice(0, 120) + '…' : p.notes}</div>}
+                          <div style={{ marginTop: 6, display: 'flex', gap: 4, alignItems: 'center' }} onClick={(e) => e.stopPropagation()}>
+                            <select className="small" style={{ padding: '2px 4px', fontSize: 11, flex: 1, minWidth: 0 }} value={planColumn(p, today)} onChange={(e) => move(p, e.target.value)} aria-label="Mover para coluna">
+                              {KCOLS.map(([k, lb]) => <option key={k} value={k}>{lb}</option>)}
+                            </select>
+                            <button className="btn sm ghost" onClick={() => setEditing(p)}>Editar</button>
+                            <button className="btn sm ghost danger" onClick={() => remove(p)}>Excluir</button>
+                          </div>
+                        </div>
+                      );
+                    })}
+                    {!items.length && <div className="muted small" style={{ padding: 6 }}>Nenhum treino.</div>}
+                  </div>
+                );
+              })}
+            </div>
+            {closed.length > 0 && (
+              <div>
+                <button className="btn sm ghost" onClick={() => setShowClosed(!showClosed)}>{showClosed ? 'Ocultar' : 'Mostrar'} encerrados ({closed.length})</button>
+                {showClosed && (
+                  <ul className="plist card" style={{ marginTop: 8 }}>
+                    {closed.map((p) => <li key={p.id}><a href="#" onClick={(e) => { e.preventDefault(); onOpen(p.id); }}>{p.name} — {p.student_id_label}</a><span className="muted small">{br(planDue(p))}</span></li>)}
+                  </ul>
+                )}
+              </div>
+            )}
+            {editing && (
+              <EntityForm entity="training_plans" initial={editing.id ? editing : undefined} title={editing.id ? 'Editar treino' : 'Adicionar treino'}
+                onClose={() => setEditing(null)} onSaved={() => { setEditing(null); reload(); }} onDeleted={() => { setEditing(null); reload(); }} />
+            )}
+          </div>
+        );
+      }}
+    </Loading>
+  );
+}
+
 export default function Trainings() {
   const [params, setParams] = useSearchParams();
   const planId = params.get('plan');
-  const [tab, setTab] = useState('planos');
+  const [tab, setTab] = useState('kanban');
   const [ex, setEx] = useState(null);
   if (planId) return <PlanEditor key={planId} planId={Number(planId)} onClose={(newId) => setParams(newId ? { plan: newId } : {})} />;
   return (
     <div>
       <PageHead title="Treinamentos" sub="Montagem de programas individuais por dia, semana, fase, objetivo e ciclo, a partir da biblioteca de exercícios." />
-      <Tabs tabs={[['planos', 'Programas de treino'], ['biblioteca', 'Biblioteca de exercícios']]} value={tab} onChange={setTab} />
+      <Tabs tabs={[['kanban', 'Kanban de vencimentos'], ['planos', 'Lista de programas'], ['biblioteca', 'Biblioteca de exercícios']]} value={tab} onChange={setTab} />
+      {tab === 'kanban' && <PlansKanban onOpen={(id) => setParams({ plan: id })} />}
       {tab === 'planos' && <EntityTable entity="training_plans" onRowClick={(r) => setParams({ plan: r.id })} createLabel="Novo programa de treino" />}
       {tab === 'biblioteca' && <EntityTable entity="exercises" onRowClick={setEx} createLabel="Novo exercício" />}
       {ex && <ExerciseDetail ex={ex} onClose={() => setEx(null)} />}

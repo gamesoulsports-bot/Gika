@@ -176,12 +176,12 @@ export function pendencies() {
        FROM training_plans tp JOIN students s ON s.id = tp.student_id
        WHERE s.status = 'ativo' AND (
          (tp.status = 'entregue' AND ((tp.review_date IS NOT NULL AND tp.review_date <= ?) OR (tp.end_date IS NOT NULL AND tp.end_date <= ?)))
-         OR tp.status IN ('rascunho','revisao'))`
+         OR tp.status IN ('rascunho','revisao','vencido'))`
     )
     .all(planLimit, planLimit)
     .map((x) => {
-      const due = x.status === 'entregue' ? [x.review_date, x.end_date].filter(Boolean).sort()[0] || null : null;
-      return { ...x, due, expired: !!due && due < t, days_overdue: due && due < t ? Math.round((new Date(t) - new Date(due)) / 86400000) : 0 };
+      const due = ['entregue', 'vencido'].includes(x.status) ? [x.review_date, x.end_date].filter(Boolean).sort()[0] || null : null;
+      return { ...x, due, expired: x.status === 'vencido' || (!!due && due < t), days_overdue: due && due < t ? Math.round((new Date(t) - new Date(due)) / 86400000) : 0 };
     })
     .sort((a, b) => (a.due || '9999').localeCompare(b.due || '9999'));
 

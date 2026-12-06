@@ -496,6 +496,11 @@ test('Dados de dezembro/2026 e planos foram carregados (sem duplicar)', async ()
   const pv = dk.pendencies.plansToUpdate.find((x) => x.student_id === st.id);
   assert.equal(pv.expired, true);
   assert.ok(pv.days_overdue > 0);
+  // Kanban: status "vencido" também conta como vencido.
+  const tp2 = (await admin('POST', '/data/training_plans', { student_id: st.id, name: 'Kanban', status: 'vencido' })).body;
+  const dk2 = (await admin('GET', '/dashboard')).body;
+  assert.equal(dk2.pendencies.plansToUpdate.find((x) => x.id === tp2.id).expired, true);
+  assert.equal((await admin('PUT', `/data/training_plans/${tp2.id}`, { status: 'revisao' })).status, 200);
   const venda = runs[0];
   assert.equal((await admin('PUT', `/checklist-runs/${venda.id}`, { period_key: venda.period_key, done: [0, 1] })).status, 200);
   assert.deepEqual((await admin('GET', '/checklist-runs')).body.find((l) => l.id === venda.id).done, [0, 1]);
