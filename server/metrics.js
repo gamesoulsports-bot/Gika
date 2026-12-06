@@ -1,6 +1,7 @@
 import { toLocal } from './calendar.js';
 import { db, getSettings } from './db.js';
 import { today } from './crud.js';
+import { billingBoard } from './student-billing.js';
 import { CATEGORIES, SOURCES, LEAD_STAGES, optionLabel } from '../shared/schema.js';
 
 // ---------- Datas ----------
@@ -212,6 +213,7 @@ export function pendencies() {
     overdueTasks: tasks.filter((x) => x.due_date && x.due_date < t),
     overdueEvents,
     checkinsToReview,
+    billing: billingBoard(t, 7),
   };
 }
 
@@ -260,6 +262,10 @@ export function dashboard(period = 'mensal') {
       conversions: m.conversions,
       conversion_rate: m.conversion_rate,
       renewals_soon: p.renewals.length,
+      payments_overdue: p.billing.filter((b) => b.situation === 'vencido').length,
+      payments_due_soon: p.billing.filter((b) => b.situation === 'vencendo').length,
+      payments_received_month: p.billing.filter((b) => b.paid && b.due_date.slice(0, 7) === today().slice(0, 7)).reduce((a, b) => a + b.amount, 0),
+      payments_open_month: p.billing.filter((b) => !b.paid && b.due_date.slice(0, 7) === today().slice(0, 7)).reduce((a, b) => a + b.amount, 0),
       pending_assessments: p.pendingAssessments.length,
       pending_reassessments: p.reassessments.length,
       plans_to_update: p.plansToUpdate.length,

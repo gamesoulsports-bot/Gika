@@ -556,6 +556,61 @@ test('Financeiro: virada automática do mês leva os recorrentes', async () => {
   assert.equal(copyRecurring('2031-05'), 1); // botão manual ainda traz de volta
 });
 
+test('Mensalidades dos alunos integradas ao Financeiro da Gika + baixa no painel', async () => {
+  const { db } = await import('../server/db.js');
+  const { addMonths } = await import('../server/student-billing.js');
+  const fin = (sid) => db.prepare('SELECT * FROM finance_entries WHERE student_id = ? ORDER BY due_date').all(sid);
+  const d = new Date(); d.setDate(d.getDate() + 3);
+  const due = d.toISOString().slice(0, 10);
+  const st = (await admin('POST', '/data/students', { full_name: 'Aluno Mensalidade', status: 'ativo', category: 'online', billing_period: 'trimestral', monthly_fee: 349, payment_due_date: due, payment_status: 'pendente' })).body;
+  let e = fin(st.id);
+  assert.equal(e.length, 1);
+  assert.equal(e[0].business, 'gika');
+  assert.equal(e[0].kind, 'receita');
+  assert.equal(e[0].amount, 349);
+  assert.equal(e[0].due_date, due);
+  assert.equal(e[0].paid, 0);
+  assert.equal(e[0].recurring, 0);
+  // Painel avisa (vence em 3 dias).
+  let dk = (await admin('GET', '/dashboard')).body;
+  const b = dk.pendencies.billing.find((x) => x.student_id === st.id);
+  assert.equal(b.situation, 'vencendo');
+  assert.ok(dk.kpis.payments_due_soon >= 1);
+  // Mudou o valor no cadastro → o a receber acompanha.
+  await admin('PUT', `/data/students/${st.id}`, { monthly_fee: 399 });
+  assert.equal(fin(st.id)[0].amount, 399);
+  // Baixa no painel: recebido no Financeiro e próxima cobrança trimestral criada.
+  const r = await admin('POST', `/students/${st.id}/payment`, {});
+  assert.equal(r.status, 200);
+  assert.equal(r.body.payment_status, 'pago');
+  e = fin(st.id);
+  assert.equal(e.length, 2);
+  assert.equal(e[0].paid, 1);
+  assert.equal(e[1].paid, 0);
+  assert.equal(e[1].due_date, addMonths(due, 3));
+  // Baixa pelo Financeiro também atualiza o cadastro do aluno.
+  await admin('PUT', `/data/finance_entries/${e[1].id}`, { paid: true, paid_date: due });
+  const s2 = (await admin('GET', `/data/students/${st.id}`)).body;
+  assert.equal(s2.payment_due_date, addMonths(due, 3));
+  assert.equal(s2.payment_status, 'pago');
+  e = fin(st.id);
+  assert.equal(e.length, 3);
+  assert.equal(e[2].due_date, addMonths(due, 6));
+  // Marcar "Pago" no cadastro dá baixa na cobrança aberta desse vencimento.
+  await admin('PUT', `/data/students/${st.id}`, { payment_status: 'pendente', payment_due_date: addMonths(due, 6) });
+  assert.equal(fin(st.id).filter((x) => !x.paid).length, 1);
+  await admin('PUT', `/data/students/${st.id}`, { payment_status: 'pago' });
+  e = fin(st.id);
+  assert.equal(e.filter((x) => x.paid).length, 3);
+  assert.equal(e.find((x) => !x.paid).due_date, addMonths(due, 9));
+  // Cancelado: a cobrança em aberto sai do Financeiro (as recebidas ficam).
+  await admin('PUT', `/data/students/${st.id}`, { status: 'cancelado' });
+  e = fin(st.id);
+  assert.equal(e.length, 3);
+  assert.ok(e.every((x) => x.paid));
+  assert.equal(addMonths('2027-01-31', 1), '2027-02-28');
+});
+
 test('Planilha de alunos: conversão das colunas', async () => {
   const { mapRow } = await import('../server/importers/alunos.js');
   const r = mapRow({ Aluno: 'MARIA  SILVA', Plano: 'Trimestral', Produto: 'Consultoria Online', 'Situação': 'Cancelado', 'Status pagamento': 'Não Pago', Vencimento: '15/12/2026', Mensalidade: 'R$ 1.349,00', Recorrente: 'Não', 'Início': '', Telefone: '47 9999-0000', 'E-mail': 'maria@example.com' });

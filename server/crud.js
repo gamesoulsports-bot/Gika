@@ -8,6 +8,7 @@ import * as ss from './spreadsheet.js';
 const importUpload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 10 * 1024 * 1024 } });
 
 import { HttpError } from './errors.js';
+import { ensureCharges, markChargePaid, openDueDate } from './student-billing.js';
 export { HttpError };
 
 export const today = () => new Date().toISOString().slice(0, 10);
@@ -271,9 +272,35 @@ export function syncAllConsulting() {
   })();
 }
 
+/**
+ * Baixa do pagamento do aluno: marca a cobrança em aberto como recebida no Financeiro e
+ * o cadastro passa a "Pago" nesse vencimento; a próxima cobrança é criada pelo período do plano.
+ */
+export function registerStudentPayment(studentId, user, paidDate = today()) {
+  return db.transaction(() => {
+    const st = db.prepare('SELECT * FROM students WHERE id = ?').get(studentId);
+    if (!st) throw new HttpError(404, 'Aluno não encontrado.');
+    const due = openDueDate(st);
+    if (!due) throw new HttpError(400, 'Este aluno não tem cobrança em aberto (confira status, valor e vencimento no cadastro).');
+    markChargePaid(st, due, paidDate);
+    updateRow('students', st.id, { payment_due_date: due, payment_status: 'pago' }, user, { summary: `Pagamento recebido (vencimento ${due.split('-').reverse().join('/')})` });
+    return getOne('students', st.id);
+  })();
+}
+
 const afterHooks = {
   students(before, after) {
     syncConsultingFor(after);
+    // Marcou "Pago" no cadastro: a cobrança desse vencimento vira recebida no Financeiro.
+    if (before && before.payment_status !== 'pago' && after.payment_status === 'pago' && after.payment_due_date) markChargePaid(after, after.payment_due_date, today());
+    ensureCharges(after);
+  },
+  finance_entries(before, after) {
+    // Deu baixa no Financeiro numa mensalidade de aluno: o cadastro do aluno acompanha.
+    if (!after?.student_id || !after.paid || before?.paid) return;
+    const st = db.prepare('SELECT * FROM students WHERE id = ?').get(after.student_id);
+    if (!st || openDueDate(st) !== after.due_date) return;
+    updateRow('students', st.id, { payment_due_date: after.due_date, payment_status: 'pago' }, { id: null, name: 'Sistema (integração financeiro)' }, { summary: 'Pagamento recebido (baixa no Financeiro)' });
   },
   gs_orders(before, after) {
     const move = db.prepare('UPDATE gs_products SET stock = COALESCE(stock, 0) + ?, updated_at = datetime(\'now\') WHERE id = ?');

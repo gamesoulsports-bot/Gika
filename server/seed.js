@@ -1,5 +1,6 @@
 import { db, getSettings, setSetting } from './db.js';
 import { create, syncAllConsulting } from './crud.js';
+import { syncAllCharges } from './student-billing.js';
 import { importStudentsFile } from './importers/alunos.js';
 
 // Dados de referência inseridos apenas quando a tabela correspondente está vazia.
@@ -83,6 +84,10 @@ function upgrades() {
   if (version < 11) {
     syncAllConsulting(); // alunos "Consultoria online" já cadastrados entram na Consultoria
     setSetting('seed_version', 11);
+  }
+  if (version < 12) {
+    syncAllCharges(); // mensalidades dos alunos ativos viram "a receber" no Financeiro da Gika
+    setSetting('seed_version', 12);
   }
 }
 

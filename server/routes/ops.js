@@ -1,6 +1,6 @@
 import express from 'express';
 import { db, audit, getSettings } from '../db.js';
-import { HttpError, create, update, getOne, today } from '../crud.js';
+import { HttpError, create, update, getOne, today, registerStudentPayment } from '../crud.js';
 import { requireModule, requireRole } from '../auth.js';
 import { dashboard, indicators, pendencies, addDays } from '../metrics.js';
 import { assessmentPdf, monthlyPdf, exportStudentData } from '../reports.js';
@@ -64,6 +64,9 @@ r.post('/leads/:id/convert', requireModule('crm'), requireModule('alunos'), (req
 // ---------- Alunos ----------
 r.get('/students/:id/history', requireModule('alunos'), (req, res) => {
   res.json(db.prepare('SELECT id, at, user_name, entity, action, summary FROM audit_log WHERE student_id = ? ORDER BY id DESC LIMIT 500').all(id(req)));
+});
+r.post('/students/:id/payment', requireModule('alunos'), (req, res) => {
+  res.json(registerStudentPayment(id(req), req.user, req.body?.paid_date || today()));
 });
 r.post('/students/:id/renew', requireModule('alunos'), (req, res) => {
   const sid = id(req);
