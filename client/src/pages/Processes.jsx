@@ -17,6 +17,32 @@ export function Checklists({ business }) {
   const [rk, setRk] = useState(0);
   const state = useLoad(() => api(`/checklist-runs?date=${date}`), [date, rk]);
   const [editing, setEditing] = useState(null);
+  const [newItem, setNewItem] = useState({});
+  const [editItem, setEditItem] = useState(null); // { id, idx, text }
+  async function setItems(l, items, done) {
+    try {
+      await data.update('checklists', l.id, { items });
+      if (done) await api(`/checklist-runs/${l.id}`, { method: 'PUT', body: { period_key: l.period_key, done } });
+      setRk((x) => x + 1);
+    } catch (e) {
+      toast(e.message, 'error');
+    }
+  }
+  const addItem = (l) => {
+    const t = (newItem[l.id] || '').trim();
+    if (!t) return;
+    setNewItem((s) => ({ ...s, [l.id]: '' }));
+    setItems(l, [...l.items, t]);
+  };
+  const delItem = (l, i) => {
+    if (!window.confirm(`Excluir o item "${l.items[i]}"?`)) return;
+    setItems(l, l.items.filter((_, k) => k !== i), l.done.filter((k) => k !== i).map((k) => (k > i ? k - 1 : k)));
+  };
+  const saveEdit = (l) => {
+    const t = editItem.text.trim();
+    if (t) setItems(l, l.items.map((x, k) => (k === editItem.idx ? t : x)));
+    setEditItem(null);
+  };
   async function toggle(l, idx) {
     const done = l.done.includes(idx) ? l.done.filter((i) => i !== idx) : [...l.done, idx];
     try {
@@ -31,12 +57,12 @@ export function Checklists({ business }) {
       <div className="row">
         <span className="muted">Data de referência:</span>
         <input type="date" style={{ width: 'auto' }} value={date} onChange={(e) => setDate(e.target.value)} />
-        <button className="btn sm" onClick={() => setEditing({})}>+ Novo checklist</button>
+        <button className="btn sm" onClick={() => setEditing(business ? { business } : {})}>+ Novo checklist</button>
       </div>
       <Loading state={state}>
         {(lists) => (
           <div className="grid g3">
-            {lists.filter((l) => l.frequency !== 'atendimento' && (!business || l.business === business)).map((l) => {
+            {lists.filter((l) => l.frequency !== 'atendimento' && (!business || l.business === business)).sort((a, b) => ({ diario: 0, semanal: 1, mensal: 2 }[a.frequency] ?? 3) - ({ diario: 0, semanal: 1, mensal: 2 }[b.frequency] ?? 3)).map((l) => {
               const pct = l.items.length ? Math.round((l.done.length / l.items.length) * 100) : 0;
               return (
                 <div key={l.id} className="card stack checklist" style={{ gap: 6 }}>
@@ -47,18 +73,34 @@ export function Checklists({ business }) {
                   <div className="small muted">{FREQ_LABEL[l.frequency]} · {l.done.length}/{l.items.length} concluídos</div>
                   <div className="progress"><div style={{ width: pct + '%' }} /></div>
                   {l.items.map((it, i) => (
-                    <label key={i} className={l.done.includes(i) ? 'done' : ''}>
-                      <input type="checkbox" checked={l.done.includes(i)} onChange={() => toggle(l, i)} />
-                      <span>{it}</span>
-                    </label>
+                    editItem?.id === l.id && editItem.idx === i ? (
+                      <div key={i} className="row" style={{ gap: 4 }}>
+                        <input autoFocus style={{ flex: 1, width: 'auto' }} value={editItem.text} onChange={(e) => setEditItem({ ...editItem, text: e.target.value })} onKeyDown={(e) => { if (e.key === 'Enter') saveEdit(l); if (e.key === 'Escape') setEditItem(null); }} />
+                        <button className="btn sm primary" onClick={() => saveEdit(l)}>Salvar</button>
+                        <button className="btn sm" onClick={() => setEditItem(null)}>×</button>
+                      </div>
+                    ) : (
+                      <div key={i} style={{ display: 'flex', alignItems: 'flex-start', gap: 4 }}>
+                        <label className={l.done.includes(i) ? 'done' : ''} style={{ flex: 1, minWidth: 0 }}>
+                          <input type="checkbox" checked={l.done.includes(i)} onChange={() => toggle(l, i)} />
+                          <span>{it}</span>
+                        </label>
+                        <button className="btn sm ghost" title="Editar item" onClick={() => setEditItem({ id: l.id, idx: i, text: it })}>Editar</button>
+                        <button className="btn sm ghost danger" title="Excluir item" onClick={() => delItem(l, i)}>Excluir</button>
+                      </div>
+                    )
                   ))}
+                  <div className="row" style={{ gap: 4, marginTop: 4 }}>
+                    <input style={{ flex: 1, width: 'auto' }} placeholder="Novo item…" value={newItem[l.id] || ''} onChange={(e) => setNewItem((s) => ({ ...s, [l.id]: e.target.value }))} onKeyDown={(e) => e.key === 'Enter' && addItem(l)} />
+                    <button className="btn sm primary" title="Adicionar item" onClick={() => addItem(l)}>+</button>
+                  </div>
                 </div>
               );
             })}
           </div>
         )}
       </Loading>
-      {editing && <EntityForm entity="checklists" initial={editing.id ? editing : null} onClose={() => setEditing(null)} onSaved={() => { setEditing(null); setRk((x) => x + 1); }} />}
+      {editing && <EntityForm entity="checklists" initial={editing.id || editing.business ? editing : null} onClose={() => setEditing(null)} onSaved={() => { setEditing(null); setRk((x) => x + 1); }} />}
     </div>
   );
 }
