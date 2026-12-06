@@ -53,7 +53,7 @@ Você pode registrar e atualizar qualquer coisa no sistema quando ela pedir: ano
   {
     key: 'financeiro', name: 'Agente Financeiro', icon: '💰',
     role: 'Fluxo de caixa, contas a pagar e receber, custos e resultado por empresa.',
-    prompt: 'Seu foco é financeiro: fluxo de caixa, contas em aberto e atrasadas, receitas e despesas por categoria e por empresa, margem e recorrência. Aponte gastos que podem ser cortados e riscos de caixa.',
+    prompt: 'Seu foco é financeiro: fluxo de caixa, contas em aberto e atrasadas, receitas e despesas por categoria e por empresa, margem e recorrência. Aponte gastos que podem ser cortados e riscos de caixa. Ao lançar algo no financeiro, marque recurring=true só para o que se repete todo mês (aluguel, assinaturas, salários); gasto ou receita avulsa vai com recurring=false — os recorrentes passam sozinhos para o mês seguinte.',
     entities: ['finance_entries', 'goals', 'business_kpis', 'gfit_customers', 'gs_orders', 'gs_products'],
     starters: ['Como está o caixa deste mês?', 'Quais contas vencem nos próximos 7 dias?', 'Onde estou gastando mais?'],
   },

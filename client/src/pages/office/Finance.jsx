@@ -104,7 +104,7 @@ export default function Finance() {
   }
   return (
     <div>
-      <PageHead title="Financeiro" sub="Receitas, despesas e resultado de cada empresa e do pessoal.">
+      <PageHead title="Financeiro" sub="Receitas, despesas e resultado de cada empresa e do pessoal. Todo dia 1º os lançamentos que repetem todo mês passam sozinhos para o mês novo — é só ajustar o necessário.">
         <label className="row small">Mês <input type="month" value={month} onChange={(e) => e.target.value && setMonth(e.target.value)} style={{ width: 'auto' }} /></label>
       </PageHead>
       <BusinessTabs value={business} onChange={setBusiness} />
@@ -119,7 +119,7 @@ export default function Finance() {
           reloadKey={rk}
           createLabel="Novo lançamento"
           columns={[...(business ? [] : [{ name: 'business', label: 'Empresa', render: (r) => <BizTag value={r.business} /> }]), 'due_date', 'kind', 'description', 'category', { name: 'amount', label: 'Valor', render: (r) => <span className={r.kind === 'despesa' ? 'money-neg' : 'money-pos'}>{money(r.amount)}</span> }, 'paid']}
-          toolbar={<button className="btn" onClick={recurring} title="Copia para este mês os lançamentos recorrentes do mês anterior">Gerar recorrentes</button>}
+          toolbar={<button className="btn" onClick={recurring} title="A virada é automática todo dia 1º. Use para trazer agora os recorrentes do mês anterior (ex.: montar o próximo mês antes).">Trazer recorrentes do mês anterior</button>}
           rowActions={(r, reload) =>
             !r.paid && (
               <button className="btn sm" onClick={() => data.update('finance_entries', r.id, { paid: true, paid_date: todayStr() }).then(reload).catch((e) => toast(e.message, 'error'))}>{r.kind === 'receita' ? 'Recebido' : 'Pago'}</button>

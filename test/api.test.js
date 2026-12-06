@@ -150,7 +150,7 @@ test('anonimização remove dados pessoais (LGPD)', async () => {
 
 test('financeiro consolida por empresa e gera recorrentes', async () => {
   const add = (b) => admin('POST', '/data/finance_entries', b);
-  assert.equal((await add({ business: 'gika', kind: 'receita', description: 'Mensalidades', amount: 5000, due_date: '2026-01-10', paid: true })).status, 201);
+  assert.equal((await add({ business: 'gika', kind: 'receita', description: 'Mensalidades', amount: 5000, due_date: '2026-01-10', paid: true, recurring: false })).status, 201);
   assert.equal((await add({ business: 'gfit', kind: 'despesa', description: 'Servidor', amount: 300, due_date: '2026-01-15', recurring: true })).status, 201);
   assert.equal((await add({ business: 'xyz', kind: 'despesa', description: 'X', amount: 1, due_date: '2026-01-15' })).status, 400);
   const f = (await admin('GET', '/office/finance?month=2026-01')).body;
@@ -529,6 +529,31 @@ test('Integração alunos ↔ consultoria online (só alunos da consultoria)', a
   // Presencial que passa para consultoria online entra automaticamente.
   await admin('PUT', `/data/students/${pres.id}`, { category: 'online' });
   assert.equal((await cons(pres.id))[0].status, 'ativo');
+});
+
+test('Financeiro: virada automática do mês leva os recorrentes', async () => {
+  const { autoRollFinance, copyRecurring, currentMonthBr } = await import('../server/finance-roll.js');
+  const { db, setSetting } = await import('../server/db.js');
+  assert.equal(currentMonthBr(new Date('2027-01-01T02:00:00Z')), '2026-12'); // ainda 31/12 em Brasília
+  await admin('POST', '/data/finance_entries', { business: 'gfit', kind: 'despesa', description: 'Aluguel teste virada', amount: 500, due_date: '2031-03-31' });
+  await admin('POST', '/data/finance_entries', { business: 'gfit', kind: 'despesa', description: 'Compra avulsa virada', amount: 80, due_date: '2031-03-10', recurring: false });
+  setSetting('fin_roll_baseline', '2031-03');
+  autoRollFinance(new Date('2031-04-02T12:00:00Z'));
+  const apr = db.prepare(`SELECT * FROM finance_entries WHERE description LIKE '%virada' AND substr(due_date,1,7) = '2031-04'`).all();
+  assert.equal(apr.length, 1);
+  assert.equal(apr[0].due_date, '2031-04-30');
+  assert.equal(apr[0].paid, 0);
+  // Ajuste em abril vale para maio; apagado não volta na mesma virada.
+  db.prepare(`UPDATE finance_entries SET amount = 550 WHERE id = ?`).run(apr[0].id);
+  autoRollFinance(new Date('2031-05-01T12:00:00Z'));
+  autoRollFinance(new Date('2031-05-01T13:00:00Z'));
+  const may = db.prepare(`SELECT * FROM finance_entries WHERE description = 'Aluguel teste virada' AND substr(due_date,1,7) = '2031-05'`).all();
+  assert.equal(may.length, 1);
+  assert.equal(may[0].amount, 550);
+  db.prepare(`DELETE FROM finance_entries WHERE id = ?`).run(may[0].id);
+  autoRollFinance(new Date('2031-05-20T12:00:00Z'));
+  assert.equal(db.prepare(`SELECT COUNT(*) n FROM finance_entries WHERE description = 'Aluguel teste virada' AND substr(due_date,1,7) = '2031-05'`).get().n, 0);
+  assert.equal(copyRecurring('2031-05'), 1); // botão manual ainda traz de volta
 });
 
 test('Planilha de alunos: conversão das colunas', async () => {

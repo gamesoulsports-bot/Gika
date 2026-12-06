@@ -479,7 +479,7 @@ export const ENTITIES = {
       { name: 'due_date', label: 'Vencimento / competência', type: 'date', required: true, default: 'today', list: true },
       { name: 'paid', label: 'Pago / recebido', type: 'bool', list: true, filter: true },
       { name: 'paid_date', label: 'Data do pagamento', type: 'date' },
-      { name: 'recurring', label: 'Recorrente (mensal)', type: 'bool' },
+      { name: 'recurring', label: 'Repete todo mês (vira sozinho para o mês seguinte)', type: 'bool', default: true },
       { name: 'notes', label: 'Observações', type: 'textarea' },
     ],
   },

@@ -3,6 +3,7 @@ import { openDb, backupNow, db } from './db.js';
 import { seed } from './seed.js';
 import { createApp } from './index.js';
 import { syncAll } from './calendar.js';
+import { autoRollFinance } from './finance-roll.js';
 
 openDb();
 seed();
@@ -19,6 +20,18 @@ setInterval(runBackup, 24 * 60 * 60 * 1000).unref();
 const runSync = () => syncAll().catch((e) => console.error('Falha ao sincronizar agendas', e));
 setTimeout(runSync, 10_000).unref();
 setInterval(runSync, 15 * 60 * 1000).unref();
+
+// Financeiro: na virada do mês os lançamentos recorrentes passam sozinhos para o mês novo.
+const runRoll = () => {
+  try {
+    const n = autoRollFinance();
+    if (n) console.log(`Financeiro: ${n} lançamento(s) recorrente(s) levado(s) para o novo mês.`);
+  } catch (e) {
+    console.error('Falha na virada do financeiro', e);
+  }
+};
+runRoll();
+setInterval(runRoll, 60 * 60 * 1000).unref();
 
 process.on('SIGTERM', () => {
   db.close();

@@ -3,6 +3,7 @@ import { db, audit } from '../db.js';
 import { HttpError, today, create, update } from '../crud.js';
 import { requireModule, canAccess } from '../auth.js';
 import { BUSINESSES } from '../../shared/schema.js';
+import { copyRecurring } from '../finance-roll.js';
 
 const r = express.Router();
 const monthOf = (s) => String(s || today()).slice(0, 7);
@@ -74,26 +75,11 @@ r.get('/finance', requireModule('financeiro'), (req, res) => {
   res.json(financeSummary(validMonth(monthOf(req.query.month)), req.query.business || null));
 });
 
-// Gera no mês informado as despesas/receitas marcadas como recorrentes no mês anterior.
+// Gera no mês informado as despesas/receitas marcadas como recorrentes no mês anterior
+// (a virada também acontece sozinha todo mês — ver finance-roll.js).
 r.post('/finance/recurring', requireModule('financeiro'), (req, res) => {
   const month = validMonth(monthOf(req.body?.month));
-  const prev = shiftMonth(month, -1);
-  const rows = db.prepare(`SELECT * FROM finance_entries WHERE recurring = 1 AND substr(due_date,1,7) = ?`).all(prev);
-  const exists = db.prepare(`SELECT 1 FROM finance_entries WHERE business = ? AND kind = ? AND description = ? AND substr(due_date,1,7) = ?`);
-  const ins = db.prepare(
-    `INSERT INTO finance_entries (business, kind, description, category, amount, due_date, paid, recurring, notes) VALUES (?, ?, ?, ?, ?, ?, 0, 1, ?)`
-  );
-  let created = 0;
-  db.transaction(() => {
-    for (const x of rows) {
-      if (exists.get(x.business, x.kind, x.description, month)) continue;
-      const day = Math.min(Number(x.due_date.slice(8, 10)) || 1, 28);
-      ins.run(x.business, x.kind, x.description, x.category, x.amount, `${month}-${String(day).padStart(2, '0')}`, x.notes);
-      created++;
-    }
-  })();
-  audit({ user: req.user, entity: 'finance_entries', action: 'create', summary: `${created} lançamento(s) recorrente(s) gerado(s) para ${month}` });
-  res.json({ created });
+  res.json({ created: copyRecurring(month, req.user) });
 });
 
 // Painel CEO 360: por empresa (?business=gika|gfit|gamesoul|grupo) ou consolidado (sem parâmetro).
