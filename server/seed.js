@@ -74,6 +74,28 @@ function upgrades() {
       setSetting('seed_version', 9);
     })();
   }
+  if (version < 10) {
+    db.transaction(() => {
+      seedCompanyGoals();
+      setSetting('seed_version', 10);
+    })();
+  }
+}
+
+// Metas por empresa (prioridades do ano) informadas pela Gika.
+export const COMPANY_GOALS = {
+  gika: ['2 a 3 programas claros e bem definidos', 'Funil de vendas ativo e validado', 'Conteúdo semanal consistente', 'Base sólida de alunos ativos e recorrentes', 'Processos simples de venda e pós-venda'],
+  gfit: ['MVP funcional validado', 'Primeiros treinadores usando a plataforma', 'Modelo de assinatura definido', 'Integração com a metodologia Gika', 'Processos simples de venda e pós-venda'],
+  gamesoul: ['Foco em poucos produtos campeões', 'Margem clara por produto', 'Integração com conteúdos e app', 'Processos simples de venda e pós-venda'],
+};
+
+function seedCompanyGoals() {
+  const has = db.prepare(`SELECT 1 FROM goals WHERE business = ? AND lower(title) = lower(?)`);
+  for (const [business, titles] of Object.entries(COMPANY_GOALS)) {
+    titles.forEach((title, i) => {
+      if (!has.get(business, title)) create('goals', { business, horizon: 'ano', title, target: `Prioridade ${i + 1}`, progress: 0, status: 'aberta' }, SYS);
+    });
+  }
 }
 
 // Produtos da Game Soul (planilha exportada do sistema antigo em 06/12/2026): [nome, categoria, preço, estoque, situação, descrição].

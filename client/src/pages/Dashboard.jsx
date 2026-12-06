@@ -7,6 +7,8 @@ import { BarChart, DoughnutChart, LineChart } from '../components/Charts.jsx';
 const PERIODS = [['semanal', 'Semanal'], ['mensal', 'Mensal'], ['trimestral', 'Trimestral'], ['anual', 'Anual']];
 const PERIOD_WORD = { semanal: 'na semana', mensal: 'no mês', trimestral: 'no trimestre', anual: 'no ano' };
 
+const addDaysStr = (n) => { const d = new Date(); d.setDate(d.getDate() + n); return d.toLocaleDateString('sv-SE'); };
+
 function PendingList({ title, items, render, empty = 'Nada pendente.', link }) {
   return (
     <div className="card">
@@ -66,12 +68,14 @@ export default function Dashboard() {
                 <Kpi label="Próximos da renovação" value={k.renewals_soon} tone={k.renewals_soon ? 'warn' : ''} />
                 <Kpi label="Avaliações pendentes" value={k.pending_assessments} tone={k.pending_assessments ? 'warn' : ''} onClick={() => nav('/avaliacoes')} />
                 <Kpi label="Reavaliações pendentes" value={k.pending_reassessments} tone={k.pending_reassessments ? 'warn' : ''} onClick={() => nav('/avaliacoes')} />
+                <Kpi label="Treinos vencidos" value={k.plans_expired} sub={`${k.plans_expiring} vencendo em até 7 dias`} tone={k.plans_expired ? 'danger' : k.plans_expiring ? 'warn' : ''} onClick={() => nav('/treinamentos')} />
                 <Kpi label="Treinos para atualizar" value={k.plans_to_update} tone={k.plans_to_update ? 'warn' : ''} onClick={() => nav('/treinamentos')} />
                 <Kpi label="Tarefas pendentes" value={k.pending_tasks} sub={k.overdue_tasks ? `${k.overdue_tasks} atrasada(s)` : 'nenhuma atrasada'} tone={k.overdue_tasks ? 'danger' : ''} onClick={() => nav('/tarefas')} />
               </div>
 
               <h2 style={{ marginTop: 8 }}>Prioridades</h2>
               <div className="grid g3">
+                <PendingList title={`Treinos vencidos${k.plans_expired ? ` (${k.plans_expired})` : ''}`} items={p.plansToUpdate.filter((x) => x.due && x.due <= addDaysStr(7))} link="/treinamentos" empty="Nenhum treino vencido ou vencendo nos próximos 7 dias." render={(x) => <li key={'v' + x.id}><Link to={`/alunos/${x.student_id}?tab=treinos`}>{x.full_name}</Link><span className={`small ${x.expired ? 'money-neg' : 'muted'}`}>{x.name} · {br(x.due)}{x.expired ? ` · vencido há ${x.days_overdue}d` : ' · vence em breve'}</span></li>} />
                 <PendingList title="Leads sem retorno" items={p.leadsNoReply} link="/crm" render={(l) => <li key={l.id}><span>{l.name}</span><span className="muted small">{l.reason}</span></li>} />
                 <PendingList title="Negociações paradas" items={p.stalledNegotiations} link="/crm" render={(l) => <li key={l.id}><span>{l.name}</span><span className="muted small">desde {br(l.stage_changed_at)}</span></li>} />
                 <PendingList title="Renovações próximas" items={p.renewals} link="/alunos" render={(s) => <li key={s.id}><Link to={`/alunos/${s.id}`}>{s.full_name}</Link><span className="muted small">{br(s.contract_end_date)}</span></li>} />

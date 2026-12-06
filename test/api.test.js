@@ -483,6 +483,19 @@ test('Dados de dezembro/2026 e planos foram carregados (sem duplicar)', async ()
   assert.equal(prods.length, 37);
   assert.equal(prods.filter((x) => x.status === 'inativo').length, 4);
   assert.equal(prods.find((x) => x.name === 'Fita de Treino de Suspensao TRX Vollo').price, 167.9);
+  const goals = (await admin('GET', '/data/goals?horizon=ano&limit=100')).body;
+  assert.equal(goals.filter((g) => g.business === 'gika').length, 5);
+  assert.equal(goals.filter((g) => g.business === 'gfit').length, 5);
+  assert.equal(goals.filter((g) => g.business === 'gamesoul').length, 4);
+  // Treino vencido aparece no painel da Gika.
+  const st = (await admin('POST', '/data/students', { full_name: 'Aluno Treino Vencido', status: 'ativo', category: 'presencial' })).body;
+  const tp = await admin('POST', '/data/training_plans', { student_id: st.id, name: 'Padrão', status: 'entregue', review_date: '2026-01-10' });
+  const dk = (await admin('GET', '/dashboard')).body;
+
+  assert.ok(dk.kpis.plans_expired >= 1);
+  const pv = dk.pendencies.plansToUpdate.find((x) => x.student_id === st.id);
+  assert.equal(pv.expired, true);
+  assert.ok(pv.days_overdue > 0);
   const venda = runs[0];
   assert.equal((await admin('PUT', `/checklist-runs/${venda.id}`, { period_key: venda.period_key, done: [0, 1] })).status, 200);
   assert.deepEqual((await admin('GET', '/checklist-runs')).body.find((l) => l.id === venda.id).done, [0, 1]);

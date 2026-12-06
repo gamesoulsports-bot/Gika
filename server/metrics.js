@@ -178,7 +178,12 @@ export function pendencies() {
          (tp.status = 'entregue' AND ((tp.review_date IS NOT NULL AND tp.review_date <= ?) OR (tp.end_date IS NOT NULL AND tp.end_date <= ?)))
          OR tp.status IN ('rascunho','revisao'))`
     )
-    .all(planLimit, planLimit);
+    .all(planLimit, planLimit)
+    .map((x) => {
+      const due = x.status === 'entregue' ? [x.review_date, x.end_date].filter(Boolean).sort()[0] || null : null;
+      return { ...x, due, expired: !!due && due < t, days_overdue: due && due < t ? Math.round((new Date(t) - new Date(due)) / 86400000) : 0 };
+    })
+    .sort((a, b) => (a.due || '9999').localeCompare(b.due || '9999'));
 
   const studentsWithoutPlan = db
     .prepare(
@@ -258,6 +263,8 @@ export function dashboard(period = 'mensal') {
       pending_assessments: p.pendingAssessments.length,
       pending_reassessments: p.reassessments.length,
       plans_to_update: p.plansToUpdate.length,
+      plans_expired: p.plansToUpdate.filter((x) => x.expired).length,
+      plans_expiring: p.plansToUpdate.filter((x) => x.due && !x.expired && x.due <= addDays(today(), 7)).length,
       pending_tasks: p.tasks.length,
       overdue_tasks: p.overdueTasks.length,
     },
