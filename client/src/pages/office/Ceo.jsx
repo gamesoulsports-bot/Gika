@@ -48,7 +48,7 @@ export default function Ceo() {
                   <Kpi label="Contas em atraso" value={d.finance.overdue.length} sub={money(d.finance.overdue.reduce((a, x) => a + x.amount, 0))} tone={d.finance.overdue.length ? 'danger' : ''} onClick={() => nav('/financeiro')} />
                 </>
               )}
-              {d.tasks && <Kpi label="Tarefas pendentes" value={d.tasks.pending} sub={d.tasks.overdue.length ? `${d.tasks.overdue.length} atrasada(s)` : 'nenhuma atrasada'} tone={d.tasks.overdue.length ? 'danger' : ''} onClick={() => nav('/tarefas')} />}
+              {d.tasks && <Kpi label="Tarefas pendentes" value={d.tasks.pending} sub={d.tasks.overdue.length ? `${d.tasks.overdue.length} atrasada(s)` : 'nenhuma atrasada'} tone={d.tasks.overdue.length ? 'danger' : ''} />}
               {d.gika && <Kpi label="Alunos ativos (Gika)" value={d.gika.active_students} sub={`${d.gika.open_leads} lead(s) em aberto`} onClick={() => nav('/gika')} />}
               {d.gfit && <Kpi label="GFIT — receita recorrente" value={money(d.gfit.mrr)} sub={`${d.gfit.active} assinante(s) · ${d.gfit.trial} em teste`} onClick={() => nav('/gfit')} />}
               {d.gamesoul && <Kpi label="Game Soul — vendas do mês" value={money(d.gamesoul.revenue)} sub={`${d.gamesoul.orders} pedido(s) · ${d.gamesoul.to_ship} a enviar`} onClick={() => nav('/gamesoul')} />}
@@ -97,7 +97,7 @@ export default function Ceo() {
               )}
               {d.tasks && (
                 <div className="card">
-                  <div className="card-head"><h2 style={{ margin: 0 }}>Tarefas</h2><button className="btn sm" onClick={() => nav('/tarefas')}>Abrir tarefas</button></div>
+                  <div className="card-head"><h2 style={{ margin: 0 }}>Tarefas</h2></div>
                   {[...d.tasks.overdue.map((t) => ({ ...t, late: true })), ...d.tasks.next].slice(0, 12).map((t) => (
                     <div key={t.id} className="spread small" style={{ padding: '5px 0', borderBottom: '1px solid var(--border)' }}>
                       <span><BizTag value={t.business} /> {t.title}</span>

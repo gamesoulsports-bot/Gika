@@ -145,7 +145,7 @@ export default function Dashboard() {
                 <Kpi label="Reavaliações pendentes" value={k.pending_reassessments} tone={k.pending_reassessments ? 'warn' : ''} onClick={() => nav('/alunos')} />
                 <Kpi label="Treinos vencidos" value={k.plans_expired} sub={`${k.plans_expiring} vencendo em até 7 dias`} tone={k.plans_expired ? 'danger' : k.plans_expiring ? 'warn' : ''} onClick={() => nav('/treinamentos')} />
                 <Kpi label="Treinos para atualizar" value={k.plans_to_update} tone={k.plans_to_update ? 'warn' : ''} onClick={() => nav('/treinamentos')} />
-                <Kpi label="Tarefas pendentes" value={k.pending_tasks} sub={k.overdue_tasks ? `${k.overdue_tasks} atrasada(s)` : 'nenhuma atrasada'} tone={k.overdue_tasks ? 'danger' : ''} onClick={() => nav('/tarefas')} />
+                <Kpi label="Tarefas pendentes" value={k.pending_tasks} sub={k.overdue_tasks ? `${k.overdue_tasks} atrasada(s)` : 'nenhuma atrasada'} tone={k.overdue_tasks ? 'danger' : ''} />
               </div>
 
               <h2 style={{ marginTop: 8 }}>Prioridades</h2>
@@ -159,7 +159,7 @@ export default function Dashboard() {
                 <PendingList title="Treinos para atualizar / entregar" items={[...p.plansToUpdate, ...p.studentsWithoutPlan.map((s) => ({ ...s, noPlan: true }))]} link="/treinamentos" render={(x) => <li key={(x.noPlan ? 's' : 'p') + x.id}><span>{x.full_name}</span><span className="muted small">{x.noPlan ? 'sem programa de treino' : !['entregue', 'vencido'].includes(x.status) ? 'em montagem' : `revisar ${br(x.review_date || x.end_date)}`}</span></li>} />
                 <PendingList title="Check-ins para analisar" items={p.checkinsToReview} link="/consultoria" render={(c) => <li key={c.id}><span>{c.full_name}</span><span className="muted small">{br(c.date)}</span></li>} />
                 <PendingList title="Compromissos atrasados" items={p.overdueEvents} link="/agenda" render={(e) => <li key={e.id}><span>{e.title}</span><span className="muted small">{br(e.start_at)}</span></li>} />
-                <PendingList title="Tarefas atrasadas" items={p.overdueTasks} link="/processos?tab=tarefas" render={(t) => <li key={t.id}><span>{t.title}</span><span className="muted small">{br(t.due_date)}</span></li>} />
+                <PendingList title="Tarefas atrasadas" items={p.overdueTasks} render={(t) => <li key={t.id}><span>{t.title}</span><span className="muted small">{br(t.due_date)}</span></li>} />
               </div>
 
               <div className="grid g2" style={{ marginTop: 8 }}>

@@ -15,7 +15,7 @@ export const MODULES = [
   // Escritório 360 — visão de todo o grupo (Gika, GFIT, Game Soul)
   { key: 'ceo', label: 'CEO 360', path: '/', group: 'escritorio' },
   { key: 'agentes', label: 'Agentes de IA', path: '/agentes', group: 'escritorio' },
-  { key: 'tarefas', label: 'Tarefas e checklists', path: '/tarefas', group: 'escritorio' },
+  { key: 'tarefas', label: 'Checklists', path: '/tarefas', group: 'escritorio' },
   { key: 'reunioes', label: 'Reuniões', path: '/reunioes', group: 'escritorio' },
   { key: 'agenda', label: 'Agenda', path: '/agenda', group: 'escritorio' },
   { key: 'marketing', label: 'Marketing', path: '/marketing', group: 'escritorio' },
@@ -53,8 +53,8 @@ export const MODULES = [
 export const MENU_SHORTCUTS = {
   escritorio: [['comunicacao', 'WhatsApp e e-mail', '/comunicacao']],
   gika: [['financeiro', 'Financeiro Gika', '/financeiro?empresa=gika'], ['marketing', 'Marketing Gika', '/marketing?empresa=gika']],
-  gfit: [['financeiro', 'Financeiro GFIT', '/financeiro?empresa=gfit'], ['marketing', 'Marketing GFIT', '/marketing?empresa=gfit'], ['tarefas', 'Tarefas GFIT', '/tarefas?empresa=gfit']],
-  gamesoul: [['financeiro', 'Financeiro Game Soul', '/financeiro?empresa=gamesoul'], ['marketing', 'Marketing Game Soul', '/marketing?empresa=gamesoul'], ['tarefas', 'Tarefas Game Soul', '/tarefas?empresa=gamesoul']],
+  gfit: [['financeiro', 'Financeiro GFIT', '/financeiro?empresa=gfit'], ['marketing', 'Marketing GFIT', '/marketing?empresa=gfit'], ['tarefas', 'Checklists GFIT', '/tarefas?empresa=gfit']],
+  gamesoul: [['financeiro', 'Financeiro Game Soul', '/financeiro?empresa=gamesoul'], ['marketing', 'Marketing Game Soul', '/marketing?empresa=gamesoul'], ['tarefas', 'Checklists Game Soul', '/tarefas?empresa=gamesoul']],
 };
 
 export const BUSINESSES = [
