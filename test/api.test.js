@@ -458,6 +458,9 @@ test('Dados de dezembro/2026 e planos foram carregados (sem duplicar)', async ()
   const plans = (await admin('GET', '/data/programs?limit=100')).body;
   assert.equal(plans.filter((p) => p.price != null).length, 12);
   assert.equal(plans.find((p) => p.name === 'Consultoria Online + Nutricionista' && p.cycles === '6 meses').price, 997);
+  const cult = (await admin('GET', '/data/culture_items?business=grupo&limit=100')).body;
+  assert.equal(cult.length, 5);
+  assert.ok(cult.find((c) => c.section === 'visao').content.includes('Até 2030'));
 });
 
 test('Planilha de alunos: conversão das colunas', async () => {

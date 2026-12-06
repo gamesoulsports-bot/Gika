@@ -37,6 +37,60 @@ function upgrades() {
       setSetting('seed_version', 3);
     })();
   }
+  if (version < 4) {
+    db.transaction(() => {
+      seedCulture();
+      setSetting('seed_version', 4);
+    })();
+  }
+}
+
+// Cultura do Grupo (propósito, visão, valores, manual e comunicação) informada pela Gika.
+export const CULTURE = [
+  ['proposito', 'Propósito do Grupo e Visão para 2026', `Propósito do Grupo:
+Oferecer um ecossistema fitness integrado que conecta tecnologia, ciência do movimento e produtos de alta performance, fortalecendo profissionais, potencializando resultados dos alunos e tornando o acesso à saúde, bem-estar e desempenho mais democrático.
+
+Visão para 2026:
+Consolidar a base do grupo como um ecossistema referência em treinamento, reabilitação e performance, conectando profissionais, alunos e produtos em uma experiência simples, acessível e integrada, preparando a empresa para alcançar sua visão de longo prazo até 2030.`],
+  ['visao', 'Visão', `Até 2030, consolidar-se como o principal ecossistema fitness integrado do Brasil, reconhecido pela excelência em soluções digitais e físicas e, sobretudo, pelo impacto humano: ajudar milhões de pessoas a conquistarem mais saúde, autonomia, longevidade e qualidade de vida.
+Nosso compromisso é fortalecer profissionais, ampliar o acesso a recursos acessíveis e sustentáveis e gerar transformação positiva para a sociedade e para o meio ambiente.`],
+  ['valores', 'Valores', `Performance  x  Alta Performance
+
+Emoção / Empatia  x  Performando / Resultado
+Saúde baseada em ciência  x  Educação contínua
+Consistência acima de intensidade  x  Foco em resultado real
+Ética e transparência  x  Relação humana e próxima`],
+  ['manual', 'Manual de Cultura', `Somos: inovadores, éticos, colaborativos e orientados a resultados.
+
+Valorizamos: pessoas, conhecimento, transparência, evolução contínua e alta performance com equilíbrio.
+
+Como trabalhamos: com responsabilidade, proximidade, empatia e foco em gerar valor real.
+
+Nosso princípio: tecnologia e conhecimento a serviço das pessoas e da evolução.`],
+  ['comunicacao', 'Comunicação', `Como nos comunicamos:
+De forma clara, leve, profissional, respeitosa e humanizada.
+
+Princípios:
+- Clareza e objetividade.
+- Transparência nas informações.
+- Empatia em todas as interações.
+- Linguagem próxima e acessível.
+- Escuta antes de responder.
+- Personalização, evitando respostas frias ou genéricas.
+- Nunca deixar o cliente sem retorno.
+
+Nossa comunicação deve transmitir:
+Confiança + proximidade + profissionalismo + solução.`],
+];
+
+function seedCulture() {
+  const find = db.prepare(`SELECT id FROM culture_items WHERE business = 'grupo' AND lower(trim(title)) = lower(?) ORDER BY id`);
+  const upd = db.prepare(`UPDATE culture_items SET section = ?, content = ?, position = ? WHERE id = ?`);
+  CULTURE.forEach(([section, title, content], i) => {
+    const row = find.get(title);
+    if (row) upd.run(section, content, i + 1, row.id);
+    else create('culture_items', { business: 'grupo', section, title, content, position: i + 1 }, SYS);
+  });
 }
 
 // Despesas e custos de dezembro/2026 informados pela Gika (planilha "Despesas / Custos").
