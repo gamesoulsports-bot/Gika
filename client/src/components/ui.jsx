@@ -218,7 +218,7 @@ const defaults = (ent) => {
 };
 
 /** Formulário genérico gerado a partir do schema compartilhado. */
-export function EntityForm({ entity, initial, fixed = {}, hide = [], onSaved, onClose, title }) {
+export function EntityForm({ entity, initial, fixed = {}, hide = [], onSaved, onClose, onDeleted, title, canDelete = true }) {
   const ent = ENTITIES[entity];
   const toast = useToast();
   const isEdit = !!initial?.id;
@@ -245,6 +245,20 @@ export function EntityForm({ entity, initial, fixed = {}, hide = [], onSaved, on
       setSaving(false);
     }
   }
+  async function remove() {
+    if (!window.confirm('Excluir este registro? Esta ação não pode ser desfeita.')) return;
+    setSaving(true);
+    try {
+      await data.remove(entity, initial.id);
+      invalidateRefs(entity);
+      toast('Registro excluído.');
+      (onDeleted || onSaved)?.(null);
+    } catch (err) {
+      toast(err.message, 'error');
+    } finally {
+      setSaving(false);
+    }
+  }
   const wideTypes = ['textarea', 'json', 'metrics'];
   return (
     <Modal
@@ -253,6 +267,7 @@ export function EntityForm({ entity, initial, fixed = {}, hide = [], onSaved, on
       wide={fields.some((f) => f.type === 'metrics')}
       footer={
         <>
+          {isEdit && canDelete && <button className="btn ghost danger" style={{ marginRight: 'auto' }} onClick={remove} disabled={saving} type="button">Excluir</button>}
           <button className="btn" onClick={onClose} type="button">Cancelar</button>
           <button className="btn primary" onClick={submit} disabled={saving}>{saving ? 'Salvando…' : 'Salvar'}</button>
         </>
