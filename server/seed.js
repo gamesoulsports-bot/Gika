@@ -61,6 +61,46 @@ function upgrades() {
       setSetting('seed_version', 7);
     })();
   }
+  if (version < 8) {
+    db.transaction(() => {
+      seedSalesChecklists();
+      seedGameSoul();
+      setSetting('seed_version', 8);
+    })();
+  }
+}
+
+/** Processos e rotinas da Game Soul Sports (loja de equipamentos e acessórios para o movimento). */
+function seedGameSoul() {
+  const has = (t, name) => db.prepare(`SELECT 1 FROM ${t} WHERE business = 'gamesoul' AND name = ?`).get(name);
+  const P = (name, objective, steps, frequency, indicator, owner = 'Gika') => {
+    if (!has('processes', name)) create('processes', { business: 'gamesoul', name, objective, steps, owner, frequency, system_used: 'Loja online (Nuvem Shop), WhatsApp e marketplaces', indicator, status: 'ativo' }, SYS);
+  };
+  P('Venda e atendimento do pedido', 'Transformar contatos em pedidos pagos, com informação clara de preço, frete e prazo.',
+    ['Registrar o contato ou pedido recebido', 'Identificar o produto e confirmar o estoque', 'Informar preço, características, frete e prazo', 'Enviar o link de compra ou as instruções', 'Confirmar o pagamento', 'Registrar o pedido na plataforma'],
+    'diario', 'Pedidos pagos e ticket médio');
+  P('Separação e envio', 'Despachar os pedidos pagos com conferência e embalagem adequadas.',
+    ['Separar e conferir os produtos', 'Preparar a embalagem', 'Gerar a etiqueta de envio', 'Despachar o pedido', 'Enviar o código de rastreamento ao cliente'],
+    'diario', 'Tempo entre pagamento e despacho');
+  P('Pós-venda e entrega', 'Acompanhar o pedido até a entrega e resolver ocorrências.',
+    ['Confirmar o despacho', 'Acompanhar o rastreamento e possíveis atrasos', 'Confirmar a entrega', 'Orientar sobre o uso do produto', 'Registrar problemas relatados', 'Solicitar feedback e avaliação'],
+    'diario', 'Pedidos entregues sem ocorrência');
+  P('Troca, devolução e garantia', 'Resolver trocas e devoluções dentro das condições, com logística reversa e estoque atualizado.',
+    ['Receber e registrar a solicitação', 'Identificar o pedido e o status', 'Verificar as condições de troca, devolução ou garantia', 'Organizar a logística reversa', 'Conferir o produto devolvido', 'Estornar, reembolsar ou reenviar', 'Atualizar o estoque', 'Registrar o motivo'],
+    'sob_demanda', 'Taxa de devolução e principais motivos');
+  P('Gestão de estoque e reposição', 'Evitar ruptura e excesso de estoque.',
+    ['Conferir o estoque dos produtos', 'Identificar itens abaixo do mínimo', 'Cotar com fornecedores', 'Fazer o pedido de compra', 'Receber e conferir a mercadoria', 'Atualizar estoque e custos no sistema'],
+    'semanal', 'Produtos sem estoque');
+  P('Marketing e divulgação Game Soul', 'Gerar vendas com conteúdo, loja online e marketplaces.',
+    ['Planejar o calendário de conteúdo', 'Produzir fotos e vídeos dos produtos', 'Publicar no Instagram e atualizar a loja', 'Atualizar anúncios nos marketplaces', 'Responder mensagens e comentários', 'Medir vendas por canal'],
+    'semanal', 'Vendas por canal');
+
+  const C = (name, frequency, items) => {
+    if (!has('checklists', name)) create('checklists', { business: 'gamesoul', name, frequency, items }, SYS);
+  };
+  C('Game Soul — Rotina diária', 'diario', ['Responder mensagens e pedidos (WhatsApp, Instagram, loja e marketplaces)', 'Conferir pagamentos confirmados', 'Separar, embalar e despachar os pedidos pagos', 'Enviar os códigos de rastreamento', 'Verificar atrasos e ocorrências de entrega']);
+  C('Game Soul — Rotina semanal', 'semanal', ['Conferir o estoque e os itens abaixo do mínimo', 'Atualizar preços e anúncios', 'Publicar conteúdo dos produtos', 'Revisar trocas e devoluções em aberto', 'Revisar vendas da semana por canal']);
+  C('Game Soul — Rotina mensal', 'mensal', ['Fechar vendas, custos (CMV), frete e taxas do mês', 'Planejar compras e reposição', 'Analisar produtos mais e menos vendidos', 'Revisar motivos de devolução', 'Planejar campanhas do próximo mês']);
 }
 
 // Checklists de atendimento comercial (venda, pós-venda e cancelamento) da Gika Treinadora e da GFIT Trainer.
@@ -140,6 +180,45 @@ export const SALES_CHECKLISTS = [
     'Verificar a interrupção das cobranças futuras, quando aplicável.',
     'Informar o que acontecerá com o acesso à plataforma e os dados, conforme as políticas aplicáveis.',
     'Registrar o motivo final do cancelamento.',
+  ]],
+  ['gamesoul', 'venda', 'Checklist de atendimento — Venda', [
+    'Registrar o contato ou pedido recebido.',
+    'Identificar o produto desejado.',
+    'Confirmar disponibilidade em estoque.',
+    'Informar preço, características e condições comerciais.',
+    'Calcular o frete e o prazo estimado de entrega.',
+    'Encaminhar o link de compra ou as instruções para concluir o pedido.',
+    'Confirmar o pagamento.',
+    'Registrar o pedido na plataforma.',
+    'Separar e conferir os produtos.',
+    'Preparar a embalagem.',
+    'Gerar a etiqueta de envio, conforme o processo logístico adotado.',
+    'Despachar o pedido.',
+    'Disponibilizar o código de rastreamento ao cliente.',
+  ]],
+  ['gamesoul', 'pos_venda', 'Checklist de atendimento — Pós-venda', [
+    'Confirmar que o pedido foi despachado.',
+    'Enviar o código de rastreamento.',
+    'Verificar se ocorreu atraso ou alguma ocorrência logística.',
+    'Confirmar a entrega quando possível.',
+    'Registrar problemas relatados pelo cliente.',
+    'Orientar sobre o uso do produto, quando necessário.',
+    'Receber solicitações de troca, devolução ou garantia.',
+  ]],
+  ['gamesoul', 'cancelamento', 'Checklist de atendimento — Cancelamento', [
+    'Receber e registrar a solicitação do cliente.',
+    'Identificar o número do pedido.',
+    'Verificar o status: pagamento pendente, pedido em preparação, enviado ou entregue.',
+    'Confirmar se o pedido pode ser interrompido antes do envio.',
+    'Verificar as condições de cancelamento ou devolução aplicáveis.',
+    'Informar ao cliente os próximos passos.',
+    'Solicitar o estorno ou reembolso quando devido.',
+    'Acompanhar a conclusão do procedimento financeiro.',
+    'Organizar a logística reversa quando necessária.',
+    'Conferir o produto devolvido, quando aplicável.',
+    'Atualizar o estoque conforme a condição do produto.',
+    'Registrar o motivo do cancelamento.',
+    'Encerrar o atendimento após a resolução.',
   ]],
 ];
 

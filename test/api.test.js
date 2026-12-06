@@ -474,6 +474,10 @@ test('Dados de dezembro/2026 e planos foram carregados (sem duplicar)', async ()
   assert.deepEqual(runs.map((l) => [l.stage, l.items.length]), [['venda', 13], ['pos_venda', 12], ['cancelamento', 10]]);
   const gf = (await admin('GET', '/checklist-runs')).body.filter((l) => l.frequency === 'atendimento' && l.business === 'gfit');
   assert.deepEqual(gf.map((l) => [l.stage, l.items.length]), [['venda', 9], ['pos_venda', 10], ['cancelamento', 10]]);
+  const gs = (await admin('GET', '/checklist-runs')).body.filter((l) => l.business === 'gamesoul');
+  assert.deepEqual(gs.filter((l) => l.frequency === 'atendimento').map((l) => [l.stage, l.items.length]), [['venda', 13], ['pos_venda', 7], ['cancelamento', 13]]);
+  assert.equal(gs.filter((l) => l.frequency !== 'atendimento').length, 3);
+  assert.equal((await admin('GET', '/data/processes?business=gamesoul&limit=100')).body.length, 6);
   const venda = runs[0];
   assert.equal((await admin('PUT', `/checklist-runs/${venda.id}`, { period_key: venda.period_key, done: [0, 1] })).status, 200);
   assert.deepEqual((await admin('GET', '/checklist-runs')).body.find((l) => l.id === venda.id).done, [0, 1]);
