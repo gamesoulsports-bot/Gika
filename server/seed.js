@@ -99,6 +99,12 @@ function upgrades() {
       setSetting('seed_version', 14);
     })();
   }
+  if (version < 15) {
+    db.transaction(() => {
+      seedOpsRoutines();
+      setSetting('seed_version', 15);
+    })();
+  }
 }
 
 // Metas por empresa (prioridades do ano) informadas pela Gika.
@@ -602,6 +608,45 @@ function seedOperations() {
   const has = db.prepare(`SELECT 1 FROM business_notes WHERE business = ? AND area = 'operacional' AND lower(title) = lower(?)`);
   for (const [business, notes] of Object.entries(OPERATIONS)) {
     for (const [title, content] of notes) if (!has.get(business, title)) create('business_notes', { business, area: 'operacional', title, content }, SYS);
+  }
+}
+
+// Tarefas diárias e semanais da operação de cada empresa (checklists que reiniciam sozinhos).
+// Atualiza os checklists de rotina que ainda estão com os itens originais; os já editados ficam como estão.
+export const OPS_ROUTINES = {
+  gika: {
+    diario: ['Rotina diária', ['Conferir agenda do dia', 'Responder leads e alunos pendentes', 'Registrar sessões presenciais realizadas', 'Analisar check-ins recebidos', 'Atualizar próxima ação dos leads contatados'],
+      ['Abrir o Dashboard Gika: cobrar mensalidades vencidas e dar baixa nas pagas', 'Conferir a agenda do dia e confirmar as aulas presenciais', 'Registrar as sessões presenciais realizadas', 'Responder leads e alunos pendentes (WhatsApp)', 'Analisar os check-ins recebidos da consultoria', 'Atualizar a próxima ação dos leads contatados', 'Registrar no cadastro do aluno ajustes, dores e observações']],
+    semanal: ['Rotina semanal', ['Revisar funil comercial e negociações paradas', 'Enviar lembretes de check-in da consultoria', 'Revisar treinos com atualização próxima', 'Agendar avaliações e reavaliações pendentes', 'Conferir tarefas atrasadas'],
+      ['Revisar o Kanban de treinos (vencidos, em andamento, esperando aprovação)', 'Montar e entregar os treinos em andamento', 'Enviar lembretes de check-in da consultoria', 'Agendar avaliações e reavaliações pendentes', 'Revisar funil comercial e negociações paradas', 'Conferir renovações e planos que vencem nos próximos 15 dias', 'Conferir tarefas atrasadas']],
+  },
+  gfit: {
+    diario: ['GFIT — Rotina diária', ['Responder suporte pendente (personais e alunos)', 'Responder novos leads', 'Conferir pagamentos e falhas de cobrança', 'Verificar erros reportados no app'],
+      ['Responder suporte pendente (personais e alunos)', 'Responder novos leads', 'Acompanhar novos cadastros e assinaturas', 'Conferir pagamentos e falhas de cobrança', 'Verificar se a plataforma está no ar e os erros reportados no app', 'Registrar bugs e pedidos de melhoria no roadmap']],
+    semanal: ['GFIT — Rotina semanal', ['Contatar personais em teste grátis (3º e 7º dia)', 'Revisar funil comercial', 'Contatar inadimplentes', 'Atualizar o roadmap do produto', 'Publicar posts de terça e quinta', 'Revisar indicadores: assinantes, MRR e cancelamentos'],
+      ['Contatar personais em teste grátis (3º e 7º dia)', 'Revisar funil comercial e retornar leads parados', 'Contatar inadimplentes', 'Conferir assinaturas que vencem nos próximos 7 dias', 'Priorizar correções e melhorias da semana (roadmap)', 'Conversar com 1 ou 2 treinadores para colher feedback', 'Publicar posts de terça e quinta', 'Revisar indicadores: assinantes, MRR e cancelamentos']],
+  },
+  gamesoul: {
+    diario: ['Game Soul — Rotina diária', ['Responder mensagens e pedidos (WhatsApp, Instagram, loja e marketplaces)', 'Conferir pagamentos confirmados', 'Separar, embalar e despachar os pedidos pagos', 'Enviar os códigos de rastreamento', 'Verificar atrasos e ocorrências de entrega'],
+      ['Responder mensagens e pedidos (WhatsApp, Instagram, loja e marketplaces)', 'Conferir pagamentos confirmados', 'Separar, embalar e despachar os pedidos pagos', 'Enviar os códigos de rastreamento', 'Verificar atrasos e ocorrências de entrega', 'Atualizar o estoque a cada venda e reposição']],
+    semanal: ['Game Soul — Rotina semanal', ['Conferir o estoque e os itens abaixo do mínimo', 'Atualizar preços e anúncios', 'Publicar conteúdo dos produtos', 'Revisar trocas e devoluções em aberto', 'Revisar vendas da semana por canal'],
+      ['Conferir o estoque e decidir a reposição dos itens abaixo do mínimo', 'Atualizar preços, fotos e descrições dos produtos campeões', 'Publicar conteúdo dos produtos', 'Revisar trocas, devoluções e avaliações em aberto', 'Revisar vendas da semana por canal']],
+  },
+  grupo: {
+    diario: ['Gestão — Rotina diária', null,
+      ['Abrir o CEO 360: contas em atraso, tarefas e compromissos do dia', 'Conferir o Dashboard Gika (mensalidades e treinos vencendo)', 'Dar baixa no Financeiro nas contas pagas do dia', 'Resolver as pendências urgentes das 3 empresas']],
+    semanal: ['Gestão — Rotina semanal', null,
+      ['Reunião de planejamento da semana (prioridades de cada empresa)', 'Revisar tarefas atrasadas de todas as empresas', 'Revisar as metas da semana', 'Conferir contas a pagar e a receber dos próximos 7 dias', 'Registrar ideias e melhorias']],
+  },
+};
+
+function seedOpsRoutines() {
+  for (const [business, byFreq] of Object.entries(OPS_ROUTINES)) {
+    for (const [frequency, [name, original, items]] of Object.entries(byFreq)) {
+      const row = db.prepare(`SELECT * FROM checklists WHERE business = ? AND frequency = ? AND name = ?`).get(business, frequency, name);
+      if (!row) create('checklists', { business, name, frequency, items }, SYS);
+      else if (original && row.items === JSON.stringify(original)) db.prepare(`UPDATE checklists SET items = ?, updated_at = datetime('now') WHERE id = ?`).run(JSON.stringify(items), row.id);
+    }
   }
 }
 

@@ -10,8 +10,30 @@ const STAGES = [['venda', 'Venda'], ['pos_venda', 'Pós-venda'], ['cancelamento'
 
 /** Checklists de atendimento comercial (venda, pós-venda, cancelamento) da empresa escolhida. */
 function SalesChecklists({ business }) {
+  return (
+    <ChecklistBoard business={business} title="Checklist de atendimento" tabs={STAGES} initialTab="venda"
+      match={(l, t) => l.frequency === 'atendimento' && (l.stage || 'venda') === t}
+      defaults={(t) => ({ frequency: 'atendimento', stage: t })} manualReset
+      empty={(t) => `Nenhum checklist de ${STAGES.find((s) => s[0] === t)[1].toLowerCase()} para esta empresa.`} />
+  );
+}
+
+const ROUTINES = [['diario', 'Diárias'], ['semanal', 'Semanais']];
+const fmt = (d) => d.split('-').reverse().slice(0, 2).join('/');
+/** Tarefas diárias e semanais da operação: marcadas no período e reiniciadas sozinhas no dia/semana seguinte. */
+function RoutineChecklists({ business }) {
+  return (
+    <ChecklistBoard business={business} title="Tarefas da operação — diárias e semanais" tabs={ROUTINES} initialTab="diario"
+      match={(l, t) => l.frequency === t}
+      defaults={(t) => ({ frequency: t })}
+      periodLabel={(l) => (l.frequency === 'diario' ? `Hoje · reinicia amanhã` : `Semana de ${fmt(l.period_key.slice(1))} · reinicia na segunda`)}
+      empty={(t) => `Nenhuma tarefa ${t === 'diario' ? 'diária' : 'semanal'} para esta empresa.`} />
+  );
+}
+
+function ChecklistBoard({ business, title, tabs, initialTab, match, defaults, manualReset, periodLabel, empty }) {
   const toast = useToast();
-  const [stage, setStage] = useState('venda');
+  const [stage, setStage] = useState(initialTab);
   const [rk, setRk] = useState(0);
   const [editing, setEditing] = useState(null);
   const state = useLoad(() => api('/checklist-runs'), [rk]);
@@ -51,19 +73,20 @@ function SalesChecklists({ business }) {
   }
   return (
     <div className="card stack" style={{ marginBottom: 16 }}>
-      <div className="spread"><h2 style={{ margin: 0 }}>Checklist de atendimento</h2><button className="btn sm" onClick={() => setEditing({ business, frequency: 'atendimento', stage })}>+ Novo checklist</button></div>
-      <Tabs tabs={STAGES} value={stage} onChange={setStage} />
+      <div className="spread"><h2 style={{ margin: 0 }}>{title}</h2>{business && <button className="btn sm" onClick={() => setEditing({ business, ...defaults(stage) })}>+ Novo checklist</button>}</div>
+      <Tabs tabs={tabs} value={stage} onChange={setStage} />
       <Loading state={state}>
         {(lists) => {
-          const mine = lists.filter((l) => l.frequency === 'atendimento' && l.business === business && (l.stage || 'venda') === stage);
-          if (!mine.length) return <div className="empty">Nenhum checklist de {STAGES.find((s) => s[0] === stage)[1].toLowerCase()} para esta empresa.</div>;
+          const mine = lists.filter((l) => (!business || l.business === business) && match(l, stage));
+          if (!mine.length) return <div className="empty">{empty(stage)}</div>;
           return mine.map((l) => (
             <div key={l.id} className="stack checklist" style={{ gap: 6 }}>
               <div className="spread">
                 <strong>{l.name}</strong>
                 <div className="row">
+                  {periodLabel && <span className="small muted">{periodLabel(l)}</span>}
                   <span className="small muted">{l.done.length}/{l.items.length} concluídos</span>
-                  {l.done.length > 0 && <button className="btn sm" onClick={() => save(l, [])}>Novo atendimento</button>}
+                  {manualReset && l.done.length > 0 && <button className="btn sm" onClick={() => save(l, [])}>Novo atendimento</button>}
                   <button className="btn sm ghost" onClick={() => setEditing(l)}>Editar</button>
                 </div>
               </div>
@@ -89,7 +112,7 @@ function SalesChecklists({ business }) {
                 )
               ))}
               <div className="row">
-                <input style={{ flex: 1, width: "auto" }} placeholder="Adicionar novo item do seu padrão de atendimento…" value={newItem[l.id] || ''} onChange={(e) => setNewItem((s) => ({ ...s, [l.id]: e.target.value }))} onKeyDown={(e) => e.key === 'Enter' && addItem(l)} />
+                <input style={{ flex: 1, width: "auto" }} placeholder="Adicionar novo item…" value={newItem[l.id] || ''} onChange={(e) => setNewItem((s) => ({ ...s, [l.id]: e.target.value }))} onKeyDown={(e) => e.key === 'Enter' && addItem(l)} />
                 <button className="btn primary" onClick={() => addItem(l)}>+ Adicionar</button>
               </div>
             </div>
@@ -108,8 +131,11 @@ export function OperationalTab({ tab, business }) {
   if (tab === 'comercial') return <><SalesChecklists business={business} /><NotesBoard business={business} areas={['comercial']} title="Comercial" /></>;
   if (tab === 'produto') return <NotesBoard business={business} areas={['produto']} title="Produto" />;
   return (
-    <EntityTable entity="tasks" params={{ ...bp, area: 'operacional' }} fixed={bp} defaultFilters={{ status: 'pendente' }} createLabel="Nova tarefa"
+    <>
+    <RoutineChecklists business={business} />
+    <EntityTable entity="tasks" title="Tarefas avulsas da operação" params={{ ...bp, area: 'operacional' }} fixed={bp} defaultFilters={{ status: 'pendente' }} createLabel="Nova tarefa"
       rowActions={(r, reload) => r.status === 'pendente' && <button className="btn sm" onClick={() => data.update('tasks', r.id, { status: 'concluida' }).then(reload).catch((e) => toast(e.message, 'error'))}>Concluir</button>} />
+    </>
   );
 }
 
