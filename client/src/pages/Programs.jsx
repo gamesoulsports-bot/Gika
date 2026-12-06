@@ -18,9 +18,9 @@ export default function Programs() {
               const count = students.filter((s) => s.program_id === p.id).length;
               return (
                 <div key={p.id} className="card stack" style={{ gap: 8 }}>
-                  <div className="spread">
-                    <h2 style={{ margin: 0 }}>{p.name}</h2>
-                    <button className="btn sm ghost" onClick={() => setEditing(p)}>Editar</button>
+                  <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 8 }}>
+                    <h2 style={{ margin: 0, flex: 1, minWidth: 0 }}>{p.name}</h2>
+                    <button className="btn sm ghost" style={{ flexShrink: 0 }} onClick={() => setEditing(p)}>Editar</button>
                   </div>
                   <div className="row">
                     <Badge tone="brand">{optionLabel(CATEGORIES, p.category)}</Badge>
