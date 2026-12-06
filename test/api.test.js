@@ -459,8 +459,17 @@ test('Dados de dezembro/2026 e planos foram carregados (sem duplicar)', async ()
   assert.equal(plans.filter((p) => p.price != null).length, 12);
   assert.equal(plans.find((p) => p.name === 'Consultoria Online + Nutricionista' && p.cycles === '6 meses').price, 997);
   const cult = (await admin('GET', '/data/culture_items?business=grupo&limit=100')).body;
-  assert.equal(cult.length, 5);
+  assert.equal(cult.length, 6);
   assert.ok(cult.find((c) => c.section === 'visao').content.includes('Até 2030'));
+  assert.ok(cult.find((c) => c.section === 'missao').content.includes('Transformar vidas'));
+  const models = (await admin('GET', '/data/business_models?limit=100')).body;
+  assert.equal(models.length, 5);
+  assert.equal((await admin('GET', '/data/business_models?business=gika')).body.length, 2);
+  const mel = (await admin('GET', '/data/ideas?category=processo&limit=100')).body;
+  assert.equal(mel.length, 7);
+  assert.equal(mel.filter((m) => m.business === 'gfit').length, 6);
+  seed();
+  assert.equal((await admin('GET', '/data/ideas?category=processo&limit=100')).body.length, 7);
 });
 
 test('Planilha de alunos: conversão das colunas', async () => {

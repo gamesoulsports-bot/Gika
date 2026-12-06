@@ -49,6 +49,86 @@ function upgrades() {
       setSetting('seed_version', 5);
     })();
   }
+  if (version < 6) {
+    db.transaction(() => {
+      seedStrategy();
+      setSetting('seed_version', 6);
+    })();
+  }
+}
+
+// Estratégia do ecossistema (detalhes por negócio, portfólio, funil, missão) e lista de melhorias, informadas pela Gika.
+export const BUSINESS_MODELS = [
+  {
+    business: 'gika', name: 'Gika Personal', essence: 'transformação', essence_note: 'serviço e autoridade', role: 'CEO / Professora',
+    promise: 'Nós cuidamos do amor da vida de alguém. Transformar o… (texto incompleto — completar)',
+    main_client: 'Empresários, atletas e pessoas em recuperação ou que… (texto incompleto — completar)',
+    client: 'Empresários, atletas e pessoas que buscam saúde, recuperação e performance',
+    sells: 'Personal training presencial, avaliação e acompanhamento individualizado',
+    revenue: 'Mensalidades de treinamento / pacotes de sessões',
+    channels: 'Instagram, indicação, networking e WhatsApp',
+    monthly_target: 'R$ 10 mil por mês',
+    funnel_stage: 'Serviço', funnel_text: 'Você vende transformação.\nAutoridade, método e transformação.',
+  },
+  {
+    business: 'gika', name: 'Gika Digital', essence: 'escala', essence_note: 'escala do seu método', role: 'CEO / Professora Digital',
+    promise: 'Levar o meu método até você, onde estiver, para transformar… (texto incompleto — completar)',
+    main_client: 'Pessoas que querem treinar, mas não têm acesso a um… (texto incompleto — completar)',
+    client: 'Pessoas que querem treinar com orientação, mas não têm acesso ao acompanhamento presencial',
+    sells: 'Treinamento online, método e acompanhamento digital',
+    revenue: 'Assinaturas / planos digitais',
+    channels: 'Instagram, conteúdo, tráfego pago e indicação',
+    monthly_target: 'R$ 20 mil por mês',
+    funnel_stage: 'Escala', funnel_text: 'Você vende seu método sem depender da sua presença física.\nAutoridade, método e transformação.',
+  },
+  {
+    business: 'gfit', name: 'GFIT', essence: 'tecnologia', essence_note: 'tecnologia e recorrência', role: 'CEO / Plataforma',
+    promise: 'Transformar a forma como profissionais prescrevem, acompanham… (texto incompleto — completar)',
+    main_client: 'Personal trainers e profissionais do movimento.',
+    client: 'Personal trainers e profissionais do movimento',
+    sells: 'Plataforma de gestão, prescrição e acompanhamento de alunos',
+    revenue: 'Assinatura recorrente / planos mensais, trimestrais, semestrais e anuais',
+    channels: 'Instagram, LinkedIn, indicação, parceiros e tráfego pago',
+    monthly_target: 'R$ 1 mil por mês',
+    funnel_stage: 'Tecnologia', funnel_text: 'Você vende estrutura e eficiência para profissionais e alunos.\nTecnologia que entrega e escala o método.',
+  },
+  {
+    business: 'gamesoul', name: 'Game Soul', essence: 'produtos', essence_note: 'produtos e comércio', role: 'CEO / Marca de produtos',
+    promise: 'Na Game Soul, acreditamos que o movimento transforma.',
+    main_client: 'Consumidor final e profissionais do movimento.',
+    client: 'Consumidor final e profissionais do movimento',
+    sells: 'Equipamentos e acessórios para treino, mobilidade, recuperação e performance',
+    revenue: 'Venda de produtos físicos',
+    channels: 'Instagram, loja online, WhatsApp, marketplaces e indicação',
+    monthly_target: 'R$ 1 mil por mês',
+    funnel_stage: 'Produto', funnel_text: 'Você vende equipamentos e soluções para o movimento.\nProdutos que complementam a… (texto incompleto — completar)',
+  },
+  { business: 'grupo', name: 'Gestão do Ecossistema', essence: 'visão estratégica', essence_note: 'visão estratégica do grupo' },
+];
+
+export const MELHORIAS = [
+  ['gika', 'Automatizar no cloud'],
+  ['gfit', 'CRM - Automatizar'],
+  ['gfit', 'Lampage'],
+  ['gfit', 'Onboarding'],
+  ['gfit', 'Kit para funcionário'],
+  ['gfit', 'Automatização'],
+  ['gfit', 'Sistema para personal'],
+];
+
+function seedStrategy() {
+  const findModel = db.prepare(`SELECT id FROM business_models WHERE lower(name) = lower(?)`);
+  BUSINESS_MODELS.forEach((m, i) => {
+    if (!findModel.get(m.name)) create('business_models', { ...m, position: i + 1 }, SYS);
+  });
+  const mission = 'Transformar vidas através do movimento, unindo treinamento, tecnologia e produtos que promovam saúde, performance e qualidade de vida.';
+  if (!db.prepare(`SELECT 1 FROM culture_items WHERE business = 'grupo' AND section = 'missao'`).get()) {
+    create('culture_items', { business: 'grupo', section: 'missao', title: 'Missão do Ecossistema', content: mission, position: 0 }, SYS);
+  }
+  const have = new Set(db.prepare(`SELECT title FROM ideas`).all().map((r) => normDesc(r.title)));
+  for (const [business, title] of MELHORIAS) {
+    if (!have.has(normDesc(title))) create('ideas', { business, category: 'processo', title, status: 'nova' }, SYS);
+  }
 }
 
 // As despesas/custos de Dez/26 são da GFIT Trainer (inclui lançamentos recorrentes já gerados a partir delas).

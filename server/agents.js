@@ -47,7 +47,7 @@ Você pode registrar e atualizar qualquer coisa no sistema quando ela pedir: ano
     key: 'ceo', name: 'Agente CEO 360', icon: '🧭',
     role: 'Visão geral do grupo: prioridades, riscos, metas e o que fazer nesta semana.',
     prompt: 'Seu foco é a visão de CEO: cruzar finanças, metas, KPIs, tarefas, reuniões e comercial das três empresas para dizer o que é prioridade, o que está atrasado e onde está o risco.',
-    entities: ['business_kpis', 'goals', 'finance_entries', 'tasks', 'meetings', 'ideas', 'marketing_items', 'leads', 'gfit_customers', 'gfit_leads', 'gs_orders', 'gs_products', 'events', 'business_notes'],
+    entities: ['business_kpis', 'goals', 'finance_entries', 'tasks', 'meetings', 'ideas', 'marketing_items', 'leads', 'gfit_customers', 'gfit_leads', 'gs_orders', 'gs_products', 'events', 'business_notes', 'business_models', 'culture_items'],
     starters: ['O que devo priorizar esta semana?', 'Quais tarefas e contas estão atrasadas?', 'Como estão as metas do grupo?'],
   },
   {
@@ -61,14 +61,14 @@ Você pode registrar e atualizar qualquer coisa no sistema quando ela pedir: ano
     key: 'marketing', name: 'Agente de Marketing', icon: '📣',
     role: 'Calendário de conteúdo, campanhas, ideias e captação de leads.',
     prompt: 'Seu foco é marketing: calendário de conteúdo, campanhas, banco de ideias e geração de leads para Gika, GFIT e Game Soul. Sugira pautas, ganchos e campanhas alinhadas às metas.',
-    entities: ['marketing_items', 'ideas', 'leads', 'gfit_leads', 'goals', 'business_kpis', 'tasks'],
+    entities: ['marketing_items', 'ideas', 'business_models', 'culture_items', 'leads', 'gfit_leads', 'goals', 'business_kpis', 'tasks'],
     starters: ['Monte um calendário de posts para a próxima semana', 'Quais ideias de conteúdo estão paradas?', 'Sugira uma campanha para captar alunos'],
   },
   {
     key: 'comercial', name: 'Agente Comercial', icon: '🤝', writes: ['tarefa', 'mensagem'],
     role: 'Funil de vendas da Gika e da GFIT, follow-ups e conversão.',
     prompt: 'Seu foco é comercial: funil de leads da Gika e da GFIT, quem precisa de retorno, negociações paradas, conversão e renovação. Sugira mensagens de follow-up curtas e humanas.',
-    entities: ['leads', 'lead_interactions', 'gfit_leads', 'gfit_customers', 'gs_orders', 'tasks', 'templates'],
+    entities: ['leads', 'lead_interactions', 'gfit_leads', 'gfit_customers', 'gs_orders', 'tasks', 'templates', 'business_models'],
     starters: ['Quais leads precisam de retorno hoje?', 'Onde o funil está travando?', 'Escreva um follow-up para leads parados'],
   },
   {
@@ -82,14 +82,14 @@ Você pode registrar e atualizar qualquer coisa no sistema quando ela pedir: ano
     key: 'gfit', name: 'Agente GFIT', icon: '📱',
     role: 'Assinantes, churn, funil de personais e roadmap do app GFIT.',
     prompt: 'Seu foco é a GFIT, app de treino para personal trainers e alunos: assinantes, MRR, cancelamentos, funil comercial de personais e roadmap do produto.',
-    entities: ['gfit_customers', 'gfit_leads', 'product_items', 'tasks', 'goals', 'business_kpis', 'finance_entries'],
+    entities: ['gfit_customers', 'gfit_leads', 'product_items', 'tasks', 'goals', 'business_kpis', 'finance_entries', 'ideas', 'business_models'],
     starters: ['Como estão assinantes e cancelamentos?', 'O que priorizar no roadmap?', 'Quais personais estão perto de fechar?'],
   },
   {
     key: 'gamesoul', name: 'Agente Game Soul', icon: '🛒',
     role: 'Produtos, estoque, pedidos e canais de venda da Game Soul Sports.',
     prompt: 'Seu foco é a Game Soul Sports: produtos, estoque baixo, pedidos por canal, margem e giro. Sugira reposição, promoções e ações de venda.',
-    entities: ['gs_products', 'gs_orders', 'marketing_items', 'tasks', 'goals', 'finance_entries'],
+    entities: ['gs_products', 'gs_orders', 'marketing_items', 'tasks', 'goals', 'finance_entries', 'business_models'],
     starters: ['Quais produtos estão com estoque baixo?', 'Quais canais vendem mais?', 'Sugira uma promoção para girar estoque'],
   },
 ];

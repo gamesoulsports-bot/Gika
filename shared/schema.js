@@ -534,6 +534,26 @@ export const ENTITIES = {
       { name: 'status', label: 'Situação', type: 'select', options: [['nova', 'Nova'], ['avaliando', 'Avaliando'], ['aprovada', 'Aprovada'], ['executada', 'Executada'], ['descartada', 'Descartada']], default: 'nova', required: true, list: true, filter: true },
     ],
   },
+  business_models: {
+    label: 'Negócio', plural: 'Modelo de negócio', module: 'estrategia', title: 'name', order: 'position, id',
+    fields: [
+      BUSINESS('gika'),
+      { name: 'name', label: 'Negócio / marca', type: 'text', required: true, list: true },
+      { name: 'essence', label: 'Papel no ecossistema (= …)', type: 'text', list: true },
+      { name: 'essence_note', label: 'Complemento do papel', type: 'text' },
+      { name: 'role', label: 'Função', type: 'text' },
+      { name: 'promise', label: 'Promessa', type: 'textarea' },
+      { name: 'main_client', label: 'Principal cliente', type: 'textarea' },
+      { name: 'client', label: 'Cliente', type: 'textarea' },
+      { name: 'sells', label: 'O que vende', type: 'textarea' },
+      { name: 'revenue', label: 'Como ganha dinheiro', type: 'textarea' },
+      { name: 'channels', label: 'Canal de aquisição', type: 'textarea' },
+      { name: 'monthly_target', label: 'Meta mensal', type: 'text', list: true },
+      { name: 'funnel_stage', label: 'Etapa no funil', type: 'text' },
+      { name: 'funnel_text', label: 'Descrição no funil', type: 'textarea' },
+      { name: 'position', label: 'Ordem', type: 'number' },
+    ],
+  },
   culture_items: {
     label: 'Item de cultura', plural: 'Cultura', module: 'cultura', title: 'title', order: 'section, position, id',
     fields: [
