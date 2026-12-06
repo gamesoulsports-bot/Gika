@@ -7,7 +7,7 @@ import { BizTag, BusinessTabs, useBusiness } from '../components/office.jsx';
 import { OPERATIONAL_TABS, OperationalTab } from './office/Operational.jsx';
 import { useAuth, can } from '../auth.js';
 import { api, data, todayStr } from '../api.js';
-import { Badge, EntityForm, EntityTable, Loading, PageHead, Tabs, useLoad, useToast } from '../components/ui.jsx';
+import { Badge, EntityForm, EntityTable, Loading, PageHead, Tabs, useLoad, useToast, TrashIcon } from '../components/ui.jsx';
 
 const FREQ_LABEL = { diario: 'Hoje', semanal: 'Esta semana', mensal: 'Este mês', atendimento: 'Atendimento atual' };
 
@@ -86,7 +86,7 @@ export function Checklists({ business }) {
                           <span>{it}</span>
                         </label>
                         <button className="btn sm ghost" title="Editar item" onClick={() => setEditItem({ id: l.id, idx: i, text: it })}>Editar</button>
-                        <button className="btn sm ghost danger" title="Excluir item" onClick={() => delItem(l, i)}>Excluir</button>
+                        <button className="btn sm ghost danger" title="Excluir item" aria-label="Excluir item" onClick={() => delItem(l, i)}><TrashIcon /></button>
                       </div>
                     )
                   ))}

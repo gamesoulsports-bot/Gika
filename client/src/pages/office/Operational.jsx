@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Navigate } from 'react-router-dom';
 import { api, data } from '../../api.js';
-import { EntityForm, Loading, Tabs, useLoad, useToast } from '../../components/ui.jsx';
+import { EntityForm, Loading, Tabs, useLoad, useToast, TrashIcon } from '../../components/ui.jsx';
 import { NotesBoard } from '../../components/office.jsx';
 
 export const OPERATIONAL_TABS = [['operacional', 'Operacional'], ['comercial', 'Comercial'], ['produto', 'Produto'], ['tarefas_op', 'Tarefas da operação']];
@@ -106,7 +106,7 @@ function ChecklistBoard({ business, title, tabs, initialTab, match, defaults, ma
                     </label>
                     <div className="row" style={{ gap: 4 }}>
                       <button className="btn sm ghost" title="Editar item" onClick={() => setEditItem({ id: l.id, idx: i, text: it })}>Editar</button>
-                      <button className="btn sm ghost danger" title="Excluir item" onClick={() => delItem(l, i)}>Excluir</button>
+                      <button className="btn sm ghost danger" title="Excluir item" aria-label="Excluir item" onClick={() => delItem(l, i)}><TrashIcon /></button>
                     </div>
                   </div>
                 )
