@@ -213,6 +213,7 @@ r.get('/consulting-board', requireModule('consultoria'), (req, res) => {
 export function periodKey(freq, date = today()) {
   if (freq === 'diario') return date;
   if (freq === 'mensal') return date.slice(0, 7);
+  if (freq === 'trimestral') return `T${date.slice(0, 4)}-${Math.floor((Number(date.slice(5, 7)) - 1) / 3) + 1}`;
   if (freq === 'atendimento') return 'atendimento'; // checklist do atendimento em andamento; reiniciado manualmente
   const d = new Date(date + 'T00:00:00Z');
   const dow = (d.getUTCDay() + 6) % 7;

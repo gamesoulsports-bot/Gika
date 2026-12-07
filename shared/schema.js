@@ -11,6 +11,14 @@ export const MODULE_GROUPS = [
   ['sistema', 'Sistema'],
 ];
 
+export const PLAN_SECTIONS = [
+  ['direcionamento', 'Direcionamento estratégico'], ['proposito', 'Propósito'], ['visao', 'Visão do ano'], ['valores', 'Valores'],
+  ['funcao', 'Função estratégica'], ['posicionamento', 'Posicionamento'], ['responsabilidades', 'Responsabilidades-chave'],
+  ['prioridades', 'Prioridades do ano'], ['objetivos', 'Objetivos estratégicos'], ['pilares', 'Pilares estratégicos'],
+  ['trimestre', 'Plano por trimestre'], ['kpis', 'Indicadores (KPIs)'], ['estrutura', 'Estrutura de gestão'],
+  ['ordem', 'Ordem de execução'], ['final', 'Direcionamento final'], ['observacao', 'Observações'],
+];
+
 export const MODULES = [
   // Escritório 360 — visão de todo o grupo (Gika, GFIT, Game Soul)
   { key: 'ceo', label: 'CEO 360', path: '/', group: 'escritorio' },
@@ -434,7 +442,7 @@ export const ENTITIES = {
     fields: [
       BUSINESS('grupo'),
       { name: 'name', label: 'Nome', type: 'text', required: true, list: true },
-      { name: 'frequency', label: 'Frequência', type: 'select', options: [['diario', 'Diário'], ['semanal', 'Semanal'], ['mensal', 'Mensal'], ['atendimento', 'Por atendimento (comercial)']], required: true, list: true },
+      { name: 'frequency', label: 'Frequência', type: 'select', options: [['diario', 'Diário'], ['semanal', 'Semanal'], ['mensal', 'Mensal'], ['trimestral', 'Trimestral'], ['atendimento', 'Por atendimento (comercial)']], required: true, list: true },
       { name: 'stage', label: 'Etapa do atendimento', type: 'select', options: [['venda', 'Venda'], ['pos_venda', 'Pós-venda'], ['cancelamento', 'Cancelamento']], list: true, filter: true },
       { name: 'items', label: 'Itens (um por linha)', type: 'json', required: true },
     ],
@@ -577,6 +585,19 @@ export const ENTITIES = {
       { name: 'email', label: 'E-mail', type: 'email' },
       { name: 'status', label: 'Situação', type: 'select', options: [['ativo', 'Ativo'], ['inativo', 'Inativo']], default: 'ativo', required: true, list: true, filter: true },
       { name: 'notes', label: 'Observações (feedbacks, combinados)', type: 'textarea' },
+    ],
+  },
+  plan_items: {
+    label: 'Item do planejamento', plural: 'Planejamento estratégico', module: 'estrategia', title: 'title', order: 'year, section, quarter, position, id',
+    fields: [
+      BUSINESS('grupo'),
+      { name: 'year', label: 'Ano', type: 'number', required: true, default: 2027, list: true, filter: true },
+      { name: 'section', label: 'Seção', type: 'select', options: PLAN_SECTIONS, required: true, list: true, filter: true },
+      { name: 'quarter', label: 'Trimestre (1 a 4)', type: 'number', min: 1, max: 4 },
+      { name: 'title', label: 'Título / item', type: 'text', required: true, list: true },
+      { name: 'content', label: 'Detalhe', type: 'textarea' },
+      { name: 'status', label: 'Situação', type: 'select', options: [['pendente', 'A fazer'], ['andamento', 'Em andamento'], ['concluido', 'Concluído']], default: 'pendente', list: true, filter: true },
+      { name: 'position', label: 'Ordem', type: 'number' },
     ],
   },
   business_notes: {

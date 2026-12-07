@@ -483,7 +483,7 @@ test('Dados de dezembro/2026 e planos foram carregados (sem duplicar)', async ()
   assert.equal(prods.length, 37);
   assert.equal(prods.filter((x) => x.status === 'inativo').length, 4);
   assert.equal(prods.find((x) => x.name === 'Fita de Treino de Suspensao TRX Vollo').price, 167.9);
-  const goals = (await admin('GET', '/data/goals?horizon=ano&limit=100')).body;
+  const goals = (await admin('GET', '/data/goals?horizon=ano&limit=100')).body.filter((g) => g.due_date !== '2027-12-31');
   assert.equal(goals.filter((g) => g.business === 'gika').length, 5);
   assert.equal(goals.filter((g) => g.business === 'gfit').length, 5);
   assert.equal(goals.filter((g) => g.business === 'gamesoul').length, 4);
@@ -633,4 +633,21 @@ test('Planilha de alunos: conversão das colunas', async () => {
     [r.full_name, r.category, r.status, r.billing_period, r.monthly_fee, r.payment_status, r.payment_due_date, r.recurring_billing, r.start_date, r.email],
     ['Maria Silva', 'online', 'cancelado', 'trimestral', 1349, 'pendente', '2026-12-15', false, null, 'maria@example.com']
   );
+});
+
+test('Planejamento 2027: itens, metas do ano e rotina trimestral', async () => {
+  const grupo = (await admin('GET', '/data/plan_items?business=grupo&year=2027&limit=200')).body;
+  assert.equal(grupo.filter((r) => r.section === 'objetivos').length, 7);
+  assert.equal(grupo.filter((r) => r.section === 'trimestre' && r.position).length, 28);
+  const gika = (await admin('GET', '/data/plan_items?business=gika&year=2027&limit=200')).body;
+  assert.ok(gika.some((r) => r.section === 'prioridades'));
+  const goals = (await admin('GET', '/data/goals?business=gamesoul&limit=100')).body;
+  assert.ok(goals.filter((g) => g.due_date === '2027-12-31').length >= 7);
+  const item = grupo.find((r) => r.section === 'objetivos');
+  const upd = (await admin('PUT', `/data/plan_items/${item.id}`, { status: 'concluido' })).body;
+  assert.equal(upd.status, 'concluido');
+  const { periodKey } = await import('../server/routes/ops.js');
+  assert.equal(periodKey('trimestral', '2027-05-10'), 'T2027-2');
+  const lists = (await admin('GET', '/data/checklists?business=grupo&limit=100')).body;
+  assert.ok(lists.some((l) => l.frequency === 'trimestral'));
 });

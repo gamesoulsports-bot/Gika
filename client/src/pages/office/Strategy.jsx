@@ -3,6 +3,7 @@ import { useSearchParams } from 'react-router-dom';
 import { ENTITIES, optionLabel } from '@shared/schema.js';
 import { br, data } from '../../api.js';
 import { EntityForm, EntityTable, Loading, PageHead, Tabs, useLoad } from '../../components/ui.jsx';
+import StrategicPlan from './Plan.jsx';
 import { BizTag, BusinessTabs, NotesBoard, Progress, useBusiness } from '../../components/office.jsx';
 
 const GF = Object.fromEntries(ENTITIES.goals.fields.map((f) => [f.name, f]));
@@ -137,14 +138,15 @@ function BusinessModels({ business }) {
 export default function Strategy() {
   const [business, setBusiness] = useBusiness();
   const [sp, setSp] = useSearchParams();
-  const tab = sp.get('tab') || 'modelo';
+  const tab = sp.get('tab') || 'planejamento';
   const setTab = (t) => { const n = new URLSearchParams(sp); n.set('tab', t); setSp(n, { replace: true }); };
   const bp = business ? { business } : {};
   return (
     <div>
-      <PageHead title="Estratégia" sub="Modelo de negócio, melhorias, metas, indicadores e ideias de cada empresa." />
+      <PageHead title="Estratégia" sub="Planejamento do ano, modelo de negócio, metas, indicadores e ideias de cada empresa." />
       <BusinessTabs value={business} onChange={setBusiness} />
-      <Tabs tabs={[['modelo', 'Modelo de negócio'], ['melhorias', 'Melhorias'], ['metas', 'Metas e planejamento'], ['indicadores', 'Indicadores'], ['ideias', 'Banco de ideias'], ['anotacoes', 'Anotações estratégicas']]} value={tab} onChange={setTab} />
+      <Tabs tabs={[['planejamento', 'Planejamento'], ['modelo', 'Modelo de negócio'], ['melhorias', 'Melhorias'], ['metas', 'Metas e planejamento'], ['indicadores', 'Indicadores'], ['ideias', 'Banco de ideias'], ['anotacoes', 'Anotações estratégicas']]} value={tab} onChange={setTab} />
+      {tab === 'planejamento' && <StrategicPlan business={business} />}
       {tab === 'modelo' && <BusinessModels business={business} />}
       {tab === 'melhorias' && <EntityTable key={business} entity="ideas" params={{ ...bp, category: 'processo' }} fixed={{ ...bp, category: 'processo' }} createLabel="Nova melhoria" />}
       {tab === 'metas' && <Goals business={business} />}

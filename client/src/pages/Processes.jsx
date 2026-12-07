@@ -9,7 +9,7 @@ import { useAuth, can } from '../auth.js';
 import { api, data, todayStr } from '../api.js';
 import { Badge, EntityForm, EntityTable, Loading, PageHead, Tabs, useLoad, useToast, TrashIcon } from '../components/ui.jsx';
 
-const FREQ_LABEL = { diario: 'Hoje', semanal: 'Esta semana', mensal: 'Este mês', atendimento: 'Atendimento atual' };
+const FREQ_LABEL = { diario: 'Hoje', semanal: 'Esta semana', mensal: 'Este mês', trimestral: 'Este trimestre', atendimento: 'Atendimento atual' };
 
 export function Checklists({ business }) {
   const toast = useToast();
@@ -62,7 +62,7 @@ export function Checklists({ business }) {
       <Loading state={state}>
         {(lists) => (
           <div className="grid g3">
-            {lists.filter((l) => l.frequency !== 'atendimento' && (!business || l.business === business)).sort((a, b) => ({ diario: 0, semanal: 1, mensal: 2 }[a.frequency] ?? 3) - ({ diario: 0, semanal: 1, mensal: 2 }[b.frequency] ?? 3)).map((l) => {
+            {lists.filter((l) => l.frequency !== 'atendimento' && (!business || l.business === business)).sort((a, b) => ({ diario: 0, semanal: 1, mensal: 2, trimestral: 3 }[a.frequency] ?? 3) - ({ diario: 0, semanal: 1, mensal: 2, trimestral: 3 }[b.frequency] ?? 3)).map((l) => {
               const pct = l.items.length ? Math.round((l.done.length / l.items.length) * 100) : 0;
               return (
                 <div key={l.id} className="card stack checklist" style={{ gap: 6 }}>

@@ -1,6 +1,7 @@
 import { db, getSettings, setSetting } from './db.js';
 import { create, syncAllConsulting } from './crud.js';
 import { syncAllCharges } from './student-billing.js';
+import { seedPlan2027 } from './plan-2027.js';
 import { importStudentsFile } from './importers/alunos.js';
 
 // Dados de referência inseridos apenas quando a tabela correspondente está vazia.
@@ -115,6 +116,12 @@ function upgrades() {
     db.transaction(() => {
       seedBusinessCulture();
       setSetting('seed_version', 17);
+    })();
+  }
+  if (version < 18) {
+    db.transaction(() => {
+      seedPlan2027();
+      setSetting('seed_version', 18);
     })();
   }
 }
