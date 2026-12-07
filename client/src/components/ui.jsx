@@ -203,6 +203,15 @@ export function formatValue(f, row) {
     case 'ref': return row[`${f.name}_label`] ?? `#${v}`;
     case 'number': return num(v);
     case 'json': return Array.isArray(v) ? v.join(' → ') : v;
+    case 'url': {
+      const u = String(v);
+      let short = u.replace(/^https?:\/\/(www\.)?/, '');
+      if (short.length > 40) short = short.slice(0, 40) + '…';
+      return (
+        <a href={u} target="_blank" rel="noreferrer noopener" title={u} onClick={(e) => e.stopPropagation()}
+          style={{ display: 'inline-block', maxWidth: 280, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', verticalAlign: 'bottom' }}>{short}</a>
+      );
+    }
     case 'textarea': return <span title={v}>{String(v).length > 90 ? String(v).slice(0, 90) + '…' : v}</span>;
     default: return String(v);
   }
