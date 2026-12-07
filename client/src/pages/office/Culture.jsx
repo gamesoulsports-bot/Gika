@@ -18,22 +18,24 @@ function CultureBoard({ business }) {
           rows.length === 0 ? (
             <div className="empty">Cadastre propósito, missão, visão, valores e regras de comunicação.</div>
           ) : (
-            SECTIONS.filter(([k]) => rows.some((r) => r.section === k)).map(([k, label]) => (
+            <div className="grid g2">
+            {SECTIONS.filter(([k]) => rows.some((r) => r.section === k)).map(([k, label]) => (
               <div key={k} className="stack" style={{ gap: 8 }}>
                 <h2 style={{ margin: '8px 0 0' }}>{label}</h2>
-                <div className="grid g2">
+                <div className="stack" style={{ gap: 12, flex: 1 }}>
                   {rows.filter((r) => r.section === k).map((r) => (
-                    <div key={r.id} className="card note">
-                      <div className="spread" style={{ marginBottom: 6 }}>
-                        <h3 style={{ margin: 0 }}>{r.title}</h3>
-                        <div className="row"><BizTag value={r.business} /><button className="btn sm ghost" onClick={() => setEditing(r)}>Editar</button></div>
+                    <div key={r.id} className="card note" style={{ flex: 1 }}>
+                      <div className="card-head" style={{ marginBottom: 6 }}>
+                        <h3 style={{ margin: 0, minWidth: 0 }}>{r.title}</h3>
+                        <div className="row" style={{ flexShrink: 0 }}><BizTag value={r.business} /><button className="btn sm ghost" onClick={() => setEditing(r)}>Editar</button></div>
                       </div>
                       <div className="pre">{r.content || <span className="muted">—</span>}</div>
                     </div>
                   ))}
                 </div>
               </div>
-            ))
+            ))}
+            </div>
           )
         }
       </Loading>

@@ -36,12 +36,13 @@ export function useBusiness() {
   return [business, set];
 }
 
-export function BusinessTabs({ value, onChange, include = BUSINESSES.map((b) => b[0]) }) {
+export function BusinessTabs({ value, onChange, include = BUSINESSES.map((b) => b[0]), extra }) {
   return (
     <div className="biz-tabs" role="tablist" aria-label="Empresa">
       {BUSINESSES.filter(([k]) => include.includes(k)).map(([k, l]) => (
         <button key={k} className={value === k ? 'active' : ''} onClick={() => onChange(k)} style={value === k ? { borderColor: BIZ_COLOR[k], color: BIZ_COLOR[k] } : undefined}>{l}</button>
       ))}
+      {extra && <button className={extra.active ? 'active' : ''} onClick={extra.onClick}>{extra.label}</button>}
     </div>
   );
 }

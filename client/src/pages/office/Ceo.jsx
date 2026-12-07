@@ -31,10 +31,7 @@ export default function Ceo() {
   return (
     <div>
       <PageHead title="CEO 360" sub={biz ? 'Visão executiva da empresa selecionada. Use "Consolidado" para ver o ecossistema todo.' : 'Visão consolidada de todo o ecossistema: Gika Treinadora, GFIT Trainer e Game Soul Sports.'} />
-      <div className="row" style={{ marginBottom: 14, alignItems: 'center' }}>
-        <BusinessTabs value={all ? null : business} onChange={(v) => { setAll(false); setBusiness(v); }} />
-        <button className={`btn sm${all ? ' primary' : ''}`} onClick={() => setAll(true)}>Consolidado</button>
-      </div>
+      <BusinessTabs value={all ? null : business} onChange={(v) => { setAll(false); setBusiness(v); }} extra={{ label: 'Consolidado', active: all, onClick: () => setAll(true) }} />
       <Shortcuts />
       <Loading state={state}>
         {(d) => (
@@ -58,7 +55,7 @@ export default function Ceo() {
               <div className="grid g2">
                 <div className="card">
                   <h2>{biz ? 'Resultado da empresa — mês atual' : 'Resultado por empresa — mês atual'}</h2>
-                  <table className="table">
+                  <div className="table-wrap"><table className="table">
                     <thead><tr><th>Empresa</th><th className="right">Receitas</th><th className="right">Despesas</th><th className="right">Resultado</th></tr></thead>
                     <tbody>
                       {d.finance.byBusiness.filter((b) => b.receitas || b.despesas).map((b) => (
@@ -71,7 +68,7 @@ export default function Ceo() {
                       ))}
                       {!d.finance.byBusiness.some((b) => b.receitas || b.despesas) && <tr><td colSpan={4} className="muted">Nenhum lançamento neste mês.</td></tr>}
                     </tbody>
-                  </table>
+                  </table></div>
                 </div>
                 <div className="card">
                   <h2>Receitas x despesas — 12 meses</h2>
@@ -109,7 +106,7 @@ export default function Ceo() {
               )}
             </div>
 
-            <div className="grid g3">
+            <div className="grid g2">
               {d.meetings && (
                 <div className="card">
                   <div className="card-head"><h2 style={{ margin: 0 }}>Próximas reuniões</h2><button className="btn sm" onClick={() => nav('/reunioes')}>Abrir</button></div>
@@ -122,21 +119,22 @@ export default function Ceo() {
                   {d.events.length ? d.events.map((e) => <div key={e.id} className="small" style={{ padding: '4px 0' }}><strong>{brDateTime(e.start_at)}</strong> — {e.title}</div>) : <div className="muted">Nada agendado nos próximos 7 dias.</div>}
                 </div>
               )}
-              {d.marketing && (
-                <div className="card">
-                  <div className="card-head"><h2 style={{ margin: 0 }}>Marketing</h2><button className="btn sm" onClick={() => nav('/marketing')}>Abrir</button></div>
-                  <table className="table">
-                    <thead><tr><th>Empresa</th>{MK.map(([k, l]) => <th key={k} className="right">{l}</th>)}</tr></thead>
-                    <tbody>
-                      {BUSINESSES.filter(([b]) => d.marketing.some((m) => m.business === b)).map(([b]) => (
-                        <tr key={b}><td><BizTag value={b} /></td>{MK.map(([k]) => <td key={k} className="right">{d.marketing.find((m) => m.business === b && m.status === k)?.c || 0}</td>)}</tr>
-                      ))}
-                      {!d.marketing.length && <tr><td colSpan={5} className="muted">Nenhuma ação cadastrada.</td></tr>}
-                    </tbody>
-                  </table>
-                </div>
-              )}
             </div>
+
+            {d.marketing && (
+              <div className="card">
+                <div className="card-head"><h2 style={{ margin: 0 }}>Marketing</h2><button className="btn sm" onClick={() => nav('/marketing')}>Abrir</button></div>
+                <div className="table-wrap"><table className="table">
+                  <thead><tr><th>Empresa</th>{MK.map(([k, l]) => <th key={k} className="right">{l}</th>)}</tr></thead>
+                  <tbody>
+                    {BUSINESSES.filter(([b]) => d.marketing.some((m) => m.business === b)).map(([b]) => (
+                      <tr key={b}><td><BizTag value={b} /></td>{MK.map(([k]) => <td key={k} className="right">{d.marketing.find((m) => m.business === b && m.status === k)?.c || 0}</td>)}</tr>
+                    ))}
+                    {!d.marketing.length && <tr><td colSpan={5} className="muted">Nenhuma ação cadastrada.</td></tr>}
+                  </tbody>
+                </table></div>
+              </div>
+            )}
 
             {d.kpis.length > 0 && (
               <div className="card">
