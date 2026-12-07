@@ -651,3 +651,9 @@ test('Planejamento 2027: itens, metas do ano e rotina trimestral', async () => {
   const lists = (await admin('GET', '/data/checklists?business=grupo&limit=100')).body;
   assert.ok(lists.some((l) => l.frequency === 'trimestral'));
 });
+
+test('Processos de gestão do Grupo G3', async () => {
+  const rows = (await admin('GET', '/data/processes?business=grupo&limit=100')).body;
+  assert.ok(rows.length >= 10);
+  assert.ok(rows.some((r) => r.frequency === 'trimestral'));
+});

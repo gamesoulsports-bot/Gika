@@ -176,7 +176,7 @@ export const DOC_CATEGORIES = [
   ['outros', 'Outros'],
 ];
 
-const FREQ = [['diario', 'Diário'], ['semanal', 'Semanal'], ['quinzenal', 'Quinzenal'], ['mensal', 'Mensal'], ['sob_demanda', 'Sob demanda']];
+const FREQ = [['diario', 'Diário'], ['semanal', 'Semanal'], ['quinzenal', 'Quinzenal'], ['mensal', 'Mensal'], ['trimestral', 'Trimestral'], ['anual', 'Anual'], ['sob_demanda', 'Sob demanda']];
 
 // Tipos de campo: text, email, phone, url, textarea, date, datetime, number, select, bool, ref, json
 export const ENTITIES = {

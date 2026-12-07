@@ -142,3 +142,45 @@ export function seedPlan2027() {
     create('checklists', { business: 'grupo', name, frequency: 'trimestral', items: QUARTERLY_ROUTINE }, SYS);
   }
 }
+
+const SISTEMA = 'Ecossistema Gika 360 (CEO 360, Financeiro, Estratégia, Checklists)';
+// Processos de gestão do Grupo G3 (o que é compartilhado entre as três empresas).
+export const GROUP_PROCESSES = [
+  ['Fechamento financeiro mensal', 'Saber o resultado real de cada empresa e do pessoal, sem misturar as contas.',
+    ['Conferir no Financeiro os lançamentos que viraram para o mês novo', 'Dar baixa em todas as receitas e despesas pagas', 'Conferir mensalidades da Gika: recebido x a receber', 'Conferir assinaturas do GFIT e vendas da Game Soul', 'Revisar o resultado por empresa no CEO 360', 'Registrar os números do mês em Indicadores'],
+    'mensal', 'Resultado por empresa (receitas, despesas e lucro)'],
+  ['Reunião de acompanhamento mensal', 'Comparar metas e resultados e decidir as correções do mês seguinte.',
+    ['Fechar o financeiro antes da reunião', 'Apresentar os indicadores de cada empresa', 'Comparar metas x resultados', 'Identificar problemas operacionais', 'Definir ações corretivas, responsáveis e prazos', 'Registrar a ata em Reuniões e atualizar as metas'],
+    'mensal', 'Metas no prazo e ações corretivas concluídas'],
+  ['Planejamento semanal das prioridades', 'Começar a semana sabendo o que cada empresa precisa entregar.',
+    ['Verificar caixa e vendas de cada empresa', 'Avaliar leads e oportunidades comerciais', 'Conferir alunos ativos e cancelamentos', 'Conferir andamento do GFIT, pedidos e estoque da Game Soul', 'Revisar tarefas atrasadas', 'Definir as 3 prioridades da semana por empresa'],
+    'semanal', 'Prioridades da semana concluídas'],
+  ['Revisão trimestral do planejamento', 'Garantir que o plano do ano está sendo cumprido e ajustar a rota.',
+    ['Marcar no Planejamento as ações do trimestre concluídas', 'Avaliar o cumprimento das metas estratégicas', 'Revisar posicionamento e ofertas', 'Avaliar necessidade de contratação', 'Revisar investimentos e prioridades', 'Ajustar as ações do próximo trimestre'],
+    'trimestral', 'Ações do trimestre concluídas (%)'],
+  ['Planejamento estratégico anual', 'Definir direcionamento, objetivos, metas e plano trimestral do ano seguinte.',
+    ['Levantar os resultados reais do ano (financeiro, clientes, produtos)', 'Revisar propósito, visão e valores', 'Definir objetivos estratégicos e metas por empresa', 'Montar o plano por trimestre', 'Definir indicadores e rotina de acompanhamento', 'Cadastrar tudo em Estratégia › Planejamento'],
+    'anual', 'Planejamento do ano cadastrado até dezembro'],
+  ['Gestão de indicadores', 'Tomar decisões com números e não por impressão.',
+    ['Atualizar os indicadores de cada empresa no fim do mês', 'Comparar com a meta e com o mês anterior', 'Destacar os indicadores fora da meta', 'Levar os desvios para a reunião mensal'],
+    'mensal', 'Painel de indicadores atualizado'],
+  ['Delegação de atividades', 'Reduzir a dependência operacional e tirar tarefas que não precisam da Gika.',
+    ['Listar as tarefas repetitivas de cada empresa', 'Escolher o que pode ser delegado ou automatizado', 'Documentar o processo antes de delegar', 'Definir responsável, prazo e indicador', 'Acompanhar as primeiras execuções', 'Revisar e ajustar o processo'],
+    'sob_demanda', 'Atividades delegadas x concentradas'],
+  ['Documentação de processos', 'Chegar a 100% dos processos essenciais documentados.',
+    ['Identificar o processo que ainda não está escrito', 'Registrar objetivo, etapas, responsável e indicador', 'Criar o checklist quando for rotina', 'Revisar com quem executa', 'Revisar os processos a cada trimestre'],
+    'sob_demanda', 'Processos essenciais documentados (%)'],
+  ['Integração comercial entre as marcas', 'Criar vendas cruzadas entre Gika, GFIT e Game Soul sem misturar as finanças.',
+    ['Mapear oportunidades (aluno Gika → GFIT, aluno → produtos Game Soul)', 'Criar a ação ou oferta conjunta', 'Definir como cada empresa registra a sua receita', 'Divulgar nos canais de cada marca', 'Medir as vendas geradas por cada ação'],
+    'trimestral', 'Vendas geradas por cross-sell'],
+  ['Gestão de acessos e segurança', 'Manter senhas e acessos organizados e protegidos.',
+    ['Guardar novos acessos no Cofre', 'Remover acessos de quem saiu', 'Trocar senhas críticas periodicamente', 'Baixar uma cópia de backup dos dados'],
+    'mensal', 'Acessos atualizados e backup do mês feito'],
+];
+
+export function seedGroupProcesses() {
+  const has = db.prepare(`SELECT 1 FROM processes WHERE business = 'grupo' AND name = ?`);
+  for (const [name, objective, steps, frequency, indicator] of GROUP_PROCESSES) {
+    if (!has.get(name)) create('processes', { business: 'grupo', name, objective, steps, owner: 'Gika', frequency, system_used: SISTEMA, indicator, status: 'ativo' }, SYS);
+  }
+}

@@ -32,7 +32,7 @@ export default function StrategicPlan({ business }) {
       {check && <input type="checkbox" checked={it.status === 'concluido'} onChange={() => toggle(it)} title="Marcar como concluído" />}
       {numbered != null && <span className="plan-num">{numbered}</span>}
       <div style={{ flex: 1, minWidth: 0 }}>
-        <div className={it.status === 'concluido' ? 'done' : ''} style={{ fontWeight: it.content ? 600 : 400, cursor: compact ? 'pointer' : undefined }} title={compact ? 'Clique para editar' : undefined} onClick={compact ? () => setEditing(it) : undefined}>{it.title}</div>
+        <div className={it.status === 'concluido' ? 'plan-done' : ''} style={{ fontWeight: it.content ? 600 : 400, cursor: compact ? 'pointer' : undefined }} title={compact ? 'Clique para editar' : undefined} onClick={compact ? () => setEditing(it) : undefined}>{it.title}</div>
         {it.content && <div className="pre small muted">{it.content}</div>}
       </div>
       <div className="plan-actions">
@@ -90,7 +90,7 @@ export default function StrategicPlan({ business }) {
                     <Progress value={acts.length ? (n / acts.length) * 100 : 0} />
                     <div className="small muted" style={{ margin: '4px 0' }}>{n}/{acts.length} ações</div>
                     {acts.map((a) => biz === 'grupo' ? <Item key={a.id} it={a} compact /> : (
-                      <div key={a.id} className="plan-item"><span className={a.status === 'concluido' ? 'done small' : 'small'}>{a.status === 'concluido' ? '✓ ' : '• '}{a.title}</span></div>
+                      <div key={a.id} className="plan-item"><span className={a.status === 'concluido' ? 'plan-done small' : 'small'}>{a.status === 'concluido' ? '✓ ' : '• '}{a.title}</span></div>
                     ))}
                     {biz === 'grupo' && <button className="btn sm ghost" style={{ marginTop: 4 }} onClick={() => add('trimestre', { quarter: q, position: (acts.at(-1)?.position || 0) + 1 })}>+ Ação</button>}
                   </div>
@@ -111,7 +111,7 @@ export default function StrategicPlan({ business }) {
                 {yearGoals.map((g) => (
                   <div key={g.id} className="clickable" style={{ cursor: 'pointer' }} onClick={() => setEditingGoal(g)}>
                     <div className="spread small" style={{ gap: 8 }}>
-                      <span style={{ minWidth: 0 }} className={g.status === 'concluida' ? 'done' : ''}>{g.title}{g.target ? <span className="muted"> — {g.target}</span> : null}</span>
+                      <span style={{ minWidth: 0 }} className={g.status === 'concluida' ? 'plan-done' : ''}>{g.title}{g.target ? <span className="muted"> — {g.target}</span> : null}</span>
                       <span className="muted" style={{ flexShrink: 0 }}>{g.status === 'concluida' ? 'Concluída' : `${Math.round(g.progress || 0)}%`}</span>
                     </div>
                     <Progress value={g.status === 'concluida' ? 100 : g.progress} />
