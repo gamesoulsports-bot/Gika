@@ -491,6 +491,10 @@ test('Dados de dezembro/2026 e planos foram carregados (sem duplicar)', async ()
     const ops = (await admin('GET', `/data/business_notes?business=${b}&area=operacional&limit=100`)).body;
     assert.ok(ops.length >= 6, b);
   }
+  for (const b of ['gika', 'gfit', 'gamesoul']) {
+    const cul = (await admin('GET', `/data/culture_items?business=${b}&limit=100`)).body;
+    assert.deepEqual([...new Set(cul.map((c) => c.section))].sort(), ['comunicacao', 'manual', 'missao', 'proposito', 'valores', 'visao']);
+  }
   const runsAll = (await admin('GET', '/checklist-runs')).body;
   for (const b of ['gika', 'gfit', 'gamesoul', 'grupo']) {
     assert.ok(runsAll.some((l) => l.business === b && l.frequency === 'diario'), b + ' diário');

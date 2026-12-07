@@ -111,6 +111,12 @@ function upgrades() {
       setSetting('seed_version', 16);
     })();
   }
+  if (version < 17) {
+    db.transaction(() => {
+      seedBusinessCulture();
+      setSetting('seed_version', 17);
+    })();
+  }
 }
 
 // Metas por empresa (prioridades do ano) informadas pela Gika.
@@ -655,6 +661,123 @@ function seedOpsRoutines() {
       if (!row) create('checklists', { business, name, frequency, items }, SYS);
       else if (original && row.items === JSON.stringify(original)) db.prepare(`UPDATE checklists SET items = ?, updated_at = datetime('now') WHERE id = ?`).run(JSON.stringify(items), row.id);
     }
+  }
+}
+
+// Cultura de cada empresa, no mesmo padrão da cultura do Grupo (propósito, missão, visão, valores, manual, comunicação).
+export const BUSINESS_CULTURE = {
+  gika: [
+    ['proposito', 'Propósito e Visão para 2026', `Propósito:
+Cuidar da saúde, da recuperação e da performance de cada aluno com método, ciência e proximidade — porque nós cuidamos do amor da vida de alguém.
+
+Visão para 2026:
+Ter uma base sólida de alunos ativos e recorrentes no presencial e na consultoria online, com 2 a 3 programas claros, funil de vendas validado e processos simples de venda e pós-venda.`],
+    ['missao', 'Missão', `Transformar a vida dos alunos por meio de treinamento personalizado, avaliação e acompanhamento individualizado — no presencial e no online — levando o método Gika a quem busca saúde, recuperação e performance.`],
+    ['visao', 'Visão', `Ser referência em treinamento personalizado, reabilitação funcional e performance, reconhecida pela autoridade, pelo método e pelos resultados reais dos alunos, e escalar esse método no digital sem perder a proximidade.`],
+    ['valores', 'Valores', `Cuidado com o aluno em primeiro lugar
+Saúde baseada em ciência
+Consistência acima de intensidade
+Resultado real e mensurável
+Ética, transparência e proximidade
+Educação contínua`],
+    ['manual', 'Manual de Cultura', `Somos: professoras e profissionais do movimento comprometidos com a transformação de cada aluno.
+
+Valorizamos: avaliação antes de prescrever, acompanhamento de perto, pontualidade e evolução registrada.
+
+Como trabalhamos: cada aluno tem avaliação, programa de treino individual, reavaliação a cada 8 semanas e retorno no mesmo dia.
+
+Nosso princípio: método e ciência a serviço da vida de cada aluno.`],
+    ['comunicacao', 'Comunicação', `Como nos comunicamos:
+De forma acolhedora, motivadora, profissional e humanizada.
+
+Princípios:
+- Chamar o aluno pelo nome e personalizar cada mensagem.
+- Explicar o porquê de cada treino e ajuste.
+- Responder no mesmo dia (WhatsApp).
+- Lembrar check-ins, avaliações e renovações com antecedência.
+- Cobrar com respeito e clareza.
+- Nunca deixar o aluno sem retorno.
+
+Nossa comunicação deve transmitir:
+Cuidado + autoridade + motivação + resultado.`],
+  ],
+  gfit: [
+    ['proposito', 'Propósito e Visão para 2026', `Propósito:
+Dar aos profissionais do movimento a tecnologia que organiza, escala e valoriza o seu trabalho, para que possam cuidar de mais alunos com mais qualidade.
+
+Visão para 2026:
+Ter o MVP validado, os primeiros treinadores usando a plataforma no dia a dia, o modelo de assinatura definido e a integração com a metodologia Gika.`],
+    ['missao', 'Missão', `Transformar a forma como profissionais prescrevem, acompanham e se relacionam com seus alunos, com uma plataforma simples, acessível e integrada.`],
+    ['visao', 'Visão', `Ser a plataforma de referência para personal trainers e profissionais do movimento no Brasil, reconhecida pela simplicidade, pela recorrência e pelo impacto no resultado dos alunos.`],
+    ['valores', 'Valores', `Simplicidade acima de complexidade
+Ouvir o usuário antes de construir
+Tecnologia a serviço das pessoas
+Melhoria contínua (entregas pequenas e frequentes)
+Segurança e respeito aos dados (LGPD)
+Transparência na relação com o assinante`],
+    ['manual', 'Manual de Cultura', `Somos: um time de produto e tecnologia que entende de treinamento.
+
+Valorizamos: feedback dos treinadores, dados de uso, qualidade antes de quantidade e suporte rápido.
+
+Como trabalhamos: roadmap priorizado pelo valor para o usuário, testes antes de cada versão, suporte respondido no mesmo dia.
+
+Nosso princípio: tecnologia que entrega e escala o método.`],
+    ['comunicacao', 'Comunicação', `Como nos comunicamos:
+De forma clara, objetiva, didática e próxima.
+
+Princípios:
+- Linguagem simples, sem termos técnicos desnecessários.
+- Tutoriais e passo a passo para cada novidade.
+- Avisar com antecedência sobre mudanças, cobranças e manutenções.
+- Responder o suporte no mesmo dia e acompanhar até resolver.
+- Registrar todo pedido de melhoria e dar retorno.
+
+Nossa comunicação deve transmitir:
+Confiança + simplicidade + suporte + evolução.`],
+  ],
+  gamesoul: [
+    ['proposito', 'Propósito e Visão para 2026', `Propósito:
+Na Game Soul, acreditamos que o movimento transforma. Levamos equipamentos e soluções de qualidade para quem treina, se recupera e busca performance.
+
+Visão para 2026:
+Ter poucos produtos campeões com margem clara, estoque controlado, integração com os conteúdos e o app do ecossistema e processos simples de venda e pós-venda.`],
+    ['missao', 'Missão', `Oferecer equipamentos e acessórios para treino, mobilidade, recuperação e performance, com qualidade, preço justo, entrega confiável e orientação de uso.`],
+    ['visao', 'Visão', `Ser a marca de produtos de referência do ecossistema fitness, reconhecida pela curadoria, pela qualidade e pela experiência de compra do consumidor final e dos profissionais do movimento.`],
+    ['valores', 'Valores', `Qualidade e curadoria dos produtos
+Honestidade em preço, prazo e condições
+Agilidade na entrega
+Pós-venda que resolve
+Margem e estoque sob controle
+O movimento transforma`],
+    ['manual', 'Manual de Cultura', `Somos: uma marca de produtos para quem vive o movimento.
+
+Valorizamos: produto conferido, embalagem caprichada, despacho rápido e cliente orientado.
+
+Como trabalhamos: pedido pago é despachado no mesmo dia ou no seguinte, com rastreio enviado; trocas e devoluções resolvidas dentro das condições.
+
+Nosso princípio: produtos que complementam o treino e a recuperação.`],
+    ['comunicacao', 'Comunicação', `Como nos comunicamos:
+De forma prática, simpática, transparente e ágil.
+
+Princípios:
+- Informar preço, frete e prazo de forma clara.
+- Enviar o código de rastreamento assim que despachar.
+- Avisar o cliente sobre qualquer atraso antes que ele pergunte.
+- Orientar o uso do produto e pedir avaliação.
+- Resolver trocas e devoluções com respeito.
+- Nunca deixar o cliente sem retorno.
+
+Nossa comunicação deve transmitir:
+Confiança + agilidade + qualidade + cuidado.`],
+  ],
+};
+
+function seedBusinessCulture() {
+  const has = db.prepare(`SELECT 1 FROM culture_items WHERE business = ? AND section = ? LIMIT 1`);
+  for (const [business, items] of Object.entries(BUSINESS_CULTURE)) {
+    items.forEach(([section, title, content], i) => {
+      if (!has.get(business, section)) create('culture_items', { business, section, title, content, position: i + 1 }, SYS);
+    });
   }
 }
 
