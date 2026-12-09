@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Contato - Fale com a Gika Treinadora</title>
+  <meta name="description" content="Fale com a Gika Treinadora: agende uma consultoria, tire dúvidas sobre os programas ou envie sua mensagem pelo WhatsApp.">
+  <meta property="og:title" content="Contato - Fale com a Gika Treinadora">
+  <meta property="og:description" content="Fale com a Gika Treinadora: agende uma consultoria, tire dúvidas sobre os programas ou envie sua mensagem pelo WhatsApp.">
+  <meta property="og:image" content="/img/gika-hero.jpg">
+  <meta property="og:type" content="website">
+  <meta name="theme-color" content="#000000">
+  <link rel="icon" href="/img/favicon.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,700;9..40,800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+  <div data-header></div>
+
+  <main>
+    <section class="page-hero">
+      <div class="container">
+        <span class="eyebrow">Contato</span>
+        <h1>Entre em <span class="hl">Contato</span></h1>
+        <p class="lead">Quer falar comigo? Agende uma consultoria, tire dúvidas sobre meus programas ou envie sua mensagem.</p>
+      </div>
+    </section>
+
+    <section class="section section--gray">
+      <div class="container contact-grid">
+        <div class="card reveal">
+          <h2 style="font-size:1.8rem">Envie sua mensagem</h2>
+          <p style="margin-bottom:24px">Preencha os campos e escolha por onde quer enviar.</p>
+          <form id="contact-form" class="form" novalidate>
+            <div class="form__row">
+              <div class="field"><label for="nome">Nome</label><input id="nome" name="nome" required autocomplete="name" placeholder="Seu nome"></div>
+              <div class="field"><label for="email">E-mail</label><input id="email" name="email" type="email" required autocomplete="email" placeholder="seu@email.com"></div>
+            </div>
+            <div class="field">
+              <label for="assunto">Assunto</label>
+              <select id="assunto" name="assunto" required>
+                <option value="">Selecione…</option>
+                <option>Consultoria de Treino Personalizada</option>
+                <option>Programa de Força e Mobilidade</option>
+                <option>Reabilitação Pós-Lesão</option>
+                <option>Agendar avaliação</option>
+                <option>Outro assunto</option>
+              </select>
+            </div>
+            <div class="field"><label for="mensagem">Mensagem</label><textarea id="mensagem" name="mensagem" required placeholder="Me conta seu objetivo, sua rotina e se tem alguma lesão ou dor."></textarea></div>
+            <div class="btn-row">
+              <button type="submit" value="whatsapp" class="btn btn--primary">Enviar pelo WhatsApp →</button>
+              <button type="submit" value="email" class="btn btn--outline-dark">Enviar por e-mail</button>
+            </div>
+            <p class="form__ok" role="status">Pronto! Sua mensagem foi preparada — é só confirmar o envio no aplicativo que abriu.</p>
+          </form>
+        </div>
+
+        <aside class="card reveal" style="background:var(--black)">
+          <h2 style="font-size:1.6rem;color:#fff">Informações de Contato</h2>
+          <p style="margin-bottom:22px;color:var(--gray-400)">O jeito mais rápido de falar comigo é pelo WhatsApp.</p>
+          <ul class="contact-list">
+            <li><a class="contact-item" data-wa="Olá Gika! Vim pelo site e gostaria de conversar.">
+              <span class="icon"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M17.47 14.38c-.3-.15-1.75-.86-2.02-.96-.27-.1-.47-.15-.67.15-.2.3-.77.96-.94 1.16-.17.2-.35.22-.64.07-.3-.15-1.25-.46-2.38-1.47-.88-.79-1.48-1.76-1.65-2.06-.17-.3-.02-.46.13-.6.13-.13.3-.35.45-.52.15-.17.2-.3.3-.5.1-.2.05-.37-.02-.52-.08-.15-.67-1.61-.92-2.2-.24-.58-.49-.5-.67-.51h-.57c-.2 0-.52.07-.79.37-.27.3-1.04 1.02-1.04 2.48s1.06 2.88 1.21 3.08c.15.2 2.1 3.2 5.08 4.48.71.31 1.26.49 1.69.63.71.23 1.36.2 1.87.12.57-.09 1.75-.72 2-1.41.25-.69.25-1.29.17-1.41-.07-.12-.27-.2-.57-.35M12.05 21.5a9.45 9.45 0 0 1-4.82-1.32l-.35-.21-3.58.94.96-3.49-.23-.36a9.44 9.44 0 0 1-1.45-5.03c0-5.22 4.25-9.47 9.48-9.47 2.53 0 4.9.99 6.7 2.78a9.4 9.4 0 0 1 2.77 6.7c0 5.23-4.25 9.47-9.47 9.47"/></svg></span>
+              <span><small>WhatsApp</small><strong>(47) 98899-2928</strong></span>
+            </a></li>
+            <li><a class="contact-item" data-contact="email" href="mailto:">
+              <span class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></svg></span>
+              <span><small>E-mail</small><strong>e-mail</strong></span>
+            </a></li>
+            <li><a class="contact-item" data-contact="instagram" href="https://instagram.com/treinadora_gika">
+              <span class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/></svg></span>
+              <span><small>Instagram</small><strong>@treinadora_gika</strong></span>
+            </a></li>
+          </ul>
+        </aside>
+      </div>
+    </section>
+  </main>
+
+  <div data-footer></div>
+  <script src="/js/main.js"></script>
+</body>
+</html>
