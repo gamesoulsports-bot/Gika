@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { can, useAuth } from '../../auth.js';
 import { api, br, data, todayStr } from '../../api.js';
 import { EntityForm, EntityTable, Kpi, Loading, PageHead, Tabs, TrashIcon, useLoad, useToast } from '../../components/ui.jsx';
+import { SheetTools } from '../../components/SheetTools.jsx';
 import { BarChart, DoughnutChart } from '../../components/Charts.jsx';
 import { BizTag, BusinessTabs, NotesBoard, Progress, money, useBusiness } from '../../components/office.jsx';
 
@@ -212,6 +213,181 @@ function Annual({ year, business, rk }) {
   );
 }
 
+
+const KIND_OPTS = [['receita', 'Receita'], ['despesa', 'Despesa']];
+
+/** Lançamentos do mês: filtros rápidos, totais, adicionar rápido, baixa em lote. */
+function Ledger({ month, business, rk, onChanged }) {
+  const toast = useToast();
+  const [show, setShow] = useState('todos');
+  const [q, setQ] = useState('');
+  const [cat, setCat] = useState('');
+  const [sel, setSel] = useState(new Set());
+  const [editing, setEditing] = useState(null);
+  const [lrk, setLrk] = useState(0);
+  const blank = { kind: 'despesa', description: '', amount: '', due_date: `${month}-${todayStr().slice(0, 7) === month ? todayStr().slice(8) : '01'}`, category: 'outros', recurring: false };
+  const [quick, setQuick] = useState(blank);
+  const query = { ...(business ? { business } : {}), from: `${month}-01`, to: lastDay(month) };
+  const state = useLoad(() => data.list('finance_entries', { ...query, limit: 2000 }), [month, business, rk, lrk]);
+  const reload = () => { setLrk((x) => x + 1); setSel(new Set()); onChanged?.(); };
+  const fail = (e) => toast(e.message, 'error');
+  const today = todayStr();
+
+  async function add(e) {
+    e?.preventDefault();
+    if (!quick.description.trim() || !(Number(quick.amount) > 0)) return toast('Informe descrição e valor.', 'error');
+    try {
+      await data.create('finance_entries', { ...quick, amount: Number(String(quick.amount).replace(',', '.')), business: business || 'grupo', paid: false });
+      toast('Lançamento adicionado.');
+      setQuick({ ...blank, kind: quick.kind, due_date: quick.due_date, category: quick.category });
+      reload();
+    } catch (err) { fail(err); }
+  }
+  const setPaid = (r, paid) => data.update('finance_entries', r.id, paid ? { paid: true, paid_date: today } : { paid: false, paid_date: null }).then(reload).catch(fail);
+  const del = (r) => window.confirm(`Excluir "${r.description}"?`) && data.remove('finance_entries', r.id).then(reload).catch(fail);
+  async function bulk(action, rows) {
+    if (action === 'del' && !window.confirm(`Excluir ${rows.length} lançamento(s)?`)) return;
+    try {
+      for (const r of rows) {
+        if (action === 'pay') await data.update('finance_entries', r.id, { paid: true, paid_date: today });
+        else await data.remove('finance_entries', r.id);
+      }
+      toast(action === 'pay' ? `${rows.length} lançamento(s) baixado(s).` : `${rows.length} lançamento(s) excluído(s).`);
+      reload();
+    } catch (err) { fail(err); }
+  }
+
+  return (
+    <div className="stack">
+      <div className="card ledger-quick">
+        <form className="ledger-add" onSubmit={add}>
+          <div className="seg">
+            {KIND_OPTS.map(([k, l]) => <button type="button" key={k} className={quick.kind === k ? `on ${k}` : ''} onClick={() => setQuick({ ...quick, kind: k, category: k === 'receita' ? 'servicos' : 'outros' })}>{l}</button>)}
+          </div>
+          <input placeholder="Descrição (ex.: Aluguel, Mensalidade João…)" value={quick.description} onChange={(e) => setQuick({ ...quick, description: e.target.value })} className="f-desc" />
+          <input placeholder="Valor" inputMode="decimal" value={quick.amount} onChange={(e) => setQuick({ ...quick, amount: e.target.value })} className="f-val" />
+          <input type="date" value={quick.due_date} onChange={(e) => setQuick({ ...quick, due_date: e.target.value })} className="f-date" />
+          <select value={quick.category} onChange={(e) => setQuick({ ...quick, category: e.target.value })} className="f-cat">{CATS.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>
+          <label className="check small" title="Vira sozinho para o mês seguinte"><input type="checkbox" checked={quick.recurring} onChange={(e) => setQuick({ ...quick, recurring: e.target.checked })} /> Todo mês</label>
+          <button className="btn primary" type="submit">Adicionar</button>
+        </form>
+      </div>
+      <Loading state={state}>
+        {(all) => {
+          const term = q.trim().toLowerCase();
+          const rows = all
+            .filter((r) => (show === 'receitas' ? r.kind === 'receita' : show === 'despesas' ? r.kind === 'despesa' : show === 'aberto' ? !r.paid : show === 'pagos' ? !!r.paid : true))
+            .filter((r) => !cat || r.category === cat)
+            .filter((r) => !term || `${r.description} ${r.notes || ''} ${r.student_id_label || ''}`.toLowerCase().includes(term))
+            .sort((a, b) => (a.due_date || '').localeCompare(b.due_date || '') || a.id - b.id);
+          const sum = (l, k) => round2(l.filter((r) => r.kind === k).reduce((a, r) => a + Number(r.amount || 0), 0));
+          const entradas = sum(rows, 'receita');
+          const saidas = sum(rows, 'despesa');
+          const open = rows.filter((r) => !r.paid);
+          const late = open.filter((r) => r.due_date < today);
+          const picked = rows.filter((r) => sel.has(r.id));
+          const toggle = (id) => setSel((s) => { const n = new Set(s); n.has(id) ? n.delete(id) : n.add(id); return n; });
+          const allOn = rows.length > 0 && rows.every((r) => sel.has(r.id));
+          return (
+            <div className="card flush">
+              <div className="ledger-bar">
+                <div className="row" style={{ flexWrap: 'wrap', gap: 6, flex: 1, minWidth: 0 }}>
+                  <input type="search" className="search" placeholder="Buscar…" value={q} onChange={(e) => setQ(e.target.value)} style={{ width: 200 }} />
+                  {[['todos', 'Todos'], ['receitas', 'Receitas'], ['despesas', 'Despesas'], ['aberto', `Em aberto${open.length ? ` (${all.filter((r) => !r.paid).length})` : ''}`], ['pagos', 'Pagos']].map(([k, l]) => (
+                    <button key={k} className={`chip${show === k ? ' on' : ''}`} onClick={() => setShow(k)}>{l}</button>
+                  ))}
+                  <select value={cat} onChange={(e) => setCat(e.target.value)} style={{ width: 'auto' }}><option value="">Todas as categorias</option>{CATS.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>
+                </div>
+                <div className="row" style={{ gap: 6 }}>
+                  <RecurringButton month={month} onDone={reload} />
+                  <SheetTools entity="finance_entries" query={query} fixed={business ? { business } : {}} onImported={reload} />
+                  <button className="btn" onClick={() => setEditing({ business: business || 'grupo', due_date: `${month}-01` })}>+ Completo</button>
+                </div>
+              </div>
+              <div className="ledger-totals">
+                <span>Entradas <strong className="money-pos">{money(entradas)}</strong></span>
+                <span>Saídas <strong className="money-neg">{money(saidas)}</strong></span>
+                <span>Saldo <strong className={entradas - saidas < 0 ? 'money-neg' : 'money-pos'}>{money(entradas - saidas)}</strong></span>
+                <span>Em aberto <strong>{money(open.reduce((a, r) => a + Number(r.amount || 0) * (r.kind === 'receita' ? 1 : -1), 0))}</strong> <span className="muted">({open.length})</span></span>
+                {late.length > 0 && <span className="money-neg">⚠ {late.length} atrasado(s)</span>}
+                <span className="muted" style={{ marginLeft: 'auto' }}>{rows.length} lançamento(s)</span>
+              </div>
+              {picked.length > 0 && (
+                <div className="ledger-bulk">
+                  <strong>{picked.length} selecionado(s)</strong>
+                  <span>{money(sum(picked, 'receita') - sum(picked, 'despesa'))}</span>
+                  <button className="btn sm primary" onClick={() => bulk('pay', picked.filter((r) => !r.paid))} disabled={!picked.some((r) => !r.paid)}>Dar baixa (pago/recebido)</button>
+                  <button className="btn sm ghost danger" onClick={() => bulk('del', picked)}>Excluir</button>
+                  <button className="btn sm ghost" onClick={() => setSel(new Set())}>Limpar seleção</button>
+                </div>
+              )}
+              {rows.length === 0 ? <div className="empty">Nenhum lançamento {show !== 'todos' || cat || term ? 'com esses filtros' : 'neste mês'}.</div> : (
+                <div className="table-wrap">
+                  <table className="table ledger">
+                    <thead><tr>
+                      <th style={{ width: 28 }}><input type="checkbox" checked={allOn} onChange={() => setSel(allOn ? new Set() : new Set(rows.map((r) => r.id)))} aria-label="Selecionar todos" /></th>
+                      <th>Data</th><th>Descrição</th><th className="right">Valor</th><th>Situação</th><th />
+                    </tr></thead>
+                    <tbody>
+                      {rows.map((r) => {
+                        const isLate = !r.paid && r.due_date < today;
+                        const isToday = !r.paid && r.due_date === today;
+                        const rec = r.kind === 'receita';
+                        return (
+                          <tr key={r.id} className={`${isLate ? 'late' : ''} ${sel.has(r.id) ? 'picked' : ''}`}>
+                            <td><input type="checkbox" checked={sel.has(r.id)} onChange={() => toggle(r.id)} aria-label="Selecionar" /></td>
+                            <td style={{ whiteSpace: 'nowrap' }}>{br(r.due_date).slice(0, 5)}<div className="small muted">{['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'][new Date(r.due_date + 'T12:00:00').getDay()]}</div></td>
+                            <td className="clickable" style={{ cursor: 'pointer' }} onClick={() => setEditing(r)}>
+                              <div>{r.description}</div>
+                              <div className="small muted">
+                                {optionLabel(CATS, r.category) || 'Sem categoria'}
+                                {r.recurring ? ' · 🔁 todo mês' : ''}
+                                {r.student_id_label ? ` · aluno: ${r.student_id_label}` : ''}
+                                {!business && <> · <BizTag value={r.business} /></>}
+                              </div>
+                            </td>
+                            <td className={`right ${rec ? 'money-pos' : 'money-neg'}`} style={{ whiteSpace: 'nowrap', fontWeight: 600 }}>{rec ? '+' : '−'} {money(r.amount)}</td>
+                            <td style={{ whiteSpace: 'nowrap' }}>
+                              {r.paid ? (
+                                <button className="status ok" title="Clique para desfazer a baixa" onClick={() => window.confirm('Desfazer a baixa deste lançamento?') && setPaid(r, false)}>✓ {rec ? 'Recebido' : 'Pago'}{r.paid_date ? ` ${br(r.paid_date).slice(0, 5)}` : ''}</button>
+                              ) : (
+                                <button className={`status ${isLate ? 'late' : isToday ? 'today' : 'open'}`} title="Clique para dar baixa" onClick={() => setPaid(r, true)}>
+                                  {isLate ? 'Atrasado' : isToday ? 'Vence hoje' : rec ? 'A receber' : 'A pagar'} · dar baixa
+                                </button>
+                              )}
+                            </td>
+                            <td className="actions" style={{ whiteSpace: 'nowrap' }}>
+                              <button className="btn sm ghost" title="Editar" onClick={() => setEditing(r)}>✎</button>
+                              <button className="btn sm ghost danger" title="Excluir" aria-label="Excluir" onClick={() => del(r)}><TrashIcon /></button>
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </div>
+          );
+        }}
+      </Loading>
+      {editing && <EntityForm entity="finance_entries" initial={editing} fixed={business ? { business } : {}} onClose={() => setEditing(null)} onSaved={() => { setEditing(null); reload(); }} onDeleted={() => { setEditing(null); reload(); }} />}
+    </div>
+  );
+}
+
+function RecurringButton({ month, onDone }) {
+  const toast = useToast();
+  async function run() {
+    try {
+      const r = await api('/office/finance/recurring', { method: 'POST', body: { month } });
+      toast(r.created ? `${r.created} lançamento(s) recorrente(s) trazido(s).` : 'Nenhum recorrente novo para trazer.');
+      onDone();
+    } catch (e) { toast(e.message, 'error'); }
+  }
+  return <button className="btn" onClick={run} title="A virada é automática todo dia 1º. Use para trazer agora os recorrentes do mês anterior.">🔁 Trazer recorrentes</button>;
+}
+
 function Plans() {
   const [cat, setCat] = useState('presencial');
   return (
@@ -236,20 +412,7 @@ export default function Finance() {
   const [month, setMonth] = useState(todayStr().slice(0, 7));
   const [tab, setTab] = useState('resumo');
   const [year, setYear] = useState(Number(todayStr().slice(0, 4)));
-  const [show, setShow] = useState('todos');
-  const SHOW = { todos: {}, receitas: { kind: 'receita' }, despesas: { kind: 'despesa' }, aberto: { paid: 0 }, pagos: { paid: 1 } };
-  const [rk, setRk] = useState(0);
-  const toast = useToast();
-  const params = { ...(business ? { business } : {}), from: `${month}-01`, to: lastDay(month), ...SHOW[show] };
-  async function recurring() {
-    try {
-      const r = await api('/office/finance/recurring', { method: 'POST', body: { month } });
-      toast(r.created ? `${r.created} lançamento(s) recorrente(s) criado(s).` : 'Nenhum recorrente novo para gerar.');
-      setRk((x) => x + 1);
-    } catch (e) {
-      toast(e.message, 'error');
-    }
-  }
+  const [rk] = useState(0);
   return (
     <div>
       <PageHead title="Financeiro" sub="Receitas, despesas e resultado de cada empresa e do pessoal.">
@@ -273,30 +436,7 @@ export default function Finance() {
       {tab === 'planos' && business === 'gika' && <Plans />}
       {tab === 'resumo' && <Summary month={month} business={business} rk={rk} />}
       {tab === 'anual' && <Annual year={year} business={business} rk={rk} />}
-      {tab === 'lancamentos' && (
-        <div className="stack">
-        <div className="biz-tabs" role="tablist" aria-label="Mostrar">
-          {[['todos', 'Todos'], ['receitas', 'Receitas'], ['despesas', 'Despesas'], ['aberto', 'Em aberto'], ['pagos', 'Pagos / recebidos']].map(([k, l]) => (
-            <button key={k} className={show === k ? 'active' : ''} onClick={() => setShow(k)}>{l}</button>
-          ))}
-        </div>
-        <EntityTable
-          key={show}
-          entity="finance_entries"
-          params={params}
-          fixed={business ? { business } : {}}
-          reloadKey={rk}
-          createLabel="Novo lançamento"
-          columns={[...(business ? [] : [{ name: 'business', label: 'Empresa', render: (r) => <BizTag value={r.business} /> }]), 'due_date', 'kind', 'description', 'category', { name: 'amount', label: 'Valor', render: (r) => <span className={r.kind === 'despesa' ? 'money-neg' : 'money-pos'}>{money(r.amount)}</span> }, 'paid']}
-          toolbar={<button className="btn" onClick={recurring} title="A virada é automática todo dia 1º. Use para trazer agora os recorrentes do mês anterior (ex.: montar o próximo mês antes).">Trazer recorrentes do mês anterior</button>}
-          rowActions={(r, reload) =>
-            !r.paid && (
-              <button className="btn sm" onClick={() => data.update('finance_entries', r.id, { paid: true, paid_date: todayStr() }).then(reload).catch((e) => toast(e.message, 'error'))}>{r.kind === 'receita' ? 'Recebido' : 'Pago'}</button>
-            )
-          }
-        />
-        </div>
-      )}
+      {tab === 'lancamentos' && <Ledger month={month} business={business} rk={rk} />}
       {tab === 'anotacoes' && <NotesBoard business={business} areas={['financeiro']} title="Anotações financeiras" />}
     </div>
   );
