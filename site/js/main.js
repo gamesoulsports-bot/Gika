@@ -27,7 +27,7 @@ const PAGES = [
   ['/contato/', 'Contato'],
 ];
 
-const LOGO = `<span class="logo__mark">GIKA</span><span class="logo__text">Gika Treinadora<small>performance / especificidade / sem lesão</small></span>`;
+const LOGO = `<img class="logo__img" src="/img/logo.jpg" alt="Gika Personal Trainer" width="52" height="52"><span class="logo__text">Gika Treinadora<small>performance / especificidade / sem lesão</small></span>`;
 
 function currentPath() {
   let p = location.pathname.replace(/index\.html$/, '');

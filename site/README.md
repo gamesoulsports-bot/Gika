@@ -17,17 +17,18 @@ Cabeçalho, rodapé, botão flutuante de WhatsApp e os dados de contato ficam em
 
 ## Fotos
 
-Coloque as fotos em `img/` com estes nomes. Enquanto uma foto não existe, aparece um fundo escuro com a legenda.
+Fotos tiradas do site antigo (Horizons):
 
-| Arquivo | Onde aparece | Formato sugerido |
-| --- | --- | --- |
-| `gika-hero.jpg` | Topo da página inicial (e imagem de compartilhamento) | vertical 4:5, ~1000×1250 |
-| `gika-perfil.jpg` | "Quem é a Gika" (Início e Sobre) | vertical 4:5 |
-| `gika-treino.jpg` | "Minha missão" (Sobre) | vertical 4:5 |
-| `blog-kettlebell.jpg` | Artigo: consistência no treino de força | horizontal 16:10, ~1200×750 |
-| `blog-mobilidade.jpg` | Artigo: rotina de mobilidade | horizontal 16:10 |
-| `blog-core.jpg` | Artigo: ativação de core | horizontal 16:10 |
-| `blog-joelho.jpg` | Artigo: joelho após LCA | horizontal 16:10 |
+| Arquivo | Onde aparece |
+| --- | --- |
+| `img/logo.jpg` | Logo no cabeçalho e no rodapé (também `favicon.png` e `apple-touch-icon.png`) |
+| `img/gika-hero.jpg` | Topo da página inicial, "Minha missão" (Sobre) e imagem de compartilhamento |
+| `img/gika-perfil.jpg` | "Quem é a Gika" (Início e Sobre) |
+| `img/blog-kettlebell.jpg` | Artigo: consistência no treino de força |
+
+Os outros 3 artigos do blog usam as mesmas fotos de banco de imagens (Unsplash) do site antigo, carregadas
+direto do Unsplash. Para trocar por fotos próprias, salve em `img/` e troque o endereço em `blog/index.html`.
+Se uma foto local não existir, aparece um fundo escuro com a legenda no lugar.
 
 ## Ver localmente
 

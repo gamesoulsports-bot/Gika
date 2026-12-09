@@ -82,6 +82,8 @@ h3 { font-size: 1.25rem; margin-bottom: 10px; }
   font-weight: 800; letter-spacing: .06em; font-size: 1.05rem;
   padding: 9px 12px; border-radius: 6px; line-height: 1;
 }
+.logo__img { width: 52px; height: 52px; border-radius: 8px; object-fit: cover; }
+.site-footer .logo__img { width: 72px; height: 72px; }
 .logo__text { font-size: .95rem; color: var(--white); }
 .logo__text small { display: block; font-weight: 400; font-size: .72rem; color: var(--gray-400); letter-spacing: .04em; }
 
