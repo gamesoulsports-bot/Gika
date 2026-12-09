@@ -3,6 +3,7 @@ import { create, syncAllConsulting } from './crud.js';
 import { syncAllCharges } from './student-billing.js';
 import { seedGroupProcesses, seedPlan2027 } from './plan-2027.js';
 import { importStudentsFile } from './importers/alunos.js';
+import { seedOnboarding } from './onboarding-seed.js';
 
 // Dados de referência inseridos apenas quando a tabela correspondente está vazia.
 // Nenhum aluno, lead ou registro operacional fictício é criado.
@@ -128,6 +129,12 @@ function upgrades() {
     db.transaction(() => {
       seedGroupProcesses();
       setSetting('seed_version', 19);
+    })();
+  }
+  if (version < 20) {
+    db.transaction(() => {
+      seedOnboarding(); // trilhas de onboarding de colaboradores, uma por empresa
+      setSetting('seed_version', 20);
     })();
   }
 }
