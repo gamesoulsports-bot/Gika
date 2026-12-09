@@ -55,9 +55,24 @@ function financeSummary(month, business) {
   const openRows = db
     .prepare(`SELECT id, business, kind, description, amount, due_date FROM finance_entries WHERE (paid = 0 OR paid IS NULL) AND amount > 0 ${bw} ORDER BY due_date`)
     .all(...bp);
+  const byIncome = db
+    .prepare(`SELECT category, SUM(amount) total FROM finance_entries WHERE kind='receita' AND substr(due_date,1,7) = ? ${bw} GROUP BY category ORDER BY total DESC`)
+    .all(month, ...bp)
+    .map((x) => ({ ...x, total: round(x.total) }));
+  const prev = series[10] || { receitas: 0, despesas: 0 };
+  // Contas do mês ainda em aberto (a receber e a pagar), com as atrasadas de meses anteriores.
+  const monthOpen = openRows.filter((x) => x.due_date.slice(0, 7) <= month && (x.due_date.slice(0, 7) === month || x.due_date < t));
+  const receber = monthOpen.filter((x) => x.kind === 'receita');
+  const pagar = monthOpen.filter((x) => x.kind === 'despesa');
+  const tot = (l) => round(l.reduce((a, x) => a + x.amount, 0));
   return {
     month,
+    today: t,
     totals: { receitas: sum('receitas'), despesas: sum('despesas'), recebido: sum('recebido'), pago: sum('pago'), resultado: sum('resultado') },
+    previous: { month: shiftMonth(month, -1), receitas: prev.receitas, despesas: prev.despesas, resultado: round(prev.receitas - prev.despesas) },
+    receber: { total: tot(receber), items: receber },
+    pagar: { total: tot(pagar), items: pagar },
+    byIncome,
     byBusiness,
     byCategory,
     series,
@@ -73,6 +88,33 @@ function shiftDays(d, n) {
 
 r.get('/finance', requireModule('financeiro'), (req, res) => {
   res.json(financeSummary(validMonth(monthOf(req.query.month)), req.query.business || null));
+});
+
+// Visão anual: mês a mês (receitas, despesas, resultado), por empresa e por categoria.
+r.get('/finance/year', requireModule('financeiro'), (req, res) => {
+  const year = /^\d{4}$/.test(String(req.query.year)) ? String(req.query.year) : today().slice(0, 4);
+  const business = BUSINESSES.some(([k]) => k === req.query.business) ? req.query.business : null;
+  const bw = business ? 'AND business = ?' : '';
+  const bp = business ? [business] : [];
+  const rows = db
+    .prepare(
+      `SELECT substr(due_date,6,2) m, business, kind, category, SUM(amount) total, SUM(CASE WHEN paid=1 THEN amount ELSE 0 END) paid
+       FROM finance_entries WHERE substr(due_date,1,4) = ? ${bw} GROUP BY m, business, kind, category`
+    )
+    .all(year, ...bp);
+  const months = Array.from({ length: 12 }, (_, i) => String(i + 1).padStart(2, '0'));
+  const pick = (f) => months.map((m) => round(rows.filter((x) => x.m === m && f(x)).reduce((a, x) => a + x.total, 0)));
+  const receitas = pick((x) => x.kind === 'receita');
+  const despesas = pick((x) => x.kind === 'despesa');
+  const byBusiness = BUSINESSES.filter(([k]) => !business || k === business).map(([k, label]) => {
+    const rec = pick((x) => x.business === k && x.kind === 'receita');
+    const des = pick((x) => x.business === k && x.kind === 'despesa');
+    return { business: k, label, receitas: rec, despesas: des, resultado: rec.map((v, i) => round(v - des[i])) };
+  }).filter((b) => b.receitas.some(Boolean) || b.despesas.some(Boolean));
+  const cats = [...new Set(rows.filter((x) => x.kind === 'despesa').map((x) => x.category || 'outros'))];
+  const byCategory = cats.map((c) => ({ category: c, values: pick((x) => x.kind === 'despesa' && (x.category || 'outros') === c) }))
+    .sort((a, b) => b.values.reduce((s, v) => s + v, 0) - a.values.reduce((s, v) => s + v, 0));
+  res.json({ year, months, receitas, despesas, resultado: receitas.map((v, i) => round(v - despesas[i])), byBusiness, byCategory });
 });
 
 // Gera no mês informado as despesas/receitas marcadas como recorrentes no mês anterior

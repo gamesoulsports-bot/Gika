@@ -380,3 +380,6 @@ table.table { width: 100%; border-collapse: collapse; }
 @keyframes pop { from { opacity: 0; transform: translate(-50%, 4px); } to { opacity: 1; transform: translate(-50%, 0); } }
 @media (max-width: 900px) { .office-wrap.with-panel { grid-template-columns: 1fr; } .office .board { display: none; } }
 @media (prefers-reduced-motion: reduce) { .office * { animation: none !important; } }
+.month-nav { gap: 6px; align-items: center; }
+.month-pick { position: relative; display: inline-flex; align-items: center; min-width: 140px; justify-content: center; cursor: pointer; padding: 4px 10px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); }
+.month-pick input { position: absolute; inset: 0; opacity: 0; cursor: pointer; width: 100%; }

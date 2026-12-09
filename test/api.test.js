@@ -665,3 +665,11 @@ test('Escritório virtual: agentes por setor com as filas de trabalho', async ()
   for (const a of r.body.agents) assert.ok(Array.isArray(a.items) && a.name && a.link);
   assert.ok(Array.isArray(r.body.feed));
 });
+
+test('Financeiro: resumo com a pagar/a receber e visão do ano', async () => {
+  const m = (await admin('GET', '/office/finance?month=2027-03')).body;
+  assert.ok(m.previous && m.receber && m.pagar && Array.isArray(m.byIncome));
+  const y = (await admin('GET', '/office/finance/year?year=2027')).body;
+  assert.equal(y.receitas.length, 12);
+  assert.equal(y.resultado[0], Math.round((y.receitas[0] - y.despesas[0]) * 100) / 100);
+});
