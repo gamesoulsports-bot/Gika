@@ -149,10 +149,12 @@ export function DocumentsPanel({ studentId, business }) {
                     <td className="small">{d.original_name}<div className="muted">{size(d.size)}</div></td>
                     <td className="small">{br(d.created_at)}<div className="muted">{d.uploaded_by_name}</div></td>
                     <td className="actions">
-                      {canView(d) && <button className="btn sm" onClick={() => setViewing(d)}>Abrir</button>}
-                      <a className="btn sm ghost" href={`/api/documents/${d.id}/file`}>Baixar</a>
-                      <button className="btn sm ghost" onClick={() => setModal(d)}>Editar</button>
-                      <button className="btn sm ghost danger" onClick={() => del(d)}>Excluir</button>
+                      <div className="row-actions">
+                        {canView(d) && <button className="btn sm" onClick={() => setViewing(d)}>Abrir</button>}
+                        <a className="btn sm" href={`/api/documents/${d.id}/file`}>Baixar</a>
+                        <button className="btn sm" onClick={() => setModal(d)}>Editar</button>
+                        <button className="btn sm danger" onClick={() => del(d)}>Excluir</button>
+                      </div>
                     </td>
                   </tr>
                 ))}
