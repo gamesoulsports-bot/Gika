@@ -24,6 +24,7 @@ export const MODULES = [
   { key: 'ceo', label: 'CEO 360', path: '/', group: 'escritorio' },
   { key: 'agentes', label: 'Agentes de IA', path: '/agentes', group: 'escritorio' },
   { key: 'tarefas', label: 'Checklists', path: '/tarefas', group: 'escritorio' },
+  { key: 'onboarding', label: 'Onboarding', path: '/onboarding', group: 'escritorio' },
   { key: 'reunioes', label: 'Reuniões', path: '/reunioes', group: 'escritorio' },
   { key: 'agenda', label: 'Agenda', path: '/agenda', group: 'escritorio' },
   { key: 'marketing', label: 'Marketing', path: '/marketing', group: 'escritorio' },
@@ -61,10 +62,19 @@ export const MODULES = [
 /** Atalhos dentro de cada seção do menu para telas do Escritório já filtradas pela empresa. */
 export const MENU_SHORTCUTS = {
   escritorio: [['comunicacao', 'WhatsApp e e-mail', '/comunicacao']],
-  gika: [['financeiro', 'Financeiro Gika', '/financeiro?empresa=gika'], ['marketing', 'Marketing Gika', '/marketing?empresa=gika']],
-  gfit: [['financeiro', 'Financeiro GFIT', '/financeiro?empresa=gfit'], ['marketing', 'Marketing GFIT', '/marketing?empresa=gfit'], ['tarefas', 'Checklists GFIT', '/tarefas?empresa=gfit']],
-  gamesoul: [['financeiro', 'Financeiro Game Soul', '/financeiro?empresa=gamesoul'], ['marketing', 'Marketing Game Soul', '/marketing?empresa=gamesoul'], ['tarefas', 'Checklists Game Soul', '/tarefas?empresa=gamesoul']],
+  gika: [['financeiro', 'Financeiro Gika', '/financeiro?empresa=gika'], ['marketing', 'Marketing Gika', '/marketing?empresa=gika'], ['onboarding', 'Onboarding Gika', '/onboarding?empresa=gika']],
+  gfit: [['financeiro', 'Financeiro GFIT', '/financeiro?empresa=gfit'], ['marketing', 'Marketing GFIT', '/marketing?empresa=gfit'], ['tarefas', 'Checklists GFIT', '/tarefas?empresa=gfit'], ['onboarding', 'Onboarding GFIT', '/onboarding?empresa=gfit']],
+  gamesoul: [['financeiro', 'Financeiro Game Soul', '/financeiro?empresa=gamesoul'], ['marketing', 'Marketing Game Soul', '/marketing?empresa=gamesoul'], ['tarefas', 'Checklists Game Soul', '/tarefas?empresa=gamesoul'], ['onboarding', 'Onboarding Game Soul', '/onboarding?empresa=gamesoul']],
 };
+
+/** Páginas do sistema que uma tarefa de onboarding pode mostrar no tour guiado (setinha). */
+export const SYSTEM_PAGES = [
+  ...MODULES.filter((m) => m.menu !== false && m.key !== 'onboarding').map((m) => [m.path, `${MODULE_GROUPS.find((g) => g[0] === m.group)?.[1]} › ${m.label}`]),
+  ...Object.entries(MENU_SHORTCUTS).flatMap(([g, list]) => list.filter(([mod]) => mod !== 'onboarding').map(([, label, to]) => [to, `${MODULE_GROUPS.find((x) => x[0] === g)?.[1]} › ${label}`])),
+];
+export const ONBOARDING_STAGES = [['1', '1. Boas-vindas'], ['2', '2. Conhecer o sistema'], ['3', '3. Rotinas e tarefas'], ['4', '4. Autonomia']];
+export const ONBOARDING_STATUS = [['pendente', 'A fazer'], ['andamento', 'Em andamento'], ['aguardando', 'Aguardando confirmação'], ['concluida', 'Concluída']];
+export const PRIORITIES = [['alta', 'Alta'], ['media', 'Média'], ['baixa', 'Baixa']];
 
 export const BUSINESSES = [
   ['grupo', 'Grupo / Ecossistema'],
@@ -446,6 +456,46 @@ export const ENTITIES = {
       { name: 'frequency', label: 'Frequência', type: 'select', options: [['diario', 'Diário'], ['semanal', 'Semanal'], ['mensal', 'Mensal'], ['trimestral', 'Trimestral'], ['atendimento', 'Por atendimento (comercial)']], required: true, list: true },
       { name: 'stage', label: 'Etapa do atendimento', type: 'select', options: [['venda', 'Venda'], ['pos_venda', 'Pós-venda'], ['cancelamento', 'Cancelamento']], list: true, filter: true },
       { name: 'items', label: 'Itens (um por linha)', type: 'json', required: true },
+    ],
+  },
+  // ---------------- Onboarding de colaboradores (por empresa) ----------------
+  onboarding_tracks: {
+    label: 'Trilha de onboarding', plural: 'Trilhas de onboarding', module: 'onboarding', title: 'name', order: 'id',
+    fields: [
+      BUSINESS('gika'),
+      { name: 'name', label: 'Função / cargo', type: 'text', required: true, list: true },
+      { name: 'collaborator', label: 'Colaborador(a)', type: 'text', list: true },
+      { name: 'sector', label: 'Setor principal', type: 'select', options: NOTE_AREAS, default: 'operacional', list: true },
+      { name: 'mentor', label: 'Responsável pelo acompanhamento', type: 'text', default: 'Gika', list: true },
+      { name: 'start_date', label: 'Data de início', type: 'date', list: true },
+      { name: 'presentation', label: 'Apresentação da função', type: 'textarea' },
+      { name: 'objectives', label: 'Objetivos da função (um por linha)', type: 'json' },
+      { name: 'responsibilities', label: 'Responsabilidades (uma por linha)', type: 'json' },
+      { name: 'status', label: 'Situação', type: 'select', options: [['ativo', 'Em andamento'], ['concluido', 'Concluído'], ['modelo', 'Modelo']], default: 'ativo', required: true, list: true },
+    ],
+  },
+  onboarding_tasks: {
+    label: 'Tarefa de onboarding', plural: 'Tarefas de onboarding', module: 'onboarding', title: 'title', order: 't.stage, t.sort, t.id',
+    fields: [
+      BUSINESS('gika'),
+      { name: 'track_id', label: 'Trilha', type: 'ref', ref: 'onboarding_tracks', required: true, list: true },
+      { name: 'stage', label: 'Etapa', type: 'select', options: ONBOARDING_STAGES, default: '1', required: true, list: true, filter: true },
+      { name: 'sector', label: 'Setor', type: 'select', options: NOTE_AREAS, default: 'operacional', list: true, filter: true },
+      { name: 'title', label: 'Tarefa', type: 'text', required: true, list: true },
+      { name: 'description', label: 'O que é e por que importa', type: 'textarea' },
+      { name: 'page', label: 'Página do sistema (a setinha mostra)', type: 'select', options: SYSTEM_PAGES },
+      { name: 'how_to', label: 'Passo a passo (um por linha — escreva o nome do botão entre aspas, ex.: Clique em "Novo aluno", para a setinha apontar)', type: 'json' },
+      { name: 'checklist', label: 'Checklist de conclusão (um por linha)', type: 'json' },
+      { name: 'done', label: 'Itens marcados', type: 'json' },
+      { name: 'due_date', label: 'Prazo', type: 'date', list: true },
+      { name: 'priority', label: 'Prioridade', type: 'select', options: PRIORITIES, default: 'media', list: true, filter: true },
+      { name: 'responsible', label: 'Responsável', type: 'text', list: true },
+      { name: 'status', label: 'Situação', type: 'select', options: ONBOARDING_STATUS, default: 'pendente', required: true, list: true, filter: true },
+      { name: 'confirmed_by', label: 'Conclusão confirmada por', type: 'text' },
+      { name: 'confirmed_at', label: 'Confirmada em', type: 'datetime' },
+      { name: 'doubts', label: 'Dúvidas', type: 'textarea' },
+      { name: 'feedback', label: 'Observações e feedback', type: 'textarea' },
+      { name: 'sort', label: 'Ordem', type: 'number', default: 0 },
     ],
   },
   tasks: {

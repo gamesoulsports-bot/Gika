@@ -4,6 +4,7 @@ import { BrowserRouter, Link, NavLink, Navigate, Route, Routes, useLocation } fr
 import { MENU_SHORTCUTS, MODULES, MODULE_GROUPS, ROLES } from '@shared/schema.js';
 import { api, setUnauthorizedHandler } from './api.js';
 import { ToastProvider } from './components/ui.jsx';
+import { TourProvider } from './components/Tour.jsx';
 import Login from './pages/Login.jsx';
 import { AuthCtx, can } from './auth.js';
 import './styles.css';
@@ -13,6 +14,7 @@ const pages = {
   escritorio_virtual: lazy(() => import('./pages/VirtualOffice.jsx')),
   agentes: lazy(() => import('./pages/office/Agents.jsx')),
   tarefas: lazy(() => import('./pages/office/Tasks.jsx')),
+  onboarding: lazy(() => import('./pages/Onboarding.jsx')),
   reunioes: lazy(() => import('./pages/office/Meetings.jsx')),
   marketing: lazy(() => import('./pages/office/Marketing.jsx')),
   financeiro: lazy(() => import('./pages/office/Finance.jsx')),
@@ -66,6 +68,17 @@ function Shell({ user, logout }) {
   const [openGroups, setOpenGroups] = useState(() => {
     try { return JSON.parse(localStorage.getItem('gika_menu') || '{}'); } catch { return {}; }
   });
+  // Tour guiado: abre o grupo do menu que a setinha está apontando (e o menu no celular), sem mudar a preferência salva.
+  const [tourGroup, setTourGroup] = useState(null);
+  useEffect(() => {
+    const h = (e) => {
+      const g = e.detail?.group || null;
+      setTourGroup(g);
+      setOpen(!!g && window.matchMedia('(max-width: 900px)').matches);
+    };
+    window.addEventListener('gika-tour-menu', h);
+    return () => window.removeEventListener('gika-tour-menu', h);
+  }, []);
   const toggleGroup = (g, v) => setOpenGroups((o) => {
     const n = { ...o, [g]: v };
     localStorage.setItem('gika_menu', JSON.stringify(n));
@@ -81,7 +94,7 @@ function Shell({ user, logout }) {
             const items = allowed.filter((m) => m.group === g && m.menu !== false);
             const shortcuts = (MENU_SHORTCUTS[g] || []).filter(([mod]) => can(user, mod));
             if (!items.length && !shortcuts.length) return null;
-            const isOpen = openGroups[g] ?? g === currentGroup;
+            const isOpen = g === tourGroup || (openGroups[g] ?? g === currentGroup);
             return (
               <div key={g} className={`menu-group ${isOpen ? 'open' : ''}`}>
                 <button className="group-btn" onClick={() => toggleGroup(g, !isOpen)} aria-expanded={isOpen}>
@@ -156,7 +169,7 @@ function App() {
             </Routes>
           </Suspense>
         ) : (
-          <Shell user={user} logout={logout} />
+          <TourProvider><Shell user={user} logout={logout} /></TourProvider>
         )}
       </BrowserRouter>
     </AuthCtx.Provider>

@@ -289,6 +289,10 @@ export function registerStudentPayment(studentId, user, paidDate = today()) {
 }
 
 const afterHooks = {
+  // Excluir uma trilha de onboarding apaga as tarefas dela.
+  onboarding_tracks(before, after) {
+    if (before && !after) db.prepare('DELETE FROM onboarding_tasks WHERE track_id = ?').run(before.id);
+  },
   students(before, after) {
     syncConsultingFor(after);
     // Marcou "Pago" no cadastro: a cobrança desse vencimento vira recebida no Financeiro.
