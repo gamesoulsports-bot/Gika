@@ -6,7 +6,7 @@ import crypto from 'node:crypto';
 import { db, audit, UPLOAD_DIR } from '../db.js';
 import { HttpError } from '../crud.js';
 import { requireModule } from '../auth.js';
-import { DOC_CATEGORIES } from '../../shared/schema.js';
+import { BUSINESSES, DOC_CATEGORIES } from '../../shared/schema.js';
 
 const ALLOWED = /^(application\/pdf|image\/(png|jpe?g|webp|heic)|application\/(msword|vnd\.openxmlformats-officedocument\.[\w.]+|vnd\.ms-excel)|text\/(plain|csv)|video\/(mp4|quicktime))$/;
 
@@ -31,6 +31,10 @@ r.get('/', (req, res) => {
   if (req.query.student_id) {
     where.push('d.student_id = ?');
     p.push(Number(req.query.student_id));
+  }
+  if (req.query.business) {
+    where.push('d.business = ?');
+    p.push(String(req.query.business));
   }
   if (req.query.category) {
     where.push('d.category = ?');
@@ -59,6 +63,8 @@ function validateMeta(body) {
   out.student_id = body.student_id ? Number(body.student_id) : null;
   if (out.student_id && !db.prepare('SELECT 1 FROM students WHERE id = ?').get(out.student_id)) errors.student_id = 'Aluno não encontrado.';
   if (out.visibility === 'aluno' && !out.student_id) errors.visibility = 'Para compartilhar com o aluno, vincule o documento a um aluno.';
+  out.business = body.business || (out.student_id ? 'gika' : 'grupo');
+  if (!BUSINESSES.some(([k]) => k === out.business)) errors.business = 'Empresa inválida.';
   out.notes = body.notes ? String(body.notes) : null;
   return { out, errors };
 }
@@ -72,8 +78,8 @@ r.post('/', upload.single('file'), (req, res) => {
   }
   if (out.visibility === 'admin' && req.user.role !== 'admin') out.visibility = 'equipe';
   const info = db
-    .prepare(`INSERT INTO documents (title, category, student_id, visibility, original_name, stored_name, mime, size, notes, uploaded_by) VALUES (?,?,?,?,?,?,?,?,?,?)`)
-    .run(out.title, out.category, out.student_id, out.visibility, req.file.originalname, req.file.filename, req.file.mimetype, req.file.size, out.notes, req.user.id);
+    .prepare(`INSERT INTO documents (business, title, category, student_id, visibility, original_name, stored_name, mime, size, notes, uploaded_by) VALUES (?,?,?,?,?,?,?,?,?,?,?)`)
+    .run(out.business, out.title, out.category, out.student_id, out.visibility, req.file.originalname, req.file.filename, req.file.mimetype, req.file.size, out.notes, req.user.id);
   audit({ user: req.user, entity: 'documents', entityId: info.lastInsertRowid, studentId: out.student_id, action: 'create', summary: `Documento anexado: ${out.title}` });
   res.status(201).json(db.prepare('SELECT * FROM documents WHERE id = ?').get(info.lastInsertRowid));
 });
@@ -89,15 +95,25 @@ r.put('/:id', (req, res) => {
   const { out, errors } = validateMeta({ ...d, ...req.body });
   if (Object.keys(errors).length) throw new HttpError(400, 'Verifique os campos destacados.', errors);
   if (out.visibility === 'admin' && req.user.role !== 'admin') out.visibility = d.visibility;
-  db.prepare(`UPDATE documents SET title=?, category=?, student_id=?, visibility=?, notes=?, updated_at=datetime('now') WHERE id=?`).run(out.title, out.category, out.student_id, out.visibility, out.notes, d.id);
+  db.prepare(`UPDATE documents SET business=?, title=?, category=?, student_id=?, visibility=?, notes=?, updated_at=datetime('now') WHERE id=?`).run(out.business, out.title, out.category, out.student_id, out.visibility, out.notes, d.id);
   audit({ user: req.user, entity: 'documents', entityId: d.id, studentId: out.student_id, action: 'update', summary: `Documento alterado: ${out.title}` });
   res.json(db.prepare('SELECT * FROM documents WHERE id = ?').get(d.id));
 });
 
+// Tipos que o navegador mostra com segurança dentro do sistema (sem HTML/SVG, que poderiam rodar scripts).
+const INLINE = /^(application\/pdf|image\/(png|jpe?g|webp)|text\/(plain|csv)|video\/(mp4|quicktime))$/;
+
 r.get('/:id/file', (req, res) => {
   const d = load(req);
-  audit({ user: req.user, entity: 'documents', entityId: d.id, studentId: d.student_id, action: 'view', summary: `Documento acessado: ${d.title}` });
-  res.download(path.join(UPLOAD_DIR, d.stored_name), d.original_name);
+  const inline = req.query.inline === '1' && INLINE.test(d.mime || '');
+  audit({ user: req.user, entity: 'documents', entityId: d.id, studentId: d.student_id, action: 'view', summary: `Documento ${inline ? 'aberto' : 'baixado'}: ${d.title}` });
+  const file = path.join(UPLOAD_DIR, d.stored_name);
+  if (!inline) return res.download(file, d.original_name);
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('Content-Type', d.mime.startsWith('text/') ? `${d.mime}; charset=utf-8` : d.mime);
+  res.setHeader('Content-Disposition', `inline; filename*=UTF-8''${encodeURIComponent(d.original_name)}`);
+  res.setHeader('Cache-Control', 'private, max-age=300');
+  res.sendFile(file);
 });
 
 r.delete('/:id', (req, res) => {

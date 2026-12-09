@@ -673,3 +673,21 @@ test('Financeiro: resumo com a pagar/a receber e visão do ano', async () => {
   assert.equal(y.receitas.length, 12);
   assert.equal(y.resultado[0], Math.round((y.receitas[0] - y.despesas[0]) * 100) / 100);
 });
+
+test('Documentos: separados por empresa e abertos dentro do sistema', async () => {
+  const form = new FormData();
+  form.append('title', 'Manual GFIT');
+  form.append('category', 'outros');
+  form.append('business', 'gfit');
+  form.append('file', new Blob(['%PDF-1.4 teste'], { type: 'application/pdf' }), 'manual.pdf');
+  const res = await fetch(base + '/documents', { method: 'POST', headers: { 'X-Requested-With': 'gika', cookie: admin.cookie() }, body: form });
+  const up = { status: res.status, body: await res.json() };
+  assert.equal(up.status, 201);
+  const view = await fetch(base + `/documents/${up.body.id}/file?inline=1`, { headers: { cookie: admin.cookie() } });
+  assert.equal(view.status, 200);
+  assert.match(view.headers.get('content-disposition'), /^inline/);
+  assert.equal(up.body.business, 'gfit');
+  const gfit = (await admin('GET', '/documents?business=gfit')).body;
+  assert.ok(gfit.some((d) => d.id === up.body.id));
+  assert.ok(!(await admin('GET', '/documents?business=gamesoul')).body.some((d) => d.id === up.body.id));
+});

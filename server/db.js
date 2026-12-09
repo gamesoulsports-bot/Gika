@@ -111,6 +111,11 @@ function migrate() {
     CREATE INDEX IF NOT EXISTS idx_agent_messages_chat ON agent_messages(chat_id);
     CREATE INDEX IF NOT EXISTS idx_agent_chats_user ON agent_chats(user_id, agent);
   `);
+  // Documentos separados por empresa (os ligados a aluno são da Gika; os demais, do Grupo).
+  if (!db.prepare('PRAGMA table_info(documents)').all().some((c) => c.name === 'business')) {
+    db.exec(`ALTER TABLE documents ADD COLUMN business TEXT NOT NULL DEFAULT 'grupo'`);
+    db.exec(`UPDATE documents SET business = 'gika' WHERE student_id IS NOT NULL`);
+  }
 
   // Ordem de criação respeitando referências.
   const order = Object.keys(ENTITIES);
