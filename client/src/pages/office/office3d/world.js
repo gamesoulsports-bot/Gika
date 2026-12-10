@@ -305,25 +305,21 @@ export class OfficeWorld {
     this.scene = new THREE.Scene();
     this.scene.background = new THREE.Color('#f3ecd9');
     // Vista reta (de frente, sem girar), centralizada no escritório inteiro.
-    this.tilt = 0.78; // ângulo da câmera a partir da vertical
-    this.home = new THREE.Vector3(4.5, 0, -0.8);
-    this.frustum = this.fitFrustum(w, h);
-    const a = w / h;
-    this.camera = new THREE.OrthographicCamera((-this.frustum * a) / 2, (this.frustum * a) / 2, this.frustum / 2, -this.frustum / 2, -100, 200);
-    this.camera.position.set(this.home.x, this.home.y + Math.cos(this.tilt) * 60, this.home.z + Math.sin(this.tilt) * 60);
+    this.tilt = 0.86; // ângulo da câmera a partir da vertical
+    this.home = new THREE.Vector3(4.5, 0, 1.6);
+    this.camera = new THREE.PerspectiveCamera(32, w / h, 0.5, 500);
+    this.dist0 = this.fitDist(w, h);
+    this.camera.position.copy(this.home).add(this.viewDir().multiplyScalar(this.dist0));
     this.controls = new OrbitControls(this.camera, this.renderer.domElement);
     this.controls.target.copy(this.home);
-    this.controls.enableRotate = false;
-    this.controls.mouseButtons = { LEFT: THREE.MOUSE.PAN, MIDDLE: THREE.MOUSE.DOLLY, RIGHT: THREE.MOUSE.PAN };
-    this.controls.touches = { ONE: THREE.TOUCH.PAN, TWO: THREE.TOUCH.DOLLY_PAN };
+    this.controls.minPolarAngle = 0.45;
+    this.controls.maxPolarAngle = 1.2;
     this.controls.enableDamping = true;
     this.controls.dampingFactor = 0.08;
-    this.controls.minZoom = 1;
-    this.controls.maxZoom = 3.2;
-    this.controls.screenSpacePanning = true;
+    this.controls.minDistance = this.dist0 / 3.2;
+    this.controls.maxDistance = this.dist0 / 0.7;
+    this.controls.screenSpacePanning = false;
     this.controls.zoomToCursor = true;
-    this.camera.zoom = 1;
-    this.camera.updateProjectionMatrix();
     this.controls.update();
 
     this.scene.add(new THREE.HemisphereLight('#fffaf0', '#c9b99a', 1.25));
@@ -725,7 +721,7 @@ export class OfficeWorld {
       ch.ring.material.opacity = 0.9;
       this.refreshLabel(ch, true);
       this.focusTarget = new THREE.Vector3(ch.pos.x, 0, ch.pos.y);
-      this.focusZoom = Math.max(this.camera.zoom, 1.8);
+      this.focusZoom = Math.max(this.zoom(), 1.8);
     }
   }
   focusChars(keys) {
@@ -740,6 +736,7 @@ export class OfficeWorld {
   focusAll() {
     this.focusTarget = this.home.clone();
     this.focusZoom = 1;
+    this.straighten = true;
   }
   celebrate(key, text = '+50 XP') {
     const ch = this.chars[key];
@@ -1025,17 +1022,30 @@ export class OfficeWorld {
     return hit ? hit.object.userData : null;
   }
   // Altura visível (em unidades do mundo) para caber o escritório todo, descontando a barra de cima e a de baixo.
-  fitFrustum(w, h) {
+  viewDir() {
+    return new THREE.Vector3(0, Math.cos(this.tilt), Math.sin(this.tilt));
+  }
+  // Distância da câmera para caber o escritório todo, descontando a barra de cima e a de baixo.
+  fitDist(w, h) {
     const a = w / h;
-    const needH = 26.3 * Math.cos(this.tilt) + 4 * Math.sin(this.tilt) + 1;
-    const needW = 48.5;
-    const usable = Math.max(0.5, (h - 150) / h);
-    return Math.max(needH / usable, needW / a);
+    const usable = Math.max(0.5, (h - 120) / h);
+    const needH = (26.3 * Math.cos(this.tilt) + 4 * Math.sin(this.tilt) + 2) / usable;
+    const needW = 50 / a;
+    const t = Math.tan(THREE.MathUtils.degToRad(this.camera.fov) / 2);
+    return (Math.max(needH, needW) / 2 / t) * 1.04;
+  }
+  zoom() {
+    return this.dist0 / Math.max(0.01, this.camera.position.distanceTo(this.controls.target));
+  }
+  setZoom(z) {
+    const t = this.controls.target;
+    const dir = this.camera.position.clone().sub(t).normalize();
+    this.camera.position.copy(t).add(dir.multiplyScalar(this.dist0 / z));
   }
   // Não deixa arrastar o escritório para fora da tela.
   clampPan() {
     const t = this.controls.target;
-    const z = this.camera.zoom;
+    const z = this.zoom();
     const mx = Math.max(0, 24 * (1 - 1 / z)) + 0.5;
     const mz = Math.max(0, 13 * (1 - 1 / z)) + 0.5;
     const cx = Math.min(this.home.x + mx, Math.max(this.home.x - mx, t.x));
@@ -1048,9 +1058,13 @@ export class OfficeWorld {
     const h = this.el.clientHeight;
     if (!w || !h) return;
     const a = w / h;
-    this.frustum = this.fitFrustum(w, h);
-    Object.assign(this.camera, { left: (-this.frustum * a) / 2, right: (this.frustum * a) / 2, top: this.frustum / 2, bottom: -this.frustum / 2 });
+    const z = this.zoom();
+    this.camera.aspect = a;
     this.camera.updateProjectionMatrix();
+    this.dist0 = this.fitDist(w, h);
+    this.controls.minDistance = this.dist0 / 3.2;
+    this.controls.maxDistance = this.dist0 / 0.7;
+    this.setZoom(z);
     this.renderer.setSize(w, h);
   }
   loop() {
@@ -1062,9 +1076,18 @@ export class OfficeWorld {
       const before = this.controls.target.clone();
       this.controls.target.lerp(this.focusTarget, Math.min(1, dt * 4));
       this.camera.position.add(this.controls.target.clone().sub(before));
-      this.camera.zoom += (this.focusZoom - this.camera.zoom) * Math.min(1, dt * 3);
-      this.camera.updateProjectionMatrix();
-      if (this.controls.target.distanceTo(this.focusTarget) < 0.05 && Math.abs(this.camera.zoom - this.focusZoom) < 0.01) this.focusTarget = null;
+      const z = this.zoom();
+      this.setZoom(z + (this.focusZoom - z) * Math.min(1, dt * 3));
+      if (!this.straighten && this.controls.target.distanceTo(this.focusTarget) < 0.05 && Math.abs(this.zoom() - this.focusZoom) < 0.01) this.focusTarget = null;
+    }
+    if (this.straighten) {
+      // volta a câmera para a vista reta, de frente, girando em volta do centro (sem encurtar a distância)
+      const t = this.controls.target;
+      const cur = this.camera.position.clone().sub(t);
+      const d = cur.length();
+      const dir = cur.normalize().lerp(this.viewDir(), Math.min(1, dt * 4)).normalize();
+      this.camera.position.copy(t).add(dir.multiplyScalar(d));
+      if (dir.distanceTo(this.viewDir()) < 0.002) this.straighten = false;
     }
     this.controls.update();
     this.clampPan();

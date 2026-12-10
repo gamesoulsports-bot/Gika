@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { api, br, data, todayStr } from '../../api.js';
 import { useToast } from '../../components/ui.jsx';
@@ -253,34 +253,6 @@ export default function Office3D({ embedded = false, roomPanel = null, onChat, o
   const toast = useToast();
   const mount = useRef(null);
   const wrap = useRef(null);
-  // Embutido: o escritório ocupa exatamente o resto da tela, sem passar do fim da página.
-  useLayoutEffect(() => {
-    if (!embedded) return;
-    const el = wrap.current;
-    if (!el) return;
-    const fit = () => {
-      const top = el.getBoundingClientRect().top + window.scrollY;
-      const box = el.closest('.content');
-      const pb = box ? parseFloat(getComputedStyle(box).paddingBottom) || 0 : 16;
-      let after = 0;
-      for (let n = el.nextElementSibling; n; n = n.nextElementSibling) {
-        if (getComputedStyle(n).position === 'fixed') continue;
-        const cs = getComputedStyle(n);
-        after += n.getBoundingClientRect().height + (parseFloat(cs.marginTop) || 0) + (parseFloat(cs.marginBottom) || 0);
-      }
-      const h = Math.max(420, Math.floor(window.innerHeight - top - pb - after));
-      if (el.style.height !== `${h}px`) el.style.height = `${h}px`;
-      // ajuste fino: o que ainda sobrar além da tela sai da altura do escritório
-      const extra = document.documentElement.scrollHeight - window.innerHeight;
-      if (extra > 0 && h - extra >= 420) el.style.height = `${h - extra}px`;
-    };
-    fit();
-    const ro = new ResizeObserver(fit);
-    if (el.parentElement) ro.observe(el.parentElement);
-    for (let n = el.previousElementSibling; n; n = n.previousElementSibling) ro.observe(n);
-    window.addEventListener('resize', fit);
-    return () => { ro.disconnect(); window.removeEventListener('resize', fit); };
-  }, [embedded]);
   const world = useRef(null);
   const [tasks, setTasks] = useState(null);
   const [queues, setQueues] = useState({});
@@ -493,7 +465,7 @@ export default function Office3D({ embedded = false, roomPanel = null, onChat, o
         ))}
       </div>
 
-      {!sel && !board && !roomPanel && ready && <div className="o3-hint">🖱️ Arraste para mover · role para aproximar · clique num personagem ou no quadro de tarefas</div>}
+      {!sel && !board && !roomPanel && ready && <div className="o3-hint">🖱️ Arraste para girar · botão direito move · rodinha aproxima · 🎯 volta reto</div>}
 
       {roomPanel && <div className="o3-room">{roomPanel}</div>}
       {!roomPanel && c && tasks && (
