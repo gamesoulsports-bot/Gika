@@ -55,6 +55,8 @@ const GROUP_ICON = { escritorio: '🏢', gika: <BizMark value="gika" size={18} /
 
 function Shell({ user, logout }) {
   const [open, setOpen] = useState(false);
+  const [collapsed, setCollapsed] = useState(() => localStorage.getItem('menu_collapsed') === '1');
+  const toggleCollapsed = () => setCollapsed((c) => { localStorage.setItem('menu_collapsed', c ? '0' : '1'); return !c; });
   const loc = useLocation();
   useEffect(() => setOpen(false), [loc.pathname]);
   const [dark, setDark] = useState(() => localStorage.getItem('gika_dark') === '1');
@@ -88,7 +90,7 @@ function Shell({ user, logout }) {
   });
   const current = MODULES.find((m) => (m.path === '/' ? loc.pathname === '/' : loc.pathname === m.path || loc.pathname.startsWith(m.path + '/')));
   return (
-    <div className="layout">
+    <div className={`layout ${collapsed ? 'menu-collapsed' : ''}`}>
       <aside className={`sidebar ${open ? 'open' : ''}`}>
         <div className="logo"><img className="side-logo" src={gikaLogoWhite} alt="Gika Personal Trainer" />ECOSSISTEMA GIKA 360<span>Gika Treinadora · GFIT Trainer · Game Soul Sports</span></div>
         <nav aria-label="Módulos">
@@ -128,6 +130,7 @@ function Shell({ user, logout }) {
       <div className="main">
         <div className="topbar">
           <button className="btn sm burger" onClick={() => setOpen(true)} aria-label="Abrir menu">☰</button>
+          <button className="btn sm menu-toggle" onClick={toggleCollapsed} title={collapsed ? 'Mostrar o menu' : 'Esconder o menu'} aria-label={collapsed ? 'Mostrar o menu' : 'Esconder o menu'}>{collapsed ? '☰ Menu' : '«'}</button>
           <strong>{current?.label || ''}</strong>
         </div>
         <div className="content">

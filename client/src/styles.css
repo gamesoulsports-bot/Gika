@@ -461,3 +461,11 @@ table.table { width: 100%; border-collapse: collapse; }
 .sidebar nav .group-btn .gi .biz-mark { padding: 0; background: transparent; }
 .side-logo { display: block; width: 150px; height: auto; margin: 0 0 10px; }
 .auth-logo { display: block; width: 240px; max-width: 100%; height: auto; margin: 0 auto 6px; }
+
+/* Recolher o menu lateral */
+.menu-toggle { display: inline-flex; min-width: 32px; justify-content: center; }
+.layout.menu-collapsed .sidebar { transform: translateX(-100%); }
+.layout.menu-collapsed .main { margin-left: 0; }
+.layout.menu-collapsed .content { max-width: none; }
+.main { transition: margin-left 0.2s; }
+@media (max-width: 900px) { .menu-toggle { display: none; } .layout.menu-collapsed .sidebar.open { transform: none; } }
