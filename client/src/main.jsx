@@ -4,7 +4,6 @@ import { BrowserRouter, Link, NavLink, Navigate, Route, Routes, useLocation } fr
 import { MENU_SHORTCUTS, MODULES, MODULE_GROUPS, ROLES } from '@shared/schema.js';
 import { api, setUnauthorizedHandler } from './api.js';
 import { BizMark } from './components/office.jsx';
-import gikaLogoWhite from './assets/logos/gika-logo-white.png';
 import { ToastProvider } from './components/ui.jsx';
 import { TourProvider } from './components/Tour.jsx';
 import Login from './pages/Login.jsx';
@@ -92,7 +91,7 @@ function Shell({ user, logout }) {
   return (
     <div className={`layout ${collapsed ? 'menu-collapsed' : ''}`}>
       <aside className={`sidebar ${open ? 'open' : ''}`}>
-        <div className="logo"><img className="side-logo" src={gikaLogoWhite} alt="Gika Personal Trainer" />ECOSSISTEMA GIKA 360<span>Gika Treinadora · GFIT Trainer · Game Soul Sports</span></div>
+        <div className="logo">ECOSSISTEMA GIKA 360<span>Gika Treinadora · GFIT Trainer · Game Soul Sports</span></div>
         <nav aria-label="Módulos">
           {MODULE_GROUPS.map(([g, glabel]) => {
             const items = allowed.filter((m) => m.group === g && m.menu !== false);
@@ -130,7 +129,7 @@ function Shell({ user, logout }) {
       <div className="main">
         <div className="topbar">
           <button className="btn sm burger" onClick={() => setOpen(true)} aria-label="Abrir menu">☰</button>
-          <button className="btn sm menu-toggle" onClick={toggleCollapsed} title={collapsed ? 'Mostrar o menu' : 'Esconder o menu'} aria-label={collapsed ? 'Mostrar o menu' : 'Esconder o menu'}>{collapsed ? '☰ Menu' : '«'}</button>
+          <button className="btn sm menu-toggle" onClick={toggleCollapsed} title={collapsed ? 'Mostrar o menu' : 'Esconder o menu'} aria-label={collapsed ? 'Mostrar o menu' : 'Esconder o menu'}>☰</button>
           <strong>{current?.label || ''}</strong>
         </div>
         <div className="content">
