@@ -1,5 +1,5 @@
 // Mundo 3D do Escritório Virtual de IA (three.js).
-// Escritório em vista isométrica com setores, mesas, sala de reunião, copa e quadro de tarefas.
+// Escritório em vista reta (de frente) com setores, mesas, sala de reunião, copa e quadro de tarefas.
 // Os personagens trabalham nas mesas conforme o status e circulam pelo escritório.
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
@@ -304,19 +304,23 @@ export class OfficeWorld {
 
     this.scene = new THREE.Scene();
     this.scene.background = new THREE.Color('#f3ecd9');
-    this.frustum = 34;
+    // Vista reta (de frente, sem girar), centralizada no escritório inteiro.
+    this.tilt = 0.78; // ângulo da câmera a partir da vertical
+    this.home = new THREE.Vector3(4.5, 0, -0.8);
+    this.frustum = this.fitFrustum(w, h);
     const a = w / h;
     this.camera = new THREE.OrthographicCamera((-this.frustum * a) / 2, (this.frustum * a) / 2, this.frustum / 2, -this.frustum / 2, -100, 200);
-    this.camera.position.set(4 + 30, 32, 28.5);
+    this.camera.position.set(this.home.x, this.home.y + Math.cos(this.tilt) * 60, this.home.z + Math.sin(this.tilt) * 60);
     this.controls = new OrbitControls(this.camera, this.renderer.domElement);
-    this.controls.target.set(4, 0, -1.5);
+    this.controls.target.copy(this.home);
+    this.controls.enableRotate = false;
+    this.controls.mouseButtons = { LEFT: THREE.MOUSE.PAN, MIDDLE: THREE.MOUSE.DOLLY, RIGHT: THREE.MOUSE.PAN };
+    this.controls.touches = { ONE: THREE.TOUCH.PAN, TWO: THREE.TOUCH.DOLLY_PAN };
     this.controls.enableDamping = true;
     this.controls.dampingFactor = 0.08;
-    this.controls.minZoom = 0.7;
+    this.controls.minZoom = 1;
     this.controls.maxZoom = 3.2;
-    this.controls.minPolarAngle = 0.45;
-    this.controls.maxPolarAngle = 1.15;
-    this.controls.screenSpacePanning = false;
+    this.controls.screenSpacePanning = true;
     this.controls.zoomToCursor = true;
     this.camera.zoom = 1;
     this.camera.updateProjectionMatrix();
@@ -730,11 +734,11 @@ export class OfficeWorld {
     if (this.selected) this.select(null);
     const x = list.reduce((n, ch) => n + ch.desk.seat.p.x, 0) / list.length;
     const z = list.reduce((n, ch) => n + ch.desk.seat.p.y, 0) / list.length;
-    this.focusTarget = new THREE.Vector3(x + 3, 0, z);
+    this.focusTarget = new THREE.Vector3(x, 0, z);
     this.focusZoom = list.length > 2 ? 1.5 : 1.8;
   }
   focusAll() {
-    this.focusTarget = new THREE.Vector3(4, 0, -1.5);
+    this.focusTarget = this.home.clone();
     this.focusZoom = 1;
   }
   celebrate(key, text = '+50 XP') {
@@ -1020,11 +1024,31 @@ export class OfficeWorld {
     const hit = this.raycaster.intersectObjects(this.pickables, false)[0];
     return hit ? hit.object.userData : null;
   }
+  // Altura visível (em unidades do mundo) para caber o escritório todo, descontando a barra de cima e a de baixo.
+  fitFrustum(w, h) {
+    const a = w / h;
+    const needH = 26.3 * Math.cos(this.tilt) + 4 * Math.sin(this.tilt) + 1;
+    const needW = 48.5;
+    const usable = Math.max(0.5, (h - 150) / h);
+    return Math.max(needH / usable, needW / a);
+  }
+  // Não deixa arrastar o escritório para fora da tela.
+  clampPan() {
+    const t = this.controls.target;
+    const z = this.camera.zoom;
+    const mx = Math.max(0, 24 * (1 - 1 / z)) + 0.5;
+    const mz = Math.max(0, 13 * (1 - 1 / z)) + 0.5;
+    const cx = Math.min(this.home.x + mx, Math.max(this.home.x - mx, t.x));
+    const cz = Math.min(this.home.z + mz, Math.max(this.home.z - mz, t.z));
+    const d = new THREE.Vector3(cx - t.x, -t.y, cz - t.z);
+    if (d.lengthSq() > 1e-8) { t.add(d); this.camera.position.add(d); }
+  }
   resize() {
     const w = this.el.clientWidth;
     const h = this.el.clientHeight;
     if (!w || !h) return;
     const a = w / h;
+    this.frustum = this.fitFrustum(w, h);
     Object.assign(this.camera, { left: (-this.frustum * a) / 2, right: (this.frustum * a) / 2, top: this.frustum / 2, bottom: -this.frustum / 2 });
     this.camera.updateProjectionMatrix();
     this.renderer.setSize(w, h);
@@ -1035,12 +1059,15 @@ export class OfficeWorld {
     const dt = Math.min(this.clock.getDelta(), 0.05);
     if (this.speed > 0) this.update(dt * this.speed);
     if (this.focusTarget) {
+      const before = this.controls.target.clone();
       this.controls.target.lerp(this.focusTarget, Math.min(1, dt * 4));
+      this.camera.position.add(this.controls.target.clone().sub(before));
       this.camera.zoom += (this.focusZoom - this.camera.zoom) * Math.min(1, dt * 3);
       this.camera.updateProjectionMatrix();
       if (this.controls.target.distanceTo(this.focusTarget) < 0.05 && Math.abs(this.camera.zoom - this.focusZoom) < 0.01) this.focusTarget = null;
     }
     this.controls.update();
+    this.clampPan();
     this.renderer.render(this.scene, this.camera);
     this.cb.onTick?.(this.simMinutes);
   }
