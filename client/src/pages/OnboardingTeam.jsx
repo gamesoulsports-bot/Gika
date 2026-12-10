@@ -4,7 +4,7 @@ import { useMemo, useState } from 'react';
 import { BUSINESSES, EMPLOYEE_STATUS, NOTE_AREAS, ONBOARDING_STATUS, SECTORS, TEAM_STEPS, optionLabel } from '@shared/schema.js';
 import { api, data, todayStr } from '../api.js';
 import { can, useAuth } from '../auth.js';
-import { Badge, EntityForm, Kpi, Loading, Modal, useLoad, useToast } from '../components/ui.jsx';
+import { Badge, EntityForm, Kpi, Loading, Modal, RefSelect, useLoad, useToast } from '../components/ui.jsx';
 import { Progress } from '../components/office.jsx';
 import { AccessModal, accessState } from './Admin.jsx';
 
@@ -223,13 +223,48 @@ export default function OnboardingTeam({ biz, onOpenTrack, reloadAll }) {
 }
 
 /** Minhas tarefas: o que está com o funcionário que está logado. */
+// A administradora liga o próprio usuário a um cadastro da equipe (existente ou novo) sem sair da tela.
+function LinkSelf() {
+  const { user, setUser } = useAuth();
+  const toast = useToast();
+  const [pick, setPick] = useState(null);
+  const [busy, setBusy] = useState(false);
+  async function link(employeeId) {
+    const u = await api(`/admin/users/${user.id}`, { method: 'PUT', body: { employee_id: employeeId } });
+    setUser({ ...user, ...u });
+  }
+  async function run(fn, msg) {
+    setBusy(true);
+    try { await fn(); toast(msg); } catch (e) { toast(e.message, 'error'); } finally { setBusy(false); }
+  }
+  const createMine = () => run(async () => {
+    const emp = await data.create('employees', {
+      business: 'grupo', name: user.name, email: user.email, phone: user.phone || null,
+      job_title: user.job_title || 'Administradora', sector: user.sector || 'gestao', status: 'ativo', steps_done: TEAM_STEPS.map(([k]) => k),
+    });
+    await link(emp.id);
+  }, 'Pronto! Seu cadastro na equipe foi criado e ligado ao seu usuário.');
+  return (
+    <div className="card stack" style={{ maxWidth: 620, gap: 12 }}>
+      <h3 style={{ margin: 0 }}>Ligar seu usuário à equipe</h3>
+      <div className="muted small">Para ver aqui as tarefas que são suas, seu usuário precisa estar ligado a um cadastro de funcionário.</div>
+      <button className="btn primary" disabled={busy} onClick={createMine}>＋ Criar meu cadastro na equipe e vincular</button>
+      <div className="muted small">ou, se você já está cadastrada na equipe:</div>
+      <div className="row" style={{ gap: 8 }}>
+        <div style={{ flex: 1 }}><RefSelect entity="employees" value={pick} onChange={setPick} placeholder="Escolha seu cadastro…" /></div>
+        <button className="btn" disabled={!pick || busy} onClick={() => run(() => link(pick), 'Usuário vinculado.')}>Vincular</button>
+      </div>
+    </div>
+  );
+}
+
 export function MyTasks() {
   const { user } = useAuth();
   const toast = useToast();
   const [rk, setRk] = useState(0);
   const state = useLoad(() => (user.employee_id ? data.list('onboarding_tasks', { employee_id: user.employee_id }) : Promise.resolve(null)), [user.employee_id, rk]);
   if (!user.employee_id) {
-    return <div className="empty">Seu usuário não está ligado a um cadastro de funcionário. {user.role === 'admin' ? 'Vincule em Painel administrativo → Permissões → Funcionário vinculado.' : 'Peça à administradora para vincular.'}</div>;
+    return user.role === 'admin' ? <LinkSelf /> : <div className="empty">Seu usuário ainda não está ligado a um cadastro de funcionário. Peça à administradora para vincular.</div>;
   }
   async function setStatus(t, status) {
     try {
