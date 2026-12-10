@@ -144,6 +144,32 @@ function upgrades() {
       setSetting('seed_version', 21);
     })();
   }
+  if (version < 22) {
+    db.transaction(() => {
+      // Primeiras tarefas da equipe do Escritório 3D (podem ser editadas ou excluídas).
+      if (!db.prepare('SELECT COUNT(*) n FROM agent_tasks').get().n) {
+        const ins = db.prepare('INSERT INTO agent_tasks (agent, title, project, status, priority, progress) VALUES (?, ?, ?, ?, ?, ?)');
+        [
+          ['cora', 'Revisar as metas do 1º trimestre de 2027', 'Planejamento 2027', 'em_analise', 'alta', 40],
+          ['sol', 'Organizar a agenda da semana', 'Rotina da gestão', 'em_andamento', 'media', 60],
+          ['leo', 'Conferir mensalidades vencidas da Gika', 'Fechamento de dezembro', 'em_andamento', 'alta', 50],
+          ['nina', 'Fechamento financeiro de dezembro', 'Fechamento de dezembro', 'em_analise', 'alta', 30],
+          ['mel', 'Calendário de conteúdo de janeiro', 'Marketing janeiro', 'em_andamento', 'media', 35],
+          ['duda', 'Revisar estoque e preços da Game Soul', 'Loja Game Soul', 'a_fazer', 'media', 0],
+          ['bia', 'Retornar os leads da semana', 'Funil comercial', 'em_andamento', 'alta', 45],
+          ['rafa', 'Contatar alunos com contrato vencendo', 'Renovações', 'a_fazer', 'media', 0],
+          ['gui', 'Plano de renovação dos treinadores GFIT', 'GFIT 2027', 'aguardando', 'media', 20],
+          ['kai', 'Conferir backups e integrações do sistema', 'Tecnologia', 'em_andamento', 'media', 70],
+          ['iris', 'Montar o painel de indicadores do mês', 'Indicadores', 'em_analise', 'media', 25],
+          ['ana', 'Agendar as reavaliações do mês', 'Avaliações', 'a_fazer', 'media', 0],
+          ['teo', 'Atualizar os treinos vencidos', 'Treinos', 'em_andamento', 'alta', 55],
+          ['clara', 'Analisar os check-ins da semana', 'Consultoria online', 'em_analise', 'media', 30],
+          ['davi', 'Documentar os processos essenciais', 'Processos 2027', 'concluida', 'media', 100],
+        ].forEach((t) => ins.run(...t));
+      }
+      setSetting('seed_version', 22);
+    })();
+  }
 }
 
 // Metas por empresa (prioridades do ano) informadas pela Gika.

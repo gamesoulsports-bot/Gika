@@ -23,6 +23,7 @@ export const MODULES = [
   // Escritório 360 — visão de todo o grupo (Gika, GFIT, Game Soul)
   { key: 'ceo', label: 'CEO 360', path: '/', group: 'escritorio' },
   { key: 'agentes', label: 'Agentes de IA', path: '/agentes', group: 'escritorio' },
+  { key: 'escritorio_3d', label: 'Escritório 3D', path: '/escritorio-3d', group: 'escritorio', access: 'agentes' },
   { key: 'tarefas', label: 'Checklists', path: '/tarefas', group: 'escritorio' },
   { key: 'onboarding', label: 'Onboarding', path: '/onboarding', group: 'escritorio' },
   { key: 'reunioes', label: 'Reuniões', path: '/reunioes', group: 'escritorio' },
@@ -617,6 +618,20 @@ export const ENTITIES = {
       { name: 'funnel_stage', label: 'Etapa no funil', type: 'text' },
       { name: 'funnel_text', label: 'Descrição no funil', type: 'textarea' },
       { name: 'position', label: 'Ordem', type: 'number' },
+    ],
+  },
+  agent_tasks: {
+    label: 'Tarefa de agente', plural: 'Tarefas dos agentes', module: 'agentes', title: 'title',
+    order: "CASE status WHEN 'em_andamento' THEN 0 WHEN 'em_analise' THEN 1 WHEN 'a_fazer' THEN 2 WHEN 'aguardando' THEN 3 ELSE 4 END, due_date, id DESC",
+    fields: [
+      { name: 'agent', label: 'Agente', type: 'text', required: true, list: true, filter: true },
+      { name: 'title', label: 'Tarefa', type: 'text', required: true, list: true },
+      { name: 'project', label: 'Projeto', type: 'text', list: true },
+      { name: 'status', label: 'Situação', type: 'select', options: [['a_fazer', 'A fazer'], ['em_andamento', 'Trabalhando'], ['em_analise', 'Analisando'], ['aguardando', 'Aguardando'], ['concluida', 'Concluída']], default: 'a_fazer', required: true, list: true, filter: true },
+      { name: 'priority', label: 'Prioridade', type: 'select', options: [['alta', 'Alta'], ['media', 'Média'], ['baixa', 'Baixa']], default: 'media', list: true },
+      { name: 'progress', label: 'Progresso (%)', type: 'number', default: 0, list: true },
+      { name: 'due_date', label: 'Prazo', type: 'date', list: true },
+      { name: 'notes', label: 'Observações', type: 'textarea' },
     ],
   },
   culture_items: {

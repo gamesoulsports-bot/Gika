@@ -4,7 +4,7 @@ import { api, brDateTime } from '../api.js';
 import { Loading, Modal, PageHead, RefSelect, Tabs, useLoad, useToast } from '../components/ui.jsx';
 import { useAuth } from '../auth.js';
 
-const PERM_MODULES = MODULES.filter((m) => m.key !== 'configuracoes');
+const PERM_MODULES = MODULES.filter((m) => m.key !== 'configuracoes' && !m.access);
 
 function UserModal({ initial, onClose, onDone }) {
   const toast = useToast();

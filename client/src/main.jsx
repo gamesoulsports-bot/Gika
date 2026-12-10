@@ -14,6 +14,7 @@ const pages = {
   ceo: lazy(() => import('./pages/office/Ceo.jsx')),
   escritorio_virtual: () => <Navigate to="/agentes?tab=escritorio" replace />,
   agentes: lazy(() => import('./pages/office/Agents.jsx')),
+  escritorio_3d: lazy(() => import('./pages/office/Office3D.jsx')),
   tarefas: lazy(() => import('./pages/office/Tasks.jsx')),
   onboarding: lazy(() => import('./pages/Onboarding.jsx')),
   reunioes: lazy(() => import('./pages/office/Meetings.jsx')),
