@@ -3,7 +3,7 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 import { api, brDateTime } from '../../api.js';
 import { Link } from 'react-router-dom';
 import { Modal, useLoad, useToast } from '../../components/ui.jsx';
-import { Desk, LOOK, Person, ROOMS, roomOf } from '../VirtualOffice.jsx';
+import { Desk, Floor, LOOK, Person, ROOMS, roomOf } from '../VirtualOffice.jsx';
 import { AuthCtx } from '../../auth.js';
 import { DraftCard, useMsgStatus } from '../../components/Messaging.jsx';
 
@@ -319,10 +319,9 @@ export default function Agents() {
                     {n > 0 && <span className={`room-count ${hot ? 'hot' : ''}`}>{n}</span>}
                     {aiAgent && <span className="room-ai">💬 IA</span>}
                   </button>
-                  <div className="floor">
-                    {people.map((a) => <Desk key={a.key} agent={a} selected={sala === key && focus === a.key} onSelect={() => openRoom(key, a.key)} />)}
-                    {!people.length && <div className="room-empty">✨ Só o agente de IA trabalha aqui</div>}
-                  </div>
+                  {people.length ? (
+                    <Floor people={people} selectedKey={sala === key ? focus : null} onSelect={(who) => openRoom(key, who)} />
+                  ) : <div className="floor"><div className="room-empty">✨ Só o agente de IA trabalha aqui</div></div>}
                 </section>
               );
             })}

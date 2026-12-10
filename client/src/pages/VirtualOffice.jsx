@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 // Aparência de cada agente (pele, cabelo, roupa) e um objeto na mesa.
 export const LOOK = {
@@ -58,7 +58,7 @@ export function Person({ look, busy }) {
   );
 }
 
-export function Desk({ agent, selected, onSelect }) {
+export function Desk({ agent, selected, onSelect, away = false, innerRef }) {
   const look = LOOK[agent.key];
   const busy = agent.items.length > 0;
   const urgent = agent.items.filter((i) => i.urgent).length;
@@ -68,9 +68,9 @@ export function Desk({ agent, selected, onSelect }) {
     const t = setInterval(() => setI((x) => (x + 1) % agent.items.length), 3800 + Math.random() * 1500);
     return () => clearInterval(t);
   }, [agent.items.length]);
-  const say = busy ? agent.items[i % agent.items.length].text : 'Tudo em dia ☕';
+  const say = busy ? agent.items[i % agent.items.length].text : away ? 'Fui dar uma volta 🚶' : 'Tudo em dia ☕';
   return (
-    <button className={`desk ${busy ? 'busy' : 'idle'} ${urgent ? 'urgent' : ''} ${selected ? 'selected' : ''}`} onClick={onSelect} aria-label={`${agent.name}, ${agent.role}: ${agent.items.length} tarefa(s)`}>
+    <button ref={innerRef} className={`desk ${busy ? 'busy' : 'idle'} ${urgent ? 'urgent' : ''} ${selected ? 'selected' : ''} ${away ? 'away' : ''}`} onClick={onSelect} aria-label={`${agent.name}, ${agent.role}: ${agent.items.length} tarefa(s)`}>
       <div className="bubble" key={say}>{say}</div>
       <div className="seat">
         <Person look={look} busy={busy} />
@@ -79,10 +79,124 @@ export function Desk({ agent, selected, onSelect }) {
       </div>
       <div className="plate">
         <span className={`lamp ${urgent ? 'red' : busy ? 'amber' : 'green'}`} />
-        <strong>{agent.name}</strong> · {agent.role}
+        <strong>{agent.name}</strong><span className="plate-role">· {agent.role}</span>
         {busy && <span className={`badge ${urgent ? 'danger' : 'warn'}`}>{agent.items.length}</span>}
       </div>
     </button>
   );
 }
 
+
+/** Bonequinho de corpo inteiro, para andar pela sala. */
+export function Walker({ look, walking }) {
+  return (
+    <svg className={`walker-svg ${walking ? 'walking' : ''}`} viewBox="0 0 60 112" aria-hidden="true">
+      <g className="leg l"><rect x="22" y="72" width="7" height="30" rx="3" fill="#2b2b2b" /><rect x="19" y="99" width="12" height="6" rx="3" fill="#111" /></g>
+      <g className="leg r"><rect x="31" y="72" width="7" height="30" rx="3" fill="#2b2b2b" /><rect x="30" y="99" width="12" height="6" rx="3" fill="#111" /></g>
+      <g className="arm l"><rect x="10" y="45" width="7" height="25" rx="3.5" fill={look.shirt} /><circle cx="13.5" cy="71" r="3.5" fill={look.skin} /></g>
+      {look.long && <rect x="15" y="10" width="30" height="34" rx="12" fill={look.hair} />}
+      <rect x="16" y="42" width="28" height="34" rx="10" fill={look.shirt} />
+      <rect x="26" y="35" width="8" height="9" fill={look.skin} />
+      <circle cx="30" cy="24" r="13" fill={look.skin} />
+      <path d="M17 22 Q18 9 30 9 Q42 9 43 22 Q37 15 30 16 Q23 15 17 22Z" fill={look.hair} />
+      <circle cx="27" cy="25" r="1.7" fill="#1c2529" />
+      <circle cx="35" cy="25" r="1.7" fill="#1c2529" />
+      <path d="M27 30 Q31 33 35 30" stroke="#1c2529" strokeWidth="1.5" fill="none" strokeLinecap="round" />
+      <g className="arm r"><rect x="43" y="45" width="7" height="25" rx="3.5" fill={look.shirt} /><circle cx="46.5" cy="71" r="3.5" fill={look.skin} /></g>
+    </svg>
+  );
+}
+
+const rnd = (a, b) => a + Math.random() * (b - a);
+const STOP_SAY = ['☕', '💬', '📄', '🙂', '📱'];
+
+/**
+ * Chão de uma sala: as mesas e os bonequinhos que se levantam, andam pela sala
+ * (até o café, o bebedouro ou a mesa de um colega) e voltam para a mesa.
+ * Quem está sem pendência passeia mais; quem tem fila sai de vez em quando.
+ */
+export function Floor({ people, selectedKey, onSelect }) {
+  const floorRef = useRef(null);
+  const deskRefs = useRef({});
+  const pos = useRef({});
+  const [walk, setWalk] = useState({});
+  const keys = people.map((a) => a.key).join(',');
+  const busyRef = useRef({});
+  people.forEach((a) => { busyRef.current[a.key] = a.items.length > 0; });
+
+  useEffect(() => {
+    if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return undefined;
+    const timers = new Set();
+    let alive = true;
+    const later = (fn, ms) => { const t = setTimeout(() => { timers.delete(t); if (alive) fn(); }, ms); timers.add(t); };
+    const set = (k, v) => setWalk((w) => ({ ...w, [k]: v ? { ...w[k], ...v } : null }));
+    const home = (k) => {
+      const el = deskRefs.current[k];
+      return el ? { x: el.offsetLeft + el.offsetWidth / 2, y: el.offsetTop + 150 } : null;
+    };
+    const go = (k, p, then) => {
+      const cur = pos.current[k];
+      const dist = Math.hypot(p.x - cur.x, p.y - cur.y);
+      const dur = Math.max(700, (dist / 60) * 1000);
+      pos.current[k] = p;
+      set(k, { x: p.x, y: p.y, walking: true, flip: p.x < cur.x, dur, say: null });
+      later(() => { set(k, { walking: false }); then(); }, dur);
+    };
+    const schedule = (k, first) => {
+      const busy = busyRef.current[k];
+      const wait = first ? rnd(1500, 9000) : busy ? rnd(18000, 40000) : rnd(5000, 12000);
+      later(() => trip(k), wait);
+    };
+    const trip = (k) => {
+      const fl = floorRef.current;
+      const h = home(k);
+      if (!fl || !h || document.hidden) { schedule(k); return; }
+      const W = fl.clientWidth;
+      const H = fl.clientHeight;
+      const aisle = () => ({ x: rnd(30, W - 30), y: rnd(H - 22, H - 8) });
+      const spots = [{ x: W - 44, y: H - 10, say: '☕' }, { x: 44, y: H - 10, say: '🪴' }];
+      Object.keys(deskRefs.current).filter((o) => o !== k).forEach((o) => { const oh = home(o); if (oh) spots.push({ x: oh.x + 40, y: oh.y + 4, say: '💬' }); });
+      const stops = busyRef.current[k] ? 1 : 1 + Math.floor(Math.random() * 2);
+      const route = [];
+      for (let n = 0; n < stops; n++) route.push(Math.random() < 0.6 ? spots[Math.floor(Math.random() * spots.length)] : { ...aisle(), say: STOP_SAY[Math.floor(Math.random() * STOP_SAY.length)] });
+      pos.current[k] = h;
+      set(k, { x: h.x, y: h.y, walking: false, flip: false, dur: 0, away: true });
+      const step = (n) => {
+        if (n >= route.length) {
+          go(k, home(k) || h, () => { set(k, null); schedule(k); });
+          return;
+        }
+        go(k, route[n], () => {
+          set(k, { say: route[n].say });
+          later(() => step(n + 1), rnd(1800, 4000));
+        });
+      };
+      later(() => step(0), 60);
+    };
+    keys.split(',').filter(Boolean).forEach((k) => schedule(k, true));
+    return () => { alive = false; timers.forEach(clearTimeout); setWalk({}); };
+  }, [keys]);
+
+  return (
+    <div className="floor" ref={floorRef}>
+      {people.map((a) => (
+        <Desk key={a.key} agent={a} away={!!walk[a.key]} innerRef={(el) => { deskRefs.current[a.key] = el; }}
+          selected={selectedKey === a.key} onSelect={() => onSelect(a.key)} />
+      ))}
+      <div className="decor plant" aria-hidden="true">🪴</div>
+      <div className="decor water" aria-hidden="true"><span>💧</span></div>
+      <div className="decor coffee" aria-hidden="true"><span>☕</span></div>
+      {people.map((a) => {
+        const w = walk[a.key];
+        if (!w) return null;
+        return (
+          <div key={a.key} className="walker" style={{ left: w.x, top: w.y, transitionDuration: `${w.dur || 0}ms` }}>
+            {w.say && !w.walking && <span className="walker-say">{w.say}</span>}
+            <div style={{ transform: w.flip ? 'scaleX(-1)' : 'none' }}><Walker look={LOOK[a.key]} walking={w.walking} /></div>
+            <span className="walker-tag">{a.name}</span>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
