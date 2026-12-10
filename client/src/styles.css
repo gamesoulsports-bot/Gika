@@ -459,3 +459,5 @@ table.table { width: 100%; border-collapse: collapse; }
 .biz-mark { background: #111; border-radius: 5px; padding: 2px; box-sizing: content-box; object-fit: contain; vertical-align: middle; flex: none; }
 .biz-tabs button { display: inline-flex; align-items: center; gap: 6px; }
 .sidebar nav .group-btn .gi .biz-mark { padding: 0; background: transparent; }
+.side-logo { display: block; width: 150px; height: auto; margin: 0 0 10px; }
+.auth-logo { display: block; width: 240px; max-width: 100%; height: auto; margin: 0 auto 6px; }

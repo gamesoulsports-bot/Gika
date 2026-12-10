@@ -4,6 +4,7 @@ import { BrowserRouter, Link, NavLink, Navigate, Route, Routes, useLocation } fr
 import { MENU_SHORTCUTS, MODULES, MODULE_GROUPS, ROLES } from '@shared/schema.js';
 import { api, setUnauthorizedHandler } from './api.js';
 import { BizMark } from './components/office.jsx';
+import gikaLogoWhite from './assets/logos/gika-logo-white.png';
 import { ToastProvider } from './components/ui.jsx';
 import { TourProvider } from './components/Tour.jsx';
 import Login from './pages/Login.jsx';
@@ -50,7 +51,7 @@ const StudentArea = lazy(() => import('./pages/StudentArea.jsx'));
 const Account = lazy(() => import('./pages/Account.jsx'));
 
 
-const GROUP_ICON = { escritorio: '🏢', gika: '💪', gfit: <BizMark value="gfit" size={18} />, gamesoul: <BizMark value="gamesoul" size={18} />, sistema: '⚙️' };
+const GROUP_ICON = { escritorio: '🏢', gika: <BizMark value="gika" size={18} />, gfit: <BizMark value="gfit" size={18} />, gamesoul: <BizMark value="gamesoul" size={18} />, sistema: '⚙️' };
 
 function Shell({ user, logout }) {
   const [open, setOpen] = useState(false);
@@ -89,7 +90,7 @@ function Shell({ user, logout }) {
   return (
     <div className="layout">
       <aside className={`sidebar ${open ? 'open' : ''}`}>
-        <div className="logo">ECOSSISTEMA GIKA 360<span>Gika Treinadora · GFIT Trainer · Game Soul Sports</span></div>
+        <div className="logo"><img className="side-logo" src={gikaLogoWhite} alt="Gika Personal Trainer" />ECOSSISTEMA GIKA 360<span>Gika Treinadora · GFIT Trainer · Game Soul Sports</span></div>
         <nav aria-label="Módulos">
           {MODULE_GROUPS.map(([g, glabel]) => {
             const items = allowed.filter((m) => m.group === g && m.menu !== false);

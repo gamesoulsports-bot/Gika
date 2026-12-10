@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { api } from '../api.js';
+import gikaLogo from '../assets/logos/gika-logo.png';
 
 export default function Login({ onLogin }) {
   const [status, setStatus] = useState(null);
@@ -31,8 +32,8 @@ export default function Login({ onLogin }) {
     <div className="auth-wrap">
       <form className="auth-card stack" onSubmit={submit}>
         <div>
-          <div className="brand">GIKA TREINADORA</div>
-          <div className="muted small">Sistema operacional</div>
+          <img className="auth-logo" src={gikaLogo} alt="Gika Personal Trainer" />
+          <div className="muted small" style={{ textAlign: 'center' }}>Ecossistema Gika 360 · Sistema operacional</div>
         </div>
         {setup && <div className="alert">Primeiro acesso: crie a conta de administrador.</div>}
         {setup && (
