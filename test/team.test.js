@@ -154,3 +154,27 @@ test('a administradora não se bloqueia e o sistema nunca fica sem administrador
   assert.equal((await admin('PUT', `/admin/users/${me.id}`, { access_level: 'leitura' })).status, 400);
   assert.equal((await admin('DELETE', `/admin/users/${me.id}`)).status, 400);
 });
+
+test('proprietária: a conta principal só ela altera; outro administrador não bloqueia, rebaixa nem remove', async () => {
+  const me = (await admin('GET', '/auth/me')).body;
+  assert.equal(me.is_owner, true, 'o primeiro administrador é a proprietária');
+  const r = await admin('POST', '/admin/users', { name: 'Outro Adm', email: 'adm2@example.com', access_level: 'admin', role: 'admin', mode: 'senha', password: 'senha1234' });
+  assert.equal(r.status, 201);
+  const adm2 = client();
+  assert.equal((await adm2('POST', '/auth/login', { email: 'adm2@example.com', password: 'senha1234' })).status, 200);
+  assert.equal((await adm2('PUT', `/admin/users/${me.id}`, { active: false })).status, 403);
+  assert.equal((await adm2('PUT', `/admin/users/${me.id}`, { name: 'Trocado' })).status, 403);
+  assert.equal((await adm2('POST', `/admin/users/${me.id}/link`, {})).status, 403);
+  assert.equal((await adm2('DELETE', `/admin/users/${me.id}`)).status, 403);
+  assert.equal((await adm2('POST', `/admin/users/${r.body.user.id}/owner`)).status, 403, 'só a proprietária transfere');
+  assert.equal((await admin('PUT', `/admin/users/${me.id}`, { access_level: 'gestor', role: 'profissional' })).status, 400, 'ela mesma não se rebaixa');
+  const list = (await admin('GET', '/admin/users')).body;
+  assert.equal(list[0].id, me.id, 'aparece em primeiro na lista');
+  // transferência
+  assert.equal((await admin('POST', `/admin/users/${r.body.user.id}/owner`)).status, 200);
+  assert.equal((await admin('GET', '/auth/me')).body.is_owner, false);
+  assert.equal((await adm2('GET', '/auth/me')).body.is_owner, true);
+  assert.equal((await adm2('POST', `/admin/users/${me.id}/owner`)).status, 200, 'devolve a propriedade');
+  assert.equal((await admin('GET', '/auth/me')).body.is_owner, true);
+  await admin('DELETE', `/admin/users/${r.body.user.id}`);
+});

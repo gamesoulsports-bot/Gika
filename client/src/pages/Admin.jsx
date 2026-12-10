@@ -131,7 +131,7 @@ export function AccessModal({ initial, employee, defaultBusiness = 'grupo', onCl
     try {
       if (isEdit) {
         const body = { name: f.name, email: f.email, phone: f.phone, job_title: f.job_title, sector: f.sector || null, employee_id: f.employee_id || null };
-        if (!isAluno) Object.assign(body, { access_level: f.access_level, grants: f.access_level === 'admin' ? {} : f.grants });
+        if (!isAluno && !initial.is_owner) Object.assign(body, { access_level: f.access_level, grants: f.access_level === 'admin' ? {} : f.grants });
         if (f.password) body.password = f.password;
         await api(`/admin/users/${initial.id}`, { method: 'PUT', body });
         toast('Acesso atualizado. Se as permissões mudaram, a pessoa precisa entrar de novo.');
@@ -236,7 +236,8 @@ export function AccessModal({ initial, employee, defaultBusiness = 'grupo', onCl
           </section>
         )}
 
-        {!isAluno && (isEdit || f.give_access) && (
+        {initial?.is_owner && <div className="alert">👑 <strong>Conta da proprietária.</strong> Acesso total e permanente: nenhum outro administrador consegue alterar, bloquear ou remover esta conta. Para passar a propriedade, use “Tornar proprietária” na linha de outro administrador.</div>}
+        {!isAluno && !initial?.is_owner && (isEdit || f.give_access) && (
           <section>
             <h3 className="adm-h">{isEdit ? 'Nível de acesso' : '3. Nível de acesso'}</h3>
             <div className="adm-levels">
@@ -262,7 +263,7 @@ export function AccessModal({ initial, employee, defaultBusiness = 'grupo', onCl
             <PermissionMatrix level={f.access_level} grants={f.grants || {}} onChange={(g) => setF((s) => ({ ...s, grants: g }))} />
           </section>
         )}
-        {f.access_level === 'admin' && !isAluno && <div className="alert">Administradores têm acesso total, inclusive a este painel e às Configurações. Use só para quem cuida do sistema.</div>}
+        {f.access_level === 'admin' && !isAluno && !initial?.is_owner && <div className="alert">Administradores têm acesso total, inclusive a este painel e às Configurações. Use só para quem cuida do sistema.</div>}
       </div>
     </Modal>
   );
@@ -337,6 +338,16 @@ function UsersTab({ state, onEdit }) {
       toast(e.message, 'error');
     }
   }
+  async function makeOwner(u) {
+    if (!window.confirm(`Transferir a propriedade do sistema para ${u.name}? Essa pessoa passa a ser a conta principal, e você continua como administradora, mas ela poderá alterar o seu acesso.`)) return;
+    try {
+      await api(`/admin/users/${u.id}/owner`, { method: 'POST' });
+      toast('Propriedade transferida. Recarregue a página.');
+      state.reload();
+    } catch (e) {
+      toast(e.message, 'error');
+    }
+  }
   async function newLink(u) {
     try {
       const r = await api(`/admin/users/${u.id}/link`, { method: 'POST', body: {} });
@@ -378,19 +389,20 @@ function UsersTab({ state, onEdit }) {
                     const [st, stl, tone] = accessState(u);
                     return (
                       <tr key={u.id}>
-                        <td><strong>{u.name}</strong>{u.id === user.id && <span className="muted small"> (você)</span>}</td>
+                        <td><strong>{u.name}</strong>{u.id === user.id && <span className="muted small"> (você)</span>}{u.is_owner && <div><span className="badge owner">👑 Proprietária</span></div>}</td>
                         <td className="small">{u.email}<br /><span className="muted">{u.phone || ''}</span></td>
                         <td className="small">{u.job_title || '—'}<br /><span className="muted">{u.sector ? optionLabel(SECTORS, u.sector) : ''}</span></td>
-                        <td className="small">{u.role === 'aluno' ? 'Aluno' : levelName(u.access_level)}</td>
+                        <td className="small">{u.is_owner ? 'Proprietária · acesso total' : u.role === 'aluno' ? 'Aluno' : levelName(u.access_level)}</td>
                         <td className="small">{permSummary(u)}</td>
                         <td><span className={`badge ${tone}`}>{stl}</span></td>
                         <td className="small">{u.last_login_at ? brDateTime(u.last_login_at.replace(' ', 'T')) : '—'}</td>
                         <td className="actions">
                           <div className="adm-actions">
-                            <button className="btn sm" onClick={() => onEdit(u)}>Permissões</button>
-                            {u.id !== user.id && st !== 'bloqueado' && <button className="btn sm" onClick={() => newLink(u)} title={u.invite_pending ? 'Gera um novo convite' : 'A pessoa define uma nova senha'}>{u.invite_pending ? 'Reenviar convite' : 'Link de nova senha'}</button>}
-                            {u.id !== user.id && (st === 'bloqueado' ? <button className="btn sm" onClick={() => setActive(u, true)}>Reativar</button> : <button className="btn sm" onClick={() => setActive(u, false)}>Bloquear</button>)}
-                            {u.id !== user.id && <button className="btn sm ghost danger" onClick={() => remove(u)}>Remover</button>}
+                            {u.is_owner && u.id !== user.id ? <span className="muted small">🔒 Só a proprietária altera</span> : <button className="btn sm" onClick={() => onEdit(u)}>{u.is_owner ? 'Meu cadastro' : 'Permissões'}</button>}
+                            {user.is_owner && u.role === 'admin' && !u.is_owner && st === 'ativo' && <button className="btn sm ghost" onClick={() => makeOwner(u)} title="Passa a conta principal para esta pessoa">👑 Tornar proprietária</button>}
+                            {!u.is_owner && u.id !== user.id && st !== 'bloqueado' && <button className="btn sm" onClick={() => newLink(u)} title={u.invite_pending ? 'Gera um novo convite' : 'A pessoa define uma nova senha'}>{u.invite_pending ? 'Reenviar convite' : 'Link de nova senha'}</button>}
+                            {!u.is_owner && u.id !== user.id && (st === 'bloqueado' ? <button className="btn sm" onClick={() => setActive(u, true)}>Reativar</button> : <button className="btn sm" onClick={() => setActive(u, false)}>Bloquear</button>)}
+                            {!u.is_owner && u.id !== user.id && <button className="btn sm ghost danger" onClick={() => remove(u)}>Remover</button>}
                           </div>
                         </td>
                       </tr>

@@ -836,3 +836,5 @@ table.table { width: 100%; border-collapse: collapse; }
 .chip-soft { background: #f3efdf; border-radius: 999px; padding: 2px 8px; font-size: 12px; }
 .adm-opt input, .check.adm-opt input { width: auto; flex: none; margin-top: 3px; }
 .adm-actions { display: flex; gap: 4px; flex-wrap: wrap; justify-content: flex-end; min-width: 190px; }
+.badge.owner { background: #111; color: #f3dc8a; border: 1px solid #e8c547; font-weight: 600; margin-top: 4px; display: inline-block; }
+.team-card.owner { border: 2px solid #e8c547; box-shadow: 0 0 0 3px rgba(232,197,71,0.18); }

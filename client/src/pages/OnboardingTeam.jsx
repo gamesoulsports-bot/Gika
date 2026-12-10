@@ -106,8 +106,17 @@ export default function OnboardingTeam({ biz, onOpenTrack, reloadAll }) {
   const isAdmin = user.role === 'admin';
   const [rk, setRk] = useState(0);
   const reload = () => { setRk((x) => x + 1); reloadAll?.(); };
-  const empState = useLoad(() => data.list('employees', biz === 'grupo' ? {} : { business: biz }), [biz, rk]);
   const accState = useLoad(() => (isAdmin ? api('/admin/users') : Promise.resolve([])), [isAdmin, rk]);
+  // A proprietária aparece no topo da equipe de todas as empresas.
+  const ownerEmpId = (accState.data || []).find((u) => u.is_owner)?.employee_id || (user.is_owner ? user.employee_id : null);
+  const empState = useLoad(async () => {
+    const rows = await data.list('employees', biz === 'grupo' ? {} : { business: biz });
+    if (ownerEmpId && !rows.some((e) => e.id === ownerEmpId)) {
+      const own = await data.get('employees', ownerEmpId).catch(() => null);
+      if (own) rows.unshift(own);
+    }
+    return rows;
+  }, [biz, rk, ownerEmpId]);
   const tasksState = useLoad(() => data.list('onboarding_tasks', {}), [rk]);
   const tracksState = useLoad(() => data.list('onboarding_tracks', {}), [rk]);
   const [sector, setSector] = useState('');
@@ -118,7 +127,10 @@ export default function OnboardingTeam({ biz, onOpenTrack, reloadAll }) {
   const emps = empState.data || [];
   const accounts = useMemo(() => new Map((accState.data || []).filter((u) => u.employee_id).map((u) => [u.employee_id, u])), [accState.data]);
   const tasks = tasksState.data || [];
-  const shown = emps.filter((e) => (!sector || e.sector === sector) && (!q || `${e.name} ${e.job_title} ${e.specialty || ''}`.toLowerCase().includes(q.toLowerCase())));
+  const isOwnerEmp = (e) => !!accounts.get(e.id)?.is_owner || (user.is_owner && user.employee_id === e.id);
+  const shown = emps
+    .filter((e) => (!sector || e.sector === sector) && (!q || `${e.name} ${e.job_title} ${e.specialty || ''}`.toLowerCase().includes(q.toLowerCase())))
+    .sort((a, b) => isOwnerEmp(b) - isOwnerEmp(a));
   const current = open ? emps.find((e) => e.id === open) : null;
 
   async function createTrack(emp) {
@@ -180,11 +192,11 @@ export default function OnboardingTeam({ biz, onOpenTrack, reloadAll }) {
                 const mine = tasks.filter((t) => t.employee_id === e.id);
                 const late = mine.filter((t) => openTask(t) && t.due_date && t.due_date < todayStr()).length;
                 return (
-                  <div key={e.id} className="card stack team-card" onClick={() => setOpen(e.id)}>
+                  <div key={e.id} className={`card stack team-card ${isOwnerEmp(e) ? 'owner' : ''}`} onClick={() => setOpen(e.id)}>
                     <div className="team-head">
                       <div className="team-avatar">{initials(e.name)}</div>
                       <div style={{ minWidth: 0 }}>
-                        <strong>{e.name}</strong>
+                        <strong>{e.name}</strong>{isOwnerEmp(e) && <span className="badge owner" style={{ marginLeft: 6 }}>👑 Proprietária</span>}
                         <div className="muted small">{e.job_title} · {optionLabel(SECTORS, e.sector)}</div>
                       </div>
                     </div>
@@ -240,7 +252,7 @@ function LinkSelf() {
   const createMine = () => run(async () => {
     const emp = await data.create('employees', {
       business: 'grupo', name: user.name, email: user.email, phone: user.phone || null,
-      job_title: user.job_title || 'Administradora', sector: user.sector || 'gestao', status: 'ativo', steps_done: TEAM_STEPS.map(([k]) => k),
+      job_title: user.job_title || (user.is_owner ? 'Proprietária / CEO' : 'Administradora'), sector: user.sector || 'gestao', status: 'ativo', steps_done: TEAM_STEPS.map(([k]) => k),
     });
     await link(emp.id);
   }, 'Pronto! Seu cadastro na equipe foi criado e ligado ao seu usuário.');

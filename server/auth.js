@@ -75,6 +75,7 @@ export function publicUser(u) {
     sector: u.sector || null,
     employee_id: u.employee_id || null,
     invite_pending: !!u.invite_pending,
+    is_owner: !!u.is_owner,
     student_id: u.student_id,
     active: !!u.active,
     last_login_at: u.last_login_at,

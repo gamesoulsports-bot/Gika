@@ -125,7 +125,7 @@ function Shell({ user, logout }) {
         </nav>
         <div className="user">
           <div style={{ color: '#fff', fontWeight: 600 }}>{user.name}</div>
-          <div style={{ color: '#a8a8a8', marginBottom: 6 }}>{ROLES[user.role]}</div>
+          <div style={{ color: user.is_owner ? '#f3dc8a' : '#a8a8a8', marginBottom: 6 }}>{user.is_owner ? '👑 Proprietária' : ROLES[user.role]}</div>
           <NavLink to="/conta" style={{ color: '#fff1a8', marginRight: 12 }}>Minha conta</NavLink>
           <button onClick={toggleDark}>{dark ? 'Modo claro' : 'Modo escuro'}</button>
           <button onClick={logout}>Sair</button>

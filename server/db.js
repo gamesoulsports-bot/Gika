@@ -114,8 +114,16 @@ function migrate() {
   // Usuários: dados do funcionário, nível de acesso, permissões por ação e convite pendente.
   {
     const have = new Set(db.prepare('PRAGMA table_info(users)').all().map((c) => c.name));
-    const cols = { phone: 'TEXT', job_title: 'TEXT', sector: 'TEXT', access_level: 'TEXT', grants: 'TEXT', employee_id: 'INTEGER', invite_pending: 'INTEGER NOT NULL DEFAULT 0' };
+    const cols = { phone: 'TEXT', job_title: 'TEXT', sector: 'TEXT', access_level: 'TEXT', grants: 'TEXT', employee_id: 'INTEGER', invite_pending: 'INTEGER NOT NULL DEFAULT 0', is_owner: 'INTEGER NOT NULL DEFAULT 0' };
     for (const [c, t] of Object.entries(cols)) if (!have.has(c)) db.exec(`ALTER TABLE users ADD COLUMN ${c} ${t}`);
+    // Proprietária (owner): a conta principal do sistema. Se ainda não há, é o primeiro administrador criado.
+    if (!db.prepare('SELECT 1 FROM users WHERE is_owner = 1').get()) {
+      db.prepare(`UPDATE users SET is_owner = 1, access_level = 'admin' WHERE id = (SELECT MIN(id) FROM users WHERE role = 'admin')`).run();
+    }
+    // O cadastro da proprietária na equipe aparece como Proprietária / CEO (se ainda estiver com o cargo genérico).
+    if (db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='employees'").get()) {
+      db.prepare(`UPDATE employees SET job_title = 'Proprietária / CEO' WHERE job_title = 'Administradora' AND id IN (SELECT employee_id FROM users WHERE is_owner = 1)`).run();
+    }
   }
   // Links de convite e de redefinição de senha (só o hash do código fica salvo).
   db.exec(`

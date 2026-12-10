@@ -20,6 +20,10 @@ r.use(requireRole('admin'));
 // ---------- Usuários (funcionários com acesso ao sistema) ----------
 const baseUrl = (req) => `${req.protocol}://${req.get('host')}`;
 const one = (id) => db.prepare('SELECT * FROM users WHERE id = ?').get(id);
+// A conta da proprietária só pode ser alterada por ela mesma: outros administradores não editam, bloqueiam, removem nem geram link para ela.
+const guardOwner = (target, req) => {
+  if (target?.is_owner && target.id !== req.user.id) throw new HttpError(403, 'Esta é a conta da proprietária. Só ela pode alterar o próprio cadastro e acesso.');
+};
 
 r.get('/users', (req, res) => res.json(listAccounts()));
 
@@ -69,11 +73,13 @@ r.put('/users/:id', (req, res) => {
   const id = Number(req.params.id);
   const before = one(id);
   if (!before) throw new HttpError(404, 'Usuário não encontrado.');
+  guardOwner(before, req);
   const body = { ...req.body };
   if (!body.password) delete body.password;
   const data = cleanAccount(body, { before });
   if (data.email && db.prepare('SELECT 1 FROM users WHERE email = ? AND id <> ?').get(data.email, id)) throw new HttpError(400, 'E-mail já cadastrado.', { email: 'E-mail já cadastrado.' });
-  const losesAdmin = before.role === 'admin' && ((data.role && data.role !== 'admin') || data.active === 0);
+  const losesAdmin = before.role === 'admin' && ((data.role && data.role !== 'admin') || data.active === 0 || (data.access_level && data.access_level !== 'admin'));
+  if (before.is_owner && losesAdmin) throw new HttpError(400, 'A proprietária tem sempre acesso total. Para deixar de ser proprietária, transfira a propriedade para outro administrador antes.');
   if (id === req.user.id && losesAdmin) throw new HttpError(400, 'Você não pode remover nem bloquear o seu próprio acesso de administradora.');
   if (losesAdmin && adminCount() <= 1) throw new HttpError(400, 'O sistema precisa de pelo menos um administrador ativo.');
   // Mudar senha, perfil, permissões ou bloquear encerra as sessões abertas do usuário na hora.
@@ -91,6 +97,7 @@ r.put('/users/:id', (req, res) => {
 r.post('/users/:id/link', async (req, res) => {
   const u = one(Number(req.params.id));
   if (!u) throw new HttpError(404, 'Usuário não encontrado.');
+  guardOwner(u, req);
   if (!u.active) throw new HttpError(400, 'Reative o acesso antes de enviar um link.');
   const link = createLink(u.id, u.invite_pending ? 'convite' : 'senha', baseUrl(req));
   const mail = req.body?.send_email === false ? { emailed: false } : await emailLink(u, link, req.user);
@@ -104,10 +111,27 @@ r.delete('/users/:id', (req, res) => {
   if (id === req.user.id) throw new HttpError(400, 'Você não pode remover o próprio acesso.');
   const u = one(id);
   if (!u) throw new HttpError(404, 'Usuário não encontrado.');
+  guardOwner(u, req);
+  if (u.is_owner) throw new HttpError(400, 'A conta da proprietária não pode ser removida.');
   if (u.role === 'admin' && u.active && adminCount() <= 1) throw new HttpError(400, 'O sistema precisa de pelo menos um administrador ativo.');
   db.prepare('DELETE FROM users WHERE id = ?').run(id);
   audit({ user: req.user, entity: 'users', entityId: id, action: 'delete', summary: `Acesso de ${u.email} removido` });
   res.status(204).end();
+});
+
+// Transferir a propriedade: só a proprietária, e só para um administrador ativo que já entrou no sistema.
+r.post('/users/:id/owner', (req, res) => {
+  if (!req.user.is_owner) throw new HttpError(403, 'Só a proprietária pode transferir a propriedade do sistema.');
+  const u = one(Number(req.params.id));
+  if (!u) throw new HttpError(404, 'Usuário não encontrado.');
+  if (u.id === req.user.id) throw new HttpError(400, 'Você já é a proprietária.');
+  if (u.role !== 'admin' || !u.active || u.invite_pending) throw new HttpError(400, 'A propriedade só pode ir para um administrador ativo que já tenha criado a senha.');
+  db.transaction(() => {
+    db.prepare('UPDATE users SET is_owner = 0 WHERE is_owner = 1').run();
+    db.prepare(`UPDATE users SET is_owner = 1, access_level = 'admin', updated_at = datetime('now') WHERE id = ?`).run(u.id);
+  })();
+  audit({ user: req.user, entity: 'users', entityId: u.id, action: 'update', summary: `Propriedade do sistema transferida para ${u.email}` });
+  res.json(publicUser(one(u.id)));
 });
 
 // ---------- Parâmetros ----------

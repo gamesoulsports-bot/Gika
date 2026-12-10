@@ -130,7 +130,7 @@ export function listAccounts() {
   return db
     .prepare(`SELECT u.*, s.full_name student_name, e.name employee_name,
       (SELECT MAX(expires_at) FROM user_tokens t WHERE t.user_id = u.id AND t.used_at IS NULL) link_expires_at
-      FROM users u LEFT JOIN students s ON s.id = u.student_id LEFT JOIN employees e ON e.id = u.employee_id ORDER BY u.name`)
+      FROM users u LEFT JOIN students s ON s.id = u.student_id LEFT JOIN employees e ON e.id = u.employee_id ORDER BY u.is_owner DESC, u.name`)
     .all()
     .map((u) => ({ ...publicUser(u), student_name: u.student_name, employee_name: u.employee_name, link_expires_at: u.link_expires_at }));
 }

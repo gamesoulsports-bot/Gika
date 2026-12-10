@@ -20,7 +20,7 @@ r.post('/setup', (req, res) => {
   const err = validatePassword(password);
   if (err) throw new HttpError(400, err);
   const info = db
-    .prepare(`INSERT INTO users (name, email, password_hash, role, permissions) VALUES (?, ?, ?, 'admin', '[]')`)
+    .prepare(`INSERT INTO users (name, email, password_hash, role, permissions, is_owner) VALUES (?, ?, ?, 'admin', '[]', 1)`)
     .run(String(name).trim(), String(email).trim().toLowerCase(), hashPassword(password));
   const user = db.prepare('SELECT * FROM users WHERE id = ?').get(info.lastInsertRowid);
   audit({ user: publicUser(user), entity: 'users', entityId: user.id, action: 'create', summary: 'Administrador inicial criado' });
