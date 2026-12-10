@@ -676,7 +676,7 @@ test('Mapa de processos das fotos: áreas, entrada e resultado esperado', async 
 test('Escritório virtual: agentes por setor com as filas de trabalho', async () => {
   const r = await admin('GET', '/escritorio-virtual');
   assert.equal(r.status, 200);
-  assert.deepEqual(r.body.agents.map((a) => a.key), ['comercial', 'relacionamento', 'financeiro', 'avaliacoes', 'treinos', 'consultoria', 'agenda', 'processos', 'financeiro_grupo', 'gfit', 'gamesoul']);
+  assert.deepEqual(r.body.agents.map((a) => a.key), ['comercial', 'relacionamento', 'financeiro', 'avaliacoes', 'treinos', 'consultoria', 'agenda', 'processos', 'ceo', 'marketing', 'financeiro_grupo', 'gfit', 'gamesoul']);
   for (const a of r.body.agents) assert.ok(Array.isArray(a.items) && a.name && a.link);
   assert.ok(Array.isArray(r.body.feed));
 });

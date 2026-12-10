@@ -529,3 +529,14 @@ table.table { width: 100%; border-collapse: collapse; }
 .badge.cat-online { background: var(--brand-soft); color: #5c4700; }
 .badge.cat-performance { background: #111; color: #f3df8c; }
 .badge.cat-reabilitacao { background: #eef3ea; color: #3c5a2a; }
+
+/* Salas do escritório (uma por agente de IA) */
+.office .rooms { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); grid-auto-flow: dense; gap: 14px; padding: 16px; background: #b9a27f; align-items: stretch; }
+.office .room { background: #cfa97a; border: 6px solid #e9e2d3; border-radius: 10px; overflow: hidden; display: flex; flex-direction: column; }
+.office .room.span-2 { grid-column: span 2; }
+.office .room.span-3 { grid-column: span 3; }
+.office .room-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 8px 10px; background: #e9e2d3; color: #2b2b2b; font-size: 13px; }
+.office .room .floor { padding: 46px 12px 18px; gap: 64px 12px; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); flex: 1; align-content: start; }
+@media (max-width: 1100px) { .office .room.span-3 { grid-column: span 2; } }
+@media (max-width: 760px) { .office .room.span-2, .office .room.span-3 { grid-column: auto; } }
+.agent-team { display: block; margin-top: 4px; font-size: 11.5px; font-weight: 600; color: var(--warn); }

@@ -2,7 +2,7 @@ import { useContext, useEffect, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { api, brDateTime } from '../../api.js';
 import { Loading, Modal, PageHead, Tabs, useLoad, useToast } from '../../components/ui.jsx';
-import VirtualOffice from '../VirtualOffice.jsx';
+import VirtualOffice, { roomTeam } from '../VirtualOffice.jsx';
 import { AuthCtx } from '../../auth.js';
 import { DraftCard, useMsgStatus } from '../../components/Messaging.jsx';
 
@@ -162,7 +162,7 @@ function AgentsChat() {
               {d.agents.map((a) => (
                 <button key={a.key} className={`agent-card ${a.key === agent.key ? 'on' : ''}`} onClick={() => pick(a.key)}>
                   <span className="agent-ic">{a.icon}</span>
-                  <span><strong>{a.name}</strong><span className="small muted">{a.role}</span></span>
+                  <span><strong>{a.name}</strong><span className="small muted">{a.role}</span>{roomTeam(a.key) && <span className="agent-team">Na sala: {roomTeam(a.key)}</span>}</span>
                 </button>
               ))}
             </div>

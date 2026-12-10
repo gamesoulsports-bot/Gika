@@ -1,5 +1,5 @@
 import { useContext, useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { api, brDateTime } from '../api.js';
 import { Loading, useLoad } from '../components/ui.jsx';
 import { AuthCtx } from '../auth.js';
@@ -17,7 +17,29 @@ const LOOK = {
   financeiro_grupo: { skin: '#f1c7a5', hair: '#111111', shirt: '#111111', long: true, prop: '🧾' },
   gfit: { skin: '#c68a62', hair: '#1d1310', shirt: '#9bbf1f', prop: '📲' },
   gamesoul: { skin: '#e8b48f', hair: '#8a6238', shirt: '#3c5a2a', long: true, prop: '📦' },
+  ceo: { skin: '#f3d0b5', hair: '#111111', shirt: '#111111', long: true, prop: '🧭' },
+  marketing: { skin: '#c68a62', hair: '#d9a441', shirt: '#e8c547', long: true, prop: '📣' },
 };
+
+// Cada bonequinho fica na sala do agente de IA que cuida do mesmo assunto.
+const ROOMS = [
+  ['secretaria', 'Secretária Pessoal', '🗂️', ['agenda']],
+  ['ceo', 'CEO 360', '🧭', ['ceo']],
+  ['financeiro', 'Financeiro', '💰', ['financeiro', 'financeiro_grupo']],
+  ['marketing', 'Marketing', '📣', ['marketing']],
+  ['comercial', 'Comercial', '🤝', ['comercial', 'relacionamento']],
+  ['operacional', 'Operacional', '⚙️', ['avaliacoes', 'treinos', 'consultoria', 'processos']],
+  ['gfit', 'GFIT Trainer', '📱', ['gfit']],
+  ['gamesoul', 'Game Soul Sports', '🛒', ['gamesoul']],
+];
+const roomOf = (key) => ROOMS.find((r) => r[3].includes(key));
+const NAMES = { agenda: 'Sol', ceo: 'Cora', financeiro: 'Léo', financeiro_grupo: 'Nina', marketing: 'Mel', comercial: 'Bia', relacionamento: 'Rafa', avaliacoes: 'Ana', treinos: 'Téo', consultoria: 'Clara', processos: 'Davi', gfit: 'Gui', gamesoul: 'Duda' };
+/** Quem trabalha na sala de cada agente de IA (ex.: "Bia e Rafa"). */
+export const roomTeam = (ai) => {
+  const n = (ROOMS.find((r) => r[0] === ai)?.[3] || []).map((k) => NAMES[k]);
+  return n.length > 1 ? `${n.slice(0, -1).join(', ')} e ${n[n.length - 1]}` : n[0] || '';
+};
+
 
 function Person({ look, busy }) {
   return (
@@ -86,7 +108,10 @@ function Panel({ agent, onClose }) {
           </li>
         ))}
       </ul>
-      <Link className="btn primary" to={agent.link} style={{ marginTop: 12 }}>Ir para o setor</Link>
+      <div className="row" style={{ marginTop: 12 }}>
+        <Link className="btn primary" to={agent.link}>Ir para o setor</Link>
+        {roomOf(agent.key) && <Link className="btn" to={`/agentes?agente=${roomOf(agent.key)[0]}`}>💬 Conversar na sala {roomOf(agent.key)[1]}</Link>}
+      </div>
     </aside>
   );
 }
@@ -95,6 +120,7 @@ export default function VirtualOffice({ embedded = false }) {
   const { user } = useContext(AuthCtx);
   const state = useLoad(() => api('/escritorio-virtual'));
   const [sel, setSel] = useState(null);
+  const nav = useNavigate();
   useEffect(() => {
     const t = setInterval(state.reload, 60000);
     return () => clearInterval(t);
@@ -131,13 +157,25 @@ export default function VirtualOffice({ embedded = false }) {
                     ))}
                   </div>
                 </div>
-                <div className="floor">
+                <div className="rooms">
                   {d.agents.length === 0 && <div className="empty">Nenhum setor liberado para o seu usuário.</div>}
-                  {d.agents.map((a) => (
-                    <Desk key={a.key} agent={a} selected={sel === a.key} onSelect={() => setSel(sel === a.key ? null : a.key)} />
-                  ))}
-                  <div className="plant" aria-hidden="true">🪴</div>
-                  <div className="plant b" aria-hidden="true">🌿</div>
+                  {ROOMS.map(([ai, label, icon, keys]) => {
+                    const people = d.agents.filter((a) => keys.includes(a.key));
+                    if (!people.length) return null;
+                    const n = people.reduce((x, a) => x + a.items.length, 0);
+                    return (
+                      <section key={ai} className={`room span-${Math.min(people.length, 3)}`}>
+                        <div className="room-head">
+                          <span>{icon} <strong>Sala {label}</strong>{n > 0 && <span className="muted small"> · {n} na fila</span>}</span>
+                          <button className="btn sm" onClick={() => nav(`/agentes?agente=${ai}`)} title={`Conversar com o agente de IA da sala ${label}`}>💬 Conversar</button>
+                        </div>
+                        <div className="floor">
+                          {people.map((a) => <Desk key={a.key} agent={a} selected={sel === a.key} onSelect={() => setSel(sel === a.key ? null : a.key)} />)}
+                        </div>
+                      </section>
+                    );
+                  })}
+                  {d.agents.filter((a) => !roomOf(a.key)).map((a) => <Desk key={a.key} agent={a} selected={sel === a.key} onSelect={() => setSel(sel === a.key ? null : a.key)} />)}
                 </div>
               </div>
               {current && <Panel agent={current} onClose={() => setSel(null)} />}

@@ -360,6 +360,16 @@ r.get('/escritorio-virtual', (req, res, next) => (canAccess(req.user, 'agentes')
     },
     // ---- Agentes do grupo inteiro ----
     {
+      key: 'ceo', module: 'estrategia', name: 'Cora', role: 'CEO 360', link: '/estrategia',
+      items: db.prepare(`SELECT id, business, title, progress, due_date, status FROM goals WHERE status IN ('aberta','atrasada') AND due_date IS NOT NULL AND due_date <= ? ORDER BY due_date LIMIT 40`).all(addDays(t, 30))
+        .map((g) => item(`Meta: ${g.title}`, `${BIZ[g.business] || g.business || ''} · ${g.progress || 0}% · prazo ${brd(g.due_date)}`, `/estrategia?empresa=${g.business}`, g.status === 'atrasada' || g.due_date < t)),
+    },
+    {
+      key: 'marketing', module: 'marketing', name: 'Mel', role: 'Marketing', link: '/marketing',
+      items: db.prepare(`SELECT id, business, title, date, status FROM marketing_items WHERE status <> 'publicado' AND date IS NOT NULL AND date <= ? ORDER BY date LIMIT 40`).all(addDays(t, 7))
+        .map((m) => item(`${m.status === 'ideia' ? 'Produzir' : m.status === 'agendado' ? 'Conferir publicação' : 'Finalizar'}: ${m.title}`, `${BIZ[m.business] || m.business || ''} · ${brd(m.date)}`, `/marketing?empresa=${m.business}`, m.date < t)),
+    },
+    {
       key: 'financeiro_grupo', module: 'financeiro', name: 'Nina', role: 'Financeiro do grupo', link: '/financeiro?empresa=grupo',
       items: db.prepare(`SELECT id, business, kind, description, amount, due_date FROM finance_entries WHERE (paid IS NULL OR paid = 0) AND student_id IS NULL AND due_date <= ? ORDER BY due_date LIMIT 60`).all(addDays(t, 7))
         .map((f) => item(`${f.kind === 'receita' ? 'Receber' : 'Pagar'}: ${f.description}`, `${BIZ[f.business] || f.business} · ${money(f.amount)} · ${f.due_date < t ? 'venceu' : 'vence'} ${brd(f.due_date)}`, `/financeiro?empresa=${f.business}`, f.due_date < t)),
