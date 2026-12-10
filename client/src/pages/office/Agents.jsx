@@ -390,7 +390,7 @@ export default function Agents() {
         </div>
       </div>
 
-      <Office3D embedded focusRoom={sala && !panelMin ? sala : null} onChat={(k) => openRoom(k)} onCloseRoom={() => sala && openRoom(null)}
+      <Office3D embedded aiButton={user.role === 'admin' ? { on: !!ad.status.configured, onClick: () => setKeyModal(true) } : null} focusRoom={sala && !panelMin ? sala : null} onChat={(k) => openRoom(k)} onCloseRoom={() => sala && openRoom(null)}
         roomPanel={current && !panelMin ? (
           <RoomPanel key={current.r[0]} room={current.r} people={current.people} aiAgent={current.aiAgent} ai={ad}
             focus={focus} setFocus={setFocus} onClose={() => openRoom(null)} onMin={() => setPanelMin(true)} onChanged={ai.reload}

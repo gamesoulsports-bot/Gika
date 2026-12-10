@@ -249,7 +249,7 @@ function BoardPanel({ tasks, projects, onClose, onPatch, onCreate, onPickAgent }
   );
 }
 
-export default function Office3D({ embedded = false, roomPanel = null, onChat, onCloseRoom, focusRoom = null }) {
+export default function Office3D({ embedded = false, roomPanel = null, onChat, onCloseRoom, focusRoom = null, aiButton = null }) {
   const toast = useToast();
   const mount = useRef(null);
   const wrap = useRef(null);
@@ -438,6 +438,7 @@ export default function Office3D({ embedded = false, roomPanel = null, onChat, o
           <div className="o3-speed" role="group" aria-label="Velocidade">
             {[[0, '⏸'], [1, '▶'], [2, '▶▶'], [3, '▶▶▶']].map(([v, l]) => <button key={v} className={speed === v ? 'on' : ''} onClick={() => setSpeed(v)} title={v ? `Velocidade ${v}x` : 'Pausar'}>{l}</button>)}
           </div>
+          {aiButton && <button className={`o3-btn ${aiButton.on ? '' : 'o3-ai-off'}`} onClick={aiButton.onClick} title={aiButton.on ? 'Configurar a IA' : 'Ligar a IA dos agentes'}>{aiButton.on ? '⚙ IA ligada' : '⚡ Ligar a IA'}</button>}
           <button className="o3-btn" onClick={() => { setBoard(true); setSel(null); onCloseRoom?.(); }}>📋 Quadro</button>
           <button className="o3-btn" onClick={() => world.current?.startMeeting()}>🤝 Reunião agora</button>
           <button className="o3-btn" onClick={() => { setSel(null); world.current?.focusAll(); }} title="Ver o escritório inteiro">🎯</button>
