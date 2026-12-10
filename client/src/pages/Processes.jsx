@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Navigate, useSearchParams } from 'react-router-dom';
-import { ENTITIES, optionLabel } from '@shared/schema.js';
+import { ENTITIES, PROCESS_AREAS, optionLabel } from '@shared/schema.js';
 
 const FREQ_OPTS = ENTITIES.processes.fields.find((f) => f.name === 'frequency').options;
 import { BizTag, BusinessTabs, useBusiness } from '../components/office.jsx';
@@ -108,12 +108,22 @@ export function Checklists({ business }) {
 function ProcessCards({ business }) {
   const [rk, setRk] = useState(0);
   const [editing, setEditing] = useState(null);
+  const [area, setArea] = useState('');
   const state = useLoad(() => data.list('processes', business ? { business } : {}), [rk, business]);
   return (
     <div className="stack">
-      <div><button className="btn primary" onClick={() => setEditing({})}>+ Novo processo</button></div>
       <Loading state={state}>
-        {(rows) => (
+        {(all) => {
+          const used = PROCESS_AREAS.filter(([k]) => all.some((p) => p.area === k));
+          const rows = area ? all.filter((p) => p.area === area) : all;
+          return (
+          <>
+          <div className="row" style={{ flexWrap: 'wrap', gap: 6 }}>
+            <button className="btn primary" onClick={() => setEditing({})}>+ Novo processo</button>
+            {used.length > 1 && <span className="muted small" style={{ marginLeft: 8 }}>Área:</span>}
+            {used.length > 1 && <button className={`chip ${!area ? 'on' : ''}`} onClick={() => setArea('')}>Todas ({all.length})</button>}
+            {used.length > 1 && used.map(([k, l]) => <button key={k} className={`chip ${area === k ? 'on' : ''}`} onClick={() => setArea(k)}>{l} ({all.filter((p) => p.area === k).length})</button>)}
+          </div>
           <div className="grid g2">
             {rows.map((p) => (
               <div key={p.id} className="card stack" style={{ gap: 8 }}>
@@ -121,8 +131,11 @@ function ProcessCards({ business }) {
                   <h3 style={{ margin: 0 }}>{p.name} {!business && <BizTag value={p.business} />}</h3>
                   <div className="row"><Badge value={p.status}>{p.status === 'ativo' ? 'Ativo' : p.status === 'em_revisao' ? 'Em revisão' : 'Inativo'}</Badge><button className="btn sm ghost" onClick={() => setEditing(p)}>Editar</button></div>
                 </div>
+                {p.area && <div><span className="badge">{optionLabel(PROCESS_AREAS, p.area)}</span></div>}
                 <div className="muted">{p.objective}</div>
+                {p.input && <div className="small"><strong>Entrada:</strong> {p.input}</div>}
                 <div className="steps">{p.steps.map((s, i) => <span key={i} className="s done">{i + 1}. {s}</span>)}</div>
+                {p.expected_result && <div className="small"><strong>Resultado esperado:</strong> {p.expected_result}</div>}
                 <div className="small muted">
                   Responsável: {p.owner || '—'} · Frequência: {optionLabel(FREQ_OPTS, p.frequency) || '—'} · Sistema: {p.system_used || '—'}<br />
                   Indicador: {p.indicator || '—'}{p.related_docs ? ` · Documentação: ${p.related_docs}` : ''}
@@ -130,7 +143,9 @@ function ProcessCards({ business }) {
               </div>
             ))}
           </div>
-        )}
+          </>
+          );
+        }}
       </Loading>
       {editing && <EntityForm entity="processes" initial={editing.id ? editing : null} onClose={() => setEditing(null)} onSaved={() => { setEditing(null); setRk((x) => x + 1); }} />}
     </div>

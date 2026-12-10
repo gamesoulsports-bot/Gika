@@ -187,6 +187,7 @@ export const DOC_CATEGORIES = [
   ['outros', 'Outros'],
 ];
 
+export const PROCESS_AREAS = [['gestao', 'Gestão'], ['financeiro', 'Financeiro'], ['pessoas', 'Pessoas'], ['marketing', 'Marketing'], ['comercial', 'Comercial'], ['gamesoul', 'Game Soul'], ['gfit', 'GFIT'], ['gika', 'Gika Treinadora'], ['tecnologia', 'Tecnologia'], ['atendimento', 'Atendimento'], ['documentacao', 'Documentação'], ['indicadores', 'Indicadores']];
 const FREQ = [['diario', 'Diário'], ['semanal', 'Semanal'], ['quinzenal', 'Quinzenal'], ['mensal', 'Mensal'], ['trimestral', 'Trimestral'], ['anual', 'Anual'], ['sob_demanda', 'Sob demanda']];
 
 // Tipos de campo: text, email, phone, url, textarea, date, datetime, number, select, bool, ref, json
@@ -437,14 +438,17 @@ export const ENTITIES = {
     label: 'Processo', plural: 'Processos operacionais', module: 'processos', title: 'name', order: 'id',
     fields: [
       BUSINESS('grupo'),
+      { name: 'area', label: 'Área', type: 'select', options: PROCESS_AREAS, list: true, filter: true },
       { name: 'name', label: 'Nome', type: 'text', required: true, list: true },
       { name: 'objective', label: 'Objetivo', type: 'textarea', list: true },
+      { name: 'input', label: 'Entrada (o que dispara o processo)', type: 'text' },
       { name: 'steps', label: 'Etapas (uma por linha)', type: 'json' },
       { name: 'owner', label: 'Responsável', type: 'text', default: 'Gika', list: true },
       { name: 'frequency', label: 'Frequência', type: 'select', options: FREQ, list: true },
       { name: 'system_used', label: 'Sistema utilizado', type: 'text' },
+      { name: 'expected_result', label: 'Resultado esperado', type: 'textarea' },
       { name: 'indicator', label: 'Indicador', type: 'text' },
-      { name: 'related_docs', label: 'Documentação relacionada', type: 'text' },
+      { name: 'related_docs', label: 'Documentação / POP relacionados', type: 'text' },
       { name: 'status', label: 'Status', type: 'select', options: [['ativo', 'Ativo'], ['em_revisao', 'Em revisão'], ['inativo', 'Inativo']], default: 'ativo', required: true, list: true },
     ],
   },

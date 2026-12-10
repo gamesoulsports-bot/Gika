@@ -658,6 +658,21 @@ test('Processos de gestão do Grupo G3', async () => {
   assert.ok(rows.some((r) => r.frequency === 'trimestral'));
 });
 
+test('Mapa de processos das fotos: áreas, entrada e resultado esperado', async () => {
+  const grupo = (await admin('GET', '/data/processes?business=grupo&limit=200')).body;
+  const conc = grupo.find((r) => r.name === 'Conciliação bancária');
+  assert.equal(conc.area, 'financeiro');
+  assert.ok(conc.input && conc.expected_result);
+  assert.ok(grupo.some((r) => r.name === 'Contratação e desenvolvimento de pessoas' && r.steps.length === 8));
+  assert.deepEqual(grupo.find((r) => r.name === 'Documentação de processos').steps.slice(-3), ['Treinamento de quem executa', 'Execução', 'Revisão']);
+  const gfit = (await admin('GET', '/data/processes?business=gfit&limit=200')).body;
+  assert.ok(gfit.some((r) => r.name === 'Operação do treino'));
+  const all = (await admin('GET', '/data/processes?limit=500')).body;
+  assert.ok(all.every((r) => r.area), 'todo processo ganhou uma área');
+  const lists = (await admin('GET', '/data/checklists?business=grupo&limit=100')).body;
+  assert.ok(lists.some((l) => l.name === 'Grupo — Indicadores do mês' && l.items.length === 15));
+});
+
 test('Escritório virtual: agentes por setor com as filas de trabalho', async () => {
   const r = await admin('GET', '/escritorio-virtual');
   assert.equal(r.status, 200);
