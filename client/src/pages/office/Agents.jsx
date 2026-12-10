@@ -1,8 +1,9 @@
 import { useContext, useEffect, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { api, brDateTime } from '../../api.js';
-import { Loading, Modal, PageHead, Tabs, useLoad, useToast } from '../../components/ui.jsx';
-import VirtualOffice, { roomTeam } from '../VirtualOffice.jsx';
+import { Link } from 'react-router-dom';
+import { Modal, useLoad, useToast } from '../../components/ui.jsx';
+import { Desk, LOOK, Person, ROOMS, roomOf } from '../VirtualOffice.jsx';
 import { AuthCtx } from '../../auth.js';
 import { DraftCard, useMsgStatus } from '../../components/Messaging.jsx';
 
@@ -88,34 +89,30 @@ function KeyModal({ status, onClose, onSaved }) {
   );
 }
 
-function AgentsChat() {
-  const { user } = useContext(AuthCtx);
+
+/** Conversa com o agente de IA da sala. */
+function RoomChat({ agent, ai, onChanged }) {
   const toast = useToast();
   const nav = useNavigate();
-  const [params, setParams] = useSearchParams();
-  const st = useLoad(() => api('/agentes'), []);
   const ms = useMsgStatus();
-  const [agentKey, setAgentKey] = useState(params.get('agente') || 'secretaria');
   const [chatId, setChatId] = useState(null);
   const [msgs, setMsgs] = useState([]);
   const [text, setText] = useState('');
   const [busy, setBusy] = useState(null);
-  const [keyModal, setKeyModal] = useState(false);
   const end = useRef(null);
-  useEffect(() => end.current?.scrollIntoView({ behavior: 'smooth', block: 'end' }), [msgs, busy]);
+  useEffect(() => { setChatId(null); setMsgs([]); setText(''); }, [agent.key]);
+  useEffect(() => { end.current?.parentElement?.scrollTo({ top: 1e9, behavior: 'smooth' }); }, [msgs, busy]);
+  const chats = ai.chats.filter((c) => c.agent === agent.key);
+  const configured = ai.status.configured;
 
-  const pick = (k) => { setAgentKey(k); setChatId(null); setMsgs([]); setParams({ agente: k }); };
-  const openChat = async (c) => {
-    try {
-      const d = await api(`/agentes/chats/${c.id}`);
-      setAgentKey(c.agent); setChatId(c.id); setMsgs(d.messages);
-    } catch (e) { toast(e.message, 'error'); }
+  const openChat = async (id) => {
+    if (!id) { setChatId(null); setMsgs([]); return; }
+    try { const d = await api(`/agentes/chats/${id}`); setChatId(Number(id)); setMsgs(d.messages); } catch (e) { toast(e.message, 'error'); }
   };
-  const delChat = async (c) => {
-    if (!confirm('Apagar esta conversa?')) return;
-    await api(`/agentes/chats/${c.id}`, { method: 'DELETE' }).catch((e) => toast(e.message, 'error'));
-    if (c.id === chatId) { setChatId(null); setMsgs([]); }
-    st.reload();
+  const delChat = async () => {
+    if (!chatId || !confirm('Apagar esta conversa?')) return;
+    await api(`/agentes/chats/${chatId}`, { method: 'DELETE' }).catch((e) => toast(e.message, 'error'));
+    setChatId(null); setMsgs([]); onChanged();
   };
   async function send(q) {
     const question = (q ?? text).trim();
@@ -126,7 +123,7 @@ function AgentsChat() {
     const wasNew = !chatId;
     const tools = new Set();
     try {
-      await ask(agentKey, { chatId, text: question }, (ev, d) => {
+      await ask(agent.key, { chatId, text: question }, (ev, d) => {
         if (ev === 'start') setChatId(d.chatId);
         if (ev === 'step') { tools.add(d.tool); setBusy(`${TOOL_LABEL[d.tool] || 'trabalhando'}…`); }
         if (ev === 'done') {
@@ -142,94 +139,204 @@ function AgentsChat() {
       setMsgs((m) => [...m, { role: 'error', text: e.message }]);
     } finally {
       setBusy(null);
-      st.reload();
+      onChanged();
     }
   }
 
   return (
-    <Loading state={st}>
-      {(d) => {
-        const agent = d.agents.find((a) => a.key === agentKey) || d.agents[0];
-        if (!agent) return <div className="card">Você não tem acesso a nenhum cadastro usado pelos agentes.</div>;
-        const chats = d.chats.filter((c) => c.agent === agent.key);
-        return (
-          <div className="stack">
-            {user.role === 'admin' && <div className="row" style={{ justifyContent: 'flex-end' }}><button className="btn" onClick={() => setKeyModal(true)}>{d.status.configured ? 'Configurar IA' : 'Ligar a IA'}</button></div>}
-            {!d.status.configured && (
-              <div className="alert">A IA ainda não está ligada. {user.role === 'admin' ? <>Clique em <strong>Ligar a IA</strong> e informe a chave da Anthropic.</> : 'Peça ao administrador para configurar a chave da IA.'}</div>
+    <div className="ro-chat">
+      <div className="ro-chat-bar">
+        <select value={chatId || ''} onChange={(e) => openChat(e.target.value)}>
+          <option value="">+ Nova conversa</option>
+          {chats.map((c) => <option key={c.id} value={c.id}>{c.title} · {brDateTime(c.updated_at)}</option>)}
+        </select>
+        {chatId && <button className="btn sm ghost" onClick={delChat} title="Apagar conversa">🗑</button>}
+      </div>
+      <div className="agent-msgs">
+        {!msgs.length && (
+          <div className="agent-empty">
+            <div className="muted small">Pergunte ao <strong>{agent.name}</strong>. Ele lê os dados do sistema e pode criar tarefas e compromissos quando você pedir.</div>
+            <div className="agent-starters">
+              {agent.starters.map((st) => <button key={st} className="btn sm" disabled={!configured || !!busy} onClick={() => send(st)}>{st}</button>)}
+            </div>
+          </div>
+        )}
+        {msgs.map((m, i) => (
+          <div key={i} className={`agent-msg ${m.role}`}>
+            {m.role === 'assistant' ? <Rich text={m.text} /> : <div className="pre">{m.text}</div>}
+            {m.drafts?.map((dr, j) => <DraftCard key={j} draft={dr} connected={ms.data} />)}
+            {m.tools?.length > 0 && <div className="small muted" style={{ marginTop: 6 }}>Consultou: {m.tools.map((t) => TOOL_LABEL[t] || t).join(', ')}</div>}
+            {m.role === 'assistant' && (m.tools?.includes('criar_tarefa') || m.tools?.includes('agendar_compromisso')) && (
+              <div className="row" style={{ marginTop: 6 }}>
+                {m.tools.includes('criar_tarefa') && <button className="btn sm" onClick={() => nav('/tarefas')}>Ver tarefas</button>}
+                {m.tools.includes('agendar_compromisso') && <button className="btn sm" onClick={() => nav('/agenda')}>Ver agenda</button>}
+              </div>
             )}
-            <div className="agent-grid">
-              {d.agents.map((a) => (
-                <button key={a.key} className={`agent-card ${a.key === agent.key ? 'on' : ''}`} onClick={() => pick(a.key)}>
-                  <span className="agent-ic">{a.icon}</span>
-                  <span><strong>{a.name}</strong><span className="small muted">{a.role}</span>{roomTeam(a.key) && <span className="agent-team">Na sala: {roomTeam(a.key)}</span>}</span>
-                </button>
+          </div>
+        ))}
+        {busy && <div className="agent-msg assistant muted"><span className="agent-dots" /> {agent.name} está {busy}</div>}
+        <div ref={end} />
+      </div>
+      <form className="agent-input" onSubmit={(e) => { e.preventDefault(); send(); }}>
+        <textarea rows={2} value={text} placeholder={configured ? `Pergunte ao ${agent.name}…` : 'A IA ainda não está ligada.'} disabled={!configured}
+          onChange={(e) => setText(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(); } }} />
+        <button className="btn primary" disabled={!text.trim() || !!busy || !configured}>Enviar</button>
+      </form>
+    </div>
+  );
+}
+
+/** Painel lateral da sala: equipe, fila de cada bonequinho e conversa com a IA. */
+function RoomPanel({ room, people, aiAgent, ai, focus, setFocus, onClose, onChanged, isAdmin, openKey }) {
+  const [, label, icon] = room;
+  const [view, setView] = useState(aiAgent ? 'chat' : 'fila');
+  const total = people.reduce((n, a) => n + a.items.length, 0);
+  useEffect(() => { if (focus) setView('fila'); }, [focus]);
+  const shown = focus ? people.filter((p) => p.key === focus) : people;
+  return (
+    <aside className="ro-panel">
+      <div className="ro-head">
+        <div className="ro-title"><span className="ro-icon">{icon}</span><div><div className="ro-kicker">Sala</div><h2>{label}</h2></div></div>
+        <button className="btn sm ghost" onClick={onClose} aria-label="Fechar">✕</button>
+      </div>
+      <div className="ro-team">
+        {people.map((a) => {
+          const urgent = a.items.some((i) => i.urgent);
+          return (
+            <button key={a.key} className={`ro-mate ${focus === a.key ? 'on' : ''}`} onClick={() => setFocus(focus === a.key ? null : a.key)} title={a.role}>
+              <span className="ro-face"><Person look={LOOK[a.key]} busy={false} /></span>
+              <span className="ro-mate-txt"><strong>{a.name}</strong><span>{a.role}</span></span>
+              <span className={`lamp ${urgent ? 'red' : a.items.length ? 'amber' : 'green'}`} />
+            </button>
+          );
+        })}
+        {aiAgent && <div className="ro-mate ai"><span className="ro-face ai">✨</span><span className="ro-mate-txt"><strong>{aiAgent.name}</strong><span>Inteligência artificial</span></span></div>}
+      </div>
+      <div className="seg ro-seg">
+        <button className={view === 'fila' ? 'on' : ''} onClick={() => setView('fila')}>📋 Fila{total ? ` (${total})` : ''}</button>
+        {aiAgent && <button className={view === 'chat' ? 'on' : ''} onClick={() => setView('chat')}>💬 Conversar com a IA</button>}
+      </div>
+      {view === 'fila' && (
+        <div className="ro-queue">
+          {focus && <button className="btn sm ghost" onClick={() => setFocus(null)}>← Ver a sala toda</button>}
+          {shown.map((a) => (
+            <div key={a.key} className="ro-q">
+              <div className="ro-q-head"><strong>{a.name}</strong> · <span className="muted">{a.role}</span><Link className="small" to={a.link} style={{ marginLeft: 'auto' }}>Abrir setor →</Link></div>
+              {!a.items.length && <div className="ro-ok">☕ Tudo em dia</div>}
+              {a.items.map((it, n) => (
+                <Link key={n} to={it.link} className={`ro-item ${it.urgent ? 'urgent' : ''}`}>
+                  <span className={`lamp ${it.urgent ? 'red' : 'amber'}`} />
+                  <span><span className="ro-item-t">{it.text}</span>{it.detail && <span className="muted small">{it.detail}</span>}</span>
+                </Link>
               ))}
             </div>
-            <div className="agent-wrap">
-              <aside className="card agent-side">
-                <button className="btn primary" style={{ width: '100%' }} onClick={() => { setChatId(null); setMsgs([]); }}>+ Nova conversa</button>
-                <div className="small muted" style={{ margin: '10px 0 4px' }}>Conversas com o {agent.name}</div>
-                {!chats.length && <div className="small muted">Nenhuma ainda.</div>}
-                {chats.map((c) => (
-                  <div key={c.id} className={`agent-hist ${c.id === chatId ? 'on' : ''}`}>
-                    <button className="grow" onClick={() => openChat(c)} title={c.title}>{c.title}<span className="small muted">{brDateTime(c.updated_at)}</span></button>
-                    <button className="btn sm ghost" onClick={() => delChat(c)} aria-label="Apagar conversa">✕</button>
-                  </div>
-                ))}
-              </aside>
-              <section className="card agent-chat">
-                <div className="agent-msgs">
-                  {!msgs.length && (
-                    <div className="agent-empty">
-                      <div style={{ fontSize: 34 }}>{agent.icon}</div>
-                      <strong>{agent.name}</strong>
-                      <div className="muted small">{agent.role}</div>
-                      <div className="agent-starters">
-                        {agent.starters.map((s) => <button key={s} className="btn sm" disabled={!d.status.configured || !!busy} onClick={() => send(s)}>{s}</button>)}
-                      </div>
-                    </div>
-                  )}
-                  {msgs.map((m, i) => (
-                    <div key={i} className={`agent-msg ${m.role}`}>
-                      {m.role === 'assistant' ? <Rich text={m.text} /> : <div className="pre">{m.text}</div>}
-                      {m.drafts?.map((dr, j) => <DraftCard key={j} draft={dr} connected={ms.data} />)}
-                      {m.tools?.length > 0 && <div className="small muted" style={{ marginTop: 6 }}>Consultou: {m.tools.map((t) => TOOL_LABEL[t] || t).join(', ')}</div>}
-                      {m.role === 'assistant' && (m.tools?.includes('criar_tarefa') || m.tools?.includes('agendar_compromisso')) && (
-                        <div className="row" style={{ marginTop: 6 }}>
-                          {m.tools.includes('criar_tarefa') && <button className="btn sm" onClick={() => nav('/tarefas')}>Ver tarefas</button>}
-                          {m.tools.includes('agendar_compromisso') && <button className="btn sm" onClick={() => nav('/agenda')}>Ver agenda</button>}
-                        </div>
-                      )}
-                    </div>
-                  ))}
-                  {busy && <div className="agent-msg assistant muted"><span className="agent-dots" /> {agent.name} está {busy}</div>}
-                  <div ref={end} />
-                </div>
-                <form className="agent-input" onSubmit={(e) => { e.preventDefault(); send(); }}>
-                  <textarea rows={2} value={text} placeholder={d.status.configured ? `Pergunte ao ${agent.name}…` : 'A IA ainda não está ligada.'} disabled={!d.status.configured}
-                    onChange={(e) => setText(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(); } }} />
-                  <button className="btn primary" disabled={!text.trim() || !!busy || !d.status.configured}>Enviar</button>
-                </form>
-              </section>
-            </div>
-            <div className="muted small">Os agentes leem os dados do sistema conforme as suas permissões e podem errar: confira números importantes. Eles só criam tarefas, compromissos ou anotações quando você pede.</div>
-            {keyModal && <KeyModal status={d.status} onClose={() => setKeyModal(false)} onSaved={() => { setKeyModal(false); st.reload(); }} />}
-          </div>
-        );
-      }}
-    </Loading>
+          ))}
+        </div>
+      )}
+      {view === 'chat' && aiAgent && (
+        <>
+          {!ai.status.configured && (
+            <div className="alert" style={{ margin: '0 14px' }}>A IA ainda não está ligada. {isAdmin ? <button className="btn sm" onClick={openKey}>Ligar a IA</button> : 'Peça ao administrador para configurar a chave.'}</div>
+          )}
+          <RoomChat agent={aiAgent} ai={ai} onChanged={onChanged} />
+        </>
+      )}
+    </aside>
   );
 }
 
 export default function Agents() {
+  const { user } = useContext(AuthCtx);
   const [params, setParams] = useSearchParams();
-  const tab = params.get('tab') || (params.get('agente') ? 'conversar' : 'escritorio');
+  const office = useLoad(() => api('/escritorio-virtual'), []);
+  const ai = useLoad(() => api('/agentes').catch(() => ({ agents: [], chats: [], status: { configured: false } })), []);
+  const [focus, setFocus] = useState(null);
+  const [keyModal, setKeyModal] = useState(false);
+  const sala = params.get('sala') || params.get('agente');
+  useEffect(() => {
+    const t = setInterval(office.reload, 60000);
+    return () => clearInterval(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  const openRoom = (key, who = null) => { setFocus(who); setParams(key ? { sala: key } : {}); };
+
+  const od = office.data;
+  const ad = ai.data;
+  if (office.error) return <div className="alert">{office.error.message}</div>;
+  if (!od || !ad) return <div className="muted">Carregando o escritório…</div>;
+
+  const h = new Date().getHours();
+  const hello = h < 12 ? 'Bom dia' : h < 18 ? 'Boa tarde' : 'Boa noite';
+  const working = od.agents.filter((a) => a.items.length).length;
+  const total = od.agents.reduce((n, a) => n + a.items.length, 0);
+  const urgent = od.agents.reduce((n, a) => n + a.items.filter((i) => i.urgent).length, 0);
+  const rooms = ROOMS.map((r) => ({ r, people: od.agents.filter((a) => r[3].includes(a.key)), aiAgent: ad.agents.find((x) => x.key === r[0]) }))
+    .filter((x) => x.people.length || x.aiAgent);
+  const loose = od.agents.filter((a) => !roomOf(a.key));
+  const current = rooms.find((x) => x.r[0] === sala);
+
   return (
-    <div className="stack">
-      <PageHead title="Agentes de IA" sub="O escritório com os agentes de todas as empresas (Gika, GFIT, Game Soul e financeiro do grupo) e as conversas com a IA." />
-      <Tabs tabs={[['escritorio', 'Escritório'], ['conversar', 'Conversar com a IA']]} value={tab} onChange={(t) => setParams({ tab: t })} />
-      {tab === 'escritorio' ? <VirtualOffice embedded /> : <AgentsChat />}
+    <div className="stack" style={{ gap: 16 }}>
+      <div className="ao-hero">
+        <div>
+          <div className="ao-kicker">Agentes de IA · Gika, GFIT, Game Soul e Grupo</div>
+          <h1>{hello}, {user.name.split(' ')[0]} 👋</h1>
+          <div className="ao-sub">Cada sala tem a equipe que organiza as pendências e um agente de IA para conversar. Clique numa sala ou numa mesa.</div>
+        </div>
+        <div className="ao-stats">
+          <div><strong>{working}<small>/{od.agents.length}</small></strong><span>trabalhando</span></div>
+          <div><strong>{total}</strong><span>na fila</span></div>
+          <div className={urgent ? 'hot' : ''}><strong>{urgent}</strong><span>urgentes</span></div>
+          <div><strong className={`ao-ia ${ad.status.configured ? 'on' : ''}`}>{ad.status.configured ? 'Ligada' : 'Desligada'}</strong><span>IA</span></div>
+        </div>
+        <div className="ao-actions">
+          <button className="btn sm" onClick={() => { office.reload(); ai.reload(); }}>↻ Atualizar</button>
+          {user.role === 'admin' && <button className="btn sm" onClick={() => setKeyModal(true)}>{ad.status.configured ? '⚙ Configurar IA' : '⚡ Ligar a IA'}</button>}
+        </div>
+      </div>
+
+      <div className={`office-wrap ${current ? 'with-room' : ''}`}>
+        <div className="office">
+          <div className="wall">
+            <div className="window" /><div className="clock">🕒</div><div className="window" />
+            <div className="board">
+              <strong>Mural</strong>
+              {od.feed.length === 0 && <div className="muted small">Sem movimentações recentes.</div>}
+              {od.feed.slice(0, 5).map((f) => (
+                <div key={f.id} className="note">{brDateTime(f.at)} · {f.user_name}: {f.summary || `${f.action} ${f.entity}`}</div>
+              ))}
+            </div>
+          </div>
+          <div className="rooms">
+            {!rooms.length && <div className="empty">Nenhum setor liberado para o seu usuário.</div>}
+            {rooms.map(({ r: [key, label, icon], people, aiAgent }) => {
+              const n = people.reduce((x, a) => x + a.items.length, 0);
+              const hot = people.some((a) => a.items.some((i) => i.urgent));
+              return (
+                <section key={key} className={`room span-${Math.max(1, Math.min(people.length, 3))} ${sala === key ? 'on' : ''}`}>
+                  <button className="room-head" onClick={() => openRoom(sala === key ? null : key)}>
+                    <span className="room-name">{icon} <strong>{label}</strong></span>
+                    {n > 0 && <span className={`room-count ${hot ? 'hot' : ''}`}>{n}</span>}
+                    {aiAgent && <span className="room-ai">💬 IA</span>}
+                  </button>
+                  <div className="floor">
+                    {people.map((a) => <Desk key={a.key} agent={a} selected={sala === key && focus === a.key} onSelect={() => openRoom(key, a.key)} />)}
+                    {!people.length && <div className="room-empty">✨ Só o agente de IA trabalha aqui</div>}
+                  </div>
+                </section>
+              );
+            })}
+            {loose.map((a) => <Desk key={a.key} agent={a} selected={false} onSelect={() => {}} />)}
+          </div>
+        </div>
+        {current && (
+          <RoomPanel key={current.r[0]} room={current.r} people={current.people} aiAgent={current.aiAgent} ai={ad}
+            focus={focus} setFocus={setFocus} onClose={() => openRoom(null)} onChanged={ai.reload}
+            isAdmin={user.role === 'admin'} openKey={() => setKeyModal(true)} />
+        )}
+      </div>
+      <div className="muted small">Os bonequinhos organizam o que o sistema já calcula. Os agentes de IA leem os dados conforme as suas permissões e podem errar: confira números importantes. Eles só criam tarefas, compromissos ou anotações quando você pede.</div>
+      {keyModal && <KeyModal status={ad.status} onClose={() => setKeyModal(false)} onSaved={() => { setKeyModal(false); ai.reload(); }} />}
     </div>
   );
 }
