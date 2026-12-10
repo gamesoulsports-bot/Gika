@@ -165,7 +165,7 @@ r.get('/overview', requireModule('ceo'), (req, res) => {
     const o = db.prepare(`SELECT COUNT(*) c, SUM(total) v FROM gs_orders WHERE substr(date,1,7) = ? AND status NOT IN ('cancelado','devolvido')`).get(month);
     out.gamesoul = { orders: o.c, revenue: round(o.v), to_ship: db.prepare(`SELECT COUNT(*) c FROM gs_orders WHERE status IN ('novo','pago')`).get().c };
   }
-  out.kpis = db.prepare(`SELECT business, metric, value, target, unit, month FROM business_kpis WHERE month = (SELECT MAX(month) FROM business_kpis k2 WHERE k2.business = business_kpis.business AND k2.metric = business_kpis.metric) ${bw} ORDER BY business, metric`).all(...bp);
+  out.kpis = db.prepare(`SELECT id, business, metric, value, target, unit, month FROM business_kpis WHERE month = (SELECT MAX(month) FROM business_kpis k2 WHERE k2.business = business_kpis.business AND k2.metric = business_kpis.metric) ${bw} ORDER BY business, metric`).all(...bp);
   res.json(out);
 });
 

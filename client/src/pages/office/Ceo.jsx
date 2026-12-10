@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { BUSINESSES, optionLabel } from '@shared/schema.js';
 import { api, br, brDateTime, data } from '../../api.js';
-import { Kpi, Loading, PageHead, useLoad } from '../../components/ui.jsx';
+import { EditButton, Kpi, Loading, PageHead, useLoad } from '../../components/ui.jsx';
 import { BarChart } from '../../components/Charts.jsx';
 import { BizTag, BusinessTabs, Progress, money, useBusiness } from '../../components/office.jsx';
 
@@ -85,7 +85,7 @@ export default function Ceo() {
                   <div className="stack" style={{ gap: 10 }}>
                     {d.goals.map((g) => (
                       <div key={g.id}>
-                        <div className="spread small"><span><BizTag value={g.business} /> <strong>{g.title}</strong></span><span className="muted">{HORIZON[g.horizon]}{g.due_date ? ` · até ${br(g.due_date)}` : ''}</span></div>
+                        <div className="spread small"><span><BizTag value={g.business} /> <strong>{g.title}</strong></span><span className="muted">{HORIZON[g.horizon]}{g.due_date ? ` · até ${br(g.due_date)}` : ''} <EditButton entity="goals" id={g.id} onSaved={state.reload} /></span></div>
                         <Progress value={g.progress} />
                       </div>
                     ))}
@@ -98,7 +98,7 @@ export default function Ceo() {
                   {[...d.tasks.overdue.map((t) => ({ ...t, late: true })), ...d.tasks.next].slice(0, 12).map((t) => (
                     <div key={t.id} className="spread small" style={{ padding: '5px 0', borderBottom: '1px solid var(--border)' }}>
                       <span><BizTag value={t.business} /> {t.title}</span>
-                      <span className={t.late ? 'money-neg' : 'muted'}>{t.due_date ? br(t.due_date) : 'sem prazo'}</span>
+                      <span className={t.late ? 'money-neg' : 'muted'}>{t.due_date ? br(t.due_date) : 'sem prazo'} <EditButton entity="tasks" id={t.id} onSaved={state.reload} /></span>
                     </div>
                   ))}
                   {!d.tasks.pending && <div className="muted">Nenhuma tarefa pendente.</div>}
@@ -110,13 +110,13 @@ export default function Ceo() {
               {d.meetings && (
                 <div className="card">
                   <div className="card-head"><h2 style={{ margin: 0 }}>Próximas reuniões</h2><button className="btn sm" onClick={() => nav('/reunioes')}>Abrir</button></div>
-                  {d.meetings.length ? d.meetings.map((m) => <div key={m.id} className="small" style={{ padding: '4px 0' }}><strong>{br(m.date)}</strong> — {m.title} <BizTag value={m.business} /></div>) : <div className="muted">Nenhuma reunião agendada.</div>}
+                  {d.meetings.length ? d.meetings.map((m) => <div key={m.id} className="small" style={{ padding: '4px 0' }}><strong>{br(m.date)}</strong> — {m.title} <BizTag value={m.business} /> <EditButton entity="meetings" id={m.id} onSaved={state.reload} /></div>) : <div className="muted">Nenhuma reunião agendada.</div>}
                 </div>
               )}
               {d.events && (
                 <div className="card">
                   <div className="card-head"><h2 style={{ margin: 0 }}>Agenda — 7 dias</h2><button className="btn sm" onClick={() => nav('/agenda')}>Abrir</button></div>
-                  {d.events.length ? d.events.map((e) => <div key={e.id} className="small" style={{ padding: '4px 0' }}><strong>{brDateTime(e.start_at)}</strong> — {e.title}</div>) : <div className="muted">Nada agendado nos próximos 7 dias.</div>}
+                  {d.events.length ? d.events.map((e) => <div key={e.id} className="small" style={{ padding: '4px 0' }}><strong>{brDateTime(e.start_at)}</strong> — {e.title} <EditButton entity="events" id={e.id} onSaved={state.reload} /></div>) : <div className="muted">Nada agendado nos próximos 7 dias.</div>}
                 </div>
               )}
             </div>
@@ -142,7 +142,7 @@ export default function Ceo() {
                 <div className="kpi-row">
                   {d.kpis.map((k, i) => (
                     <div key={i} className="card" style={{ padding: 12 }}>
-                      <div className="small muted">{optionLabel(BUSINESSES, k.business)} · {k.month}</div>
+                      <div className="spread small muted"><span>{optionLabel(BUSINESSES, k.business)} · {k.month}</span><EditButton entity="business_kpis" id={k.id} onSaved={state.reload} /></div>
                       <div style={{ fontWeight: 600 }}>{k.metric}</div>
                       <div style={{ fontSize: 20, fontWeight: 700 }}>{k.value ?? '—'}{k.unit ? ` ${k.unit}` : ''}</div>
                       {k.target != null && <div className="small muted">meta: {k.target}{k.unit ? ` ${k.unit}` : ''}</div>}

@@ -882,3 +882,4 @@ table.table { width: 100%; border-collapse: collapse; }
 .fp-acts li.alta::marker { color: var(--danger); }
 .fp-acts li.alta { font-weight: 600; }
 .fp-table td, .fp-table th { white-space: nowrap; }
+.edit-btn { padding: 2px 7px; font-size: 12px; line-height: 1.2; }

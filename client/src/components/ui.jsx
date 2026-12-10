@@ -422,3 +422,26 @@ export const TrashIcon = ({ size = 15 }) => (
     <path d="M3 6h18" /><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" /><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6" /><path d="M10 11v6" /><path d="M14 11v6" />
   </svg>
 );
+
+/**
+ * Botão ✎ para editar um registro de onde ele aparece (painéis, resumos, listas).
+ * Busca o registro completo e abre o formulário do próprio cadastro. Só aparece para quem pode editar.
+ */
+export function EditButton({ entity, id, onSaved, label = '✎', title = 'Editar' }) {
+  const { user } = useAuth();
+  const toast = useToast();
+  const [row, setRow] = useState(null);
+  const ent = ENTITIES[entity];
+  if (!ent || !id || !can(user, ent.module, 'editar')) return null;
+  const open = async (e) => {
+    e?.stopPropagation?.();
+    e?.preventDefault?.();
+    try { setRow(await data.get(entity, id)); } catch (err) { toast(err.message, 'error'); }
+  };
+  return (
+    <>
+      <button type="button" className="btn sm ghost edit-btn" title={title} aria-label={title} onClick={open}>{label}</button>
+      {row && <EntityForm entity={entity} initial={row} onClose={() => setRow(null)} onSaved={() => { setRow(null); onSaved?.(); }} onDeleted={() => { setRow(null); onSaved?.(); }} />}
+    </>
+  );
+}

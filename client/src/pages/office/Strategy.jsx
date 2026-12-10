@@ -32,7 +32,7 @@ function Goals({ business }) {
                   <div key={g.id} className="clickable" onClick={() => setEditing(g)} style={{ cursor: 'pointer' }}>
                     <div className="spread small">
                       <span><BizTag value={g.business} /> <strong>{g.title}</strong>{g.target ? <span className="muted"> — {g.target}</span> : null}</span>
-                      <span className="muted">{optionLabel(GF.status.options, g.status)}{g.due_date ? ` · até ${br(g.due_date)}` : ''} · {Math.round(g.progress || 0)}%</span>
+                      <span className="muted">{optionLabel(GF.status.options, g.status)}{g.due_date ? ` · até ${br(g.due_date)}` : ''} · {Math.round(g.progress || 0)}% <button className="btn sm ghost edit-btn" title="Editar" onClick={(e) => { e.stopPropagation(); setEditing(g); }}>✎</button></span>
                     </div>
                     <Progress value={g.progress} />
                   </div>

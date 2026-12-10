@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { api, br } from '../api.js';
-import { Badge, Kpi, Loading, PageHead, useLoad, useToast } from '../components/ui.jsx';
+import { Badge, EditButton, Kpi, Loading, PageHead, useLoad, useToast } from '../components/ui.jsx';
 import { money } from '../components/office.jsx';
 import { STUDENT_STATUS, optionLabel } from '@shared/schema.js';
 import { BarChart, DoughnutChart, LineChart } from '../components/Charts.jsx';
@@ -151,8 +151,8 @@ export default function Dashboard() {
               <h2 style={{ marginTop: 8 }}>Prioridades</h2>
               <div className="grid g3">
                 <PendingList title={`Treinos vencidos${k.plans_expired ? ` (${k.plans_expired})` : ''}`} items={p.plansToUpdate.filter((x) => x.expired || (x.due && x.due <= addDaysStr(7)))} link="/treinamentos" empty="Nenhum treino vencido ou vencendo nos próximos 7 dias." render={(x) => <li key={'v' + x.id}><Link to={`/alunos/${x.student_id}?tab=treinos`}>{x.full_name}</Link><span className={`small ${x.expired ? 'money-neg' : 'muted'}`}>{x.name}{x.due ? ` · ${br(x.due)}` : ''}{x.expired ? (x.days_overdue ? ` · vencido há ${x.days_overdue}d` : ' · vencido') : ' · vence em breve'}</span></li>} />
-                <PendingList title="Leads sem retorno" items={p.leadsNoReply} link="/crm" render={(l) => <li key={l.id}><span>{l.name}</span><span className="muted small">{l.reason}</span></li>} />
-                <PendingList title="Negociações paradas" items={p.stalledNegotiations} link="/crm" render={(l) => <li key={l.id}><span>{l.name}</span><span className="muted small">desde {br(l.stage_changed_at)}</span></li>} />
+                <PendingList title="Leads sem retorno" items={p.leadsNoReply} link="/crm" render={(l) => <li key={l.id}><span>{l.name} <EditButton entity="leads" id={l.id} onSaved={state.reload} /></span><span className="muted small">{l.reason}</span></li>} />
+                <PendingList title="Negociações paradas" items={p.stalledNegotiations} link="/crm" render={(l) => <li key={l.id}><span>{l.name} <EditButton entity="leads" id={l.id} onSaved={state.reload} /></span><span className="muted small">desde {br(l.stage_changed_at)}</span></li>} />
                 <PendingList title="Renovações próximas" items={p.renewals} link="/alunos" render={(s) => <li key={s.id}><Link to={`/alunos/${s.id}`}>{s.full_name}</Link><span className="muted small">{br(s.contract_end_date)}</span></li>} />
                 <PendingList title="Avaliações pendentes" items={p.pendingAssessments} empty="Todos os alunos ativos possuem avaliação." render={(s) => <li key={s.id}><Link to={`/alunos/${s.id}?tab=avaliacoes`}>{s.full_name}</Link><span className="muted small">{s.scheduled ? `agendada ${br(s.scheduled)}` : 'não agendada'}</span></li>} />
                 <PendingList title="Reavaliações" items={p.reassessments} render={(s) => <li key={s.id}><Link to={`/alunos/${s.id}?tab=avaliacoes`}>{s.full_name}</Link><span className="muted small">prevista {br(s.due)}</span></li>} />
