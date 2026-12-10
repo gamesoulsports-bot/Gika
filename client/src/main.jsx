@@ -7,6 +7,7 @@ import { BizMark } from './components/office.jsx';
 import { ToastProvider } from './components/ui.jsx';
 import { TourProvider } from './components/Tour.jsx';
 import Login from './pages/Login.jsx';
+const Invite = lazy(() => import('./pages/Invite.jsx'));
 import { AuthCtx, can } from './auth.js';
 import './styles.css';
 
@@ -44,6 +45,7 @@ const pages = {
   processos: lazy(() => import('./pages/Processes.jsx')),
   indicadores: lazy(() => import('./pages/Indicators.jsx')),
   documentacao: lazy(() => import('./pages/Documents.jsx')),
+  usuarios: lazy(() => import('./pages/Admin.jsx')),
   configuracoes: lazy(() => import('./pages/Settings.jsx')),
 };
 const StudentProfile = lazy(() => import('./pages/StudentProfile.jsx'));
@@ -163,6 +165,10 @@ function App() {
     await api('/auth/logout', { method: 'POST' }).catch(() => {});
     setUser(null);
   };
+  // Link de convite / nova senha: abre mesmo sem estar logado.
+  if (window.location.pathname.startsWith('/convite/')) {
+    return <Suspense fallback={<div className="empty">Carregando…</div>}><Invite onLogin={(u) => { window.history.replaceState(null, '', '/'); setUser(u); }} /></Suspense>;
+  }
   if (user === undefined) return <div className="empty">Carregando…</div>;
   if (!user) return <Login onLogin={setUser} />;
   return (

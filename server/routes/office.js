@@ -212,7 +212,7 @@ r.get('/gfit', requireModule('gfit'), (req, res) => {
     finance: canAccess(req.user, 'financeiro') ? financeSummary(month, 'gfit').totals : null,
   });
 });
-r.post('/gfit/leads/:id/convert', requireModule('gfit_comercial'), requireModule('gfit_clientes'), (req, res) => {
+r.post('/gfit/leads/:id/convert', requireModule('gfit_comercial', 'editar'), requireModule('gfit_clientes', 'cadastrar'), (req, res) => {
   const lead = db.prepare('SELECT * FROM gfit_leads WHERE id = ?').get(Number(req.params.id));
   if (!lead) throw new HttpError(404, 'Lead não encontrado.');
   if (lead.customer_id) throw new HttpError(400, 'Este lead já virou assinante.');

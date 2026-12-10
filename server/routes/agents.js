@@ -7,7 +7,8 @@ import { ENTITIES } from '../../shared/schema.js';
 import { canAccess } from '../auth.js';
 
 const r = express.Router();
-r.use(requireModule('agentes'));
+// Conversar com os agentes exige só visualizar; o que o agente grava é conferido ferramenta por ferramenta.
+r.use(requireModule('agentes', 'ver'));
 
 const available = (user) => AGENTS.filter((a) => a.entities.some((n) => canAccess(user, ENTITIES[n].module)));
 const ownChat = (req) => {

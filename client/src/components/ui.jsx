@@ -2,6 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { ENTITIES, optionLabel } from '@shared/schema.js';
 import { data, br, brDateTime, num, todayStr } from '../api.js';
 import { SheetTools } from './SheetTools.jsx';
+import { can, useAuth } from '../auth.js';
 
 // ---------- Toast ----------
 const ToastCtx = createContext(() => {});
@@ -231,6 +232,10 @@ export function EntityForm({ entity, initial, fixed = {}, hide = [], onSaved, on
   const ent = ENTITIES[entity];
   const toast = useToast();
   const isEdit = !!initial?.id;
+  const { user } = useAuth() || {};
+  // Sem permissão: o formulário fica só para consulta (o servidor também recusa).
+  const mayDelete = canDelete && can(user, ent.module, 'excluir');
+  const maySave = can(user, ent.module, isEdit ? 'editar' : 'cadastrar');
   const [values, setValues] = useState(() => ({ ...defaults(ent), ...(initial || {}), ...fixed }));
   const [errors, setErrors] = useState({});
   const [saving, setSaving] = useState(false);
@@ -276,9 +281,10 @@ export function EntityForm({ entity, initial, fixed = {}, hide = [], onSaved, on
       wide={fields.some((f) => f.type === 'metrics')}
       footer={
         <>
-          {isEdit && canDelete && <button className="btn ghost danger" style={{ marginRight: 'auto' }} onClick={remove} disabled={saving} type="button">Excluir</button>}
-          <button className="btn" onClick={onClose} type="button">Cancelar</button>
-          <button className="btn primary" onClick={submit} disabled={saving}>{saving ? 'Salvando…' : 'Salvar'}</button>
+          {isEdit && mayDelete && <button className="btn ghost danger" style={{ marginRight: 'auto' }} onClick={remove} disabled={saving} type="button">Excluir</button>}
+          {!maySave && <span className="muted small" style={{ marginRight: 'auto' }}>🔒 Você tem acesso só para consulta.</span>}
+          <button className="btn" onClick={onClose} type="button">{maySave ? 'Cancelar' : 'Fechar'}</button>
+          {maySave && <button className="btn primary" onClick={submit} disabled={saving}>{saving ? 'Salvando…' : 'Salvar'}</button>}
         </>
       }
     >
@@ -303,6 +309,10 @@ export function EntityTable({
 }) {
   const ent = ENTITIES[entity];
   const toast = useToast();
+  const { user } = useAuth() || {};
+  canCreate = canCreate && can(user, ent.module, 'cadastrar');
+  canDelete = canDelete && can(user, ent.module, 'excluir');
+  const canExport = can(user, ent.module, 'administrar');
   const [q, setQ] = useState('');
   const [debounced, setDebounced] = useState('');
   const [filters, setFilters] = useState(defaultFilters);
@@ -345,7 +355,7 @@ export function EntityTable({
         </div>
         <div className="row">
           {toolbar}
-          {sheet && <SheetTools entity={entity} canImport={canCreate} query={queryParams} fixed={{ ...params, ...fixed }} onImported={() => state.reload()} />}
+          {sheet && <SheetTools entity={entity} canImport={canCreate} canExport={canExport} query={queryParams} fixed={{ ...params, ...fixed }} onImported={() => state.reload()} />}
           {canCreate && <button className="btn primary" onClick={() => setEditing({})}>+ {createLabel || `Novo(a) ${ent.label.toLowerCase()}`}</button>}
         </div>
       </div>

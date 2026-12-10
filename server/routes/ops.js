@@ -25,7 +25,7 @@ r.get('/indicators', requireModule('indicadores'), (req, res) => {
 });
 
 // ---------- CRM: converter lead em aluno ----------
-r.post('/leads/:id/convert', requireModule('crm'), requireModule('alunos'), (req, res) => {
+r.post('/leads/:id/convert', requireModule('crm', 'editar'), requireModule('alunos', 'cadastrar'), (req, res) => {
   const lead = db.prepare('SELECT * FROM leads WHERE id = ?').get(id(req));
   if (!lead) throw new HttpError(404, 'Lead não encontrado.');
   if (lead.student_id) throw new HttpError(400, 'Este lead já foi convertido em aluno.');
@@ -66,10 +66,10 @@ r.post('/leads/:id/convert', requireModule('crm'), requireModule('alunos'), (req
 r.get('/students/:id/history', requireModule('alunos'), (req, res) => {
   res.json(db.prepare('SELECT id, at, user_name, entity, action, summary FROM audit_log WHERE student_id = ? ORDER BY id DESC LIMIT 500').all(id(req)));
 });
-r.post('/students/:id/payment', requireModule('alunos'), (req, res) => {
+r.post('/students/:id/payment', requireModule('alunos', 'editar'), (req, res) => {
   res.json(registerStudentPayment(id(req), req.user, req.body?.paid_date || today()));
 });
-r.post('/students/:id/renew', requireModule('alunos'), (req, res) => {
+r.post('/students/:id/renew', requireModule('alunos', 'editar'), (req, res) => {
   const sid = id(req);
   const s = db.prepare('SELECT * FROM students WHERE id = ?').get(sid);
   if (!s) throw new HttpError(404, 'Aluno não encontrado.');
@@ -172,7 +172,7 @@ r.get('/training_plans/:id/history', requireModule('treinamentos'), (req, res) =
 });
 
 // ---------- Consultoria ----------
-r.post('/consulting/:id/step', requireModule('consultoria'), (req, res) => {
+r.post('/consulting/:id/step', requireModule('consultoria', 'editar'), (req, res) => {
   const step = Number(req.body?.step);
   if (!(step >= 1 && step <= CONSULTING_STEPS.length)) throw new HttpError(400, 'Etapa inválida.');
   res.json(update('consulting', id(req), { step }, req.user, { summary: `Consultoria: etapa "${CONSULTING_STEPS[step - 1]}"` }));

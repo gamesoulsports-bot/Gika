@@ -3,7 +3,8 @@ import { useSearchParams } from 'react-router-dom';
 import { BUSINESSES, NOTE_AREAS, ONBOARDING_STAGES, ONBOARDING_STATUS, PRIORITIES, SYSTEM_PAGES, optionLabel } from '@shared/schema.js';
 import { data, todayStr } from '../api.js';
 import { useAuth, can } from '../auth.js';
-import { Badge, EntityForm, Kpi, Loading, PageHead, useLoad, useToast } from '../components/ui.jsx';
+import { Badge, EntityForm, Kpi, Loading, PageHead, Tabs, useLoad, useToast } from '../components/ui.jsx';
+import OnboardingTeam, { MyTasks } from './OnboardingTeam.jsx';
 import { BusinessTabs, Progress, useBusiness } from '../components/office.jsx';
 import { companyTourSteps, taskTourSteps, useTour } from '../components/Tour.jsx';
 
@@ -40,13 +41,25 @@ export default function Onboarding() {
     n.set('trilha', id);
     setParams(n, { replace: true });
   };
+  const view = ['equipe', 'minhas'].includes(params.get('aba')) ? params.get('aba') : 'tarefas';
+  const setView = (v) => {
+    const n = new URLSearchParams(params);
+    if (v === 'tarefas') n.delete('aba');
+    else n.set('aba', v);
+    setParams(n, { replace: true });
+  };
   const startCompanyTour = () => tour.start(companyTourSteps(biz, bizName(biz), (m) => !m || can(user, m)));
 
   return (
     <div className="stack">
       <PageHead title="Onboarding de tarefas" sub="Cada colaborador entende a função, as responsabilidades e exatamente o que fazer, como fazer e quando entregar." />
+      <Tabs tabs={[['tarefas', '📋 Trilhas e tarefas'], ['equipe', '👥 Equipe'], ['minhas', '✅ Minhas tarefas']]} value={view} onChange={setView} />
       <BusinessTabs value={biz} onChange={(v) => { setBusiness(v); const n = new URLSearchParams(params); n.delete('trilha'); n.set('empresa', v); setParams(n, { replace: true }); }} include={COMPANIES} />
 
+      {view === 'equipe' && <OnboardingTeam biz={biz} reloadAll={reload} onOpenTrack={(row) => { const n = new URLSearchParams(params); n.delete('aba'); n.set('trilha', row.id); n.set('empresa', row.business); setParams(n, { replace: true }); if (row.business !== biz) setBusiness(row.business); }} />}
+      {view === 'minhas' && <MyTasks />}
+      {view === 'tarefas' && (
+        <>
       <div className="tour-cta">
         <div>
           <div style={{ fontWeight: 700, fontSize: 15 }}>👉 Tour guiado — {bizName(biz)}</div>
@@ -83,6 +96,8 @@ export default function Onboarding() {
 
       {track && <TrackView key={track.id} track={track} tasksState={tasksState} user={user} onEditTrack={() => setEditTrack(track)} reload={reload} onSelect={selectTrack} />}
 
+        </>
+      )}
       {editTrack && (
         <EntityForm entity="onboarding_tracks" initial={editTrack.id ? editTrack : null} fixed={editTrack.id ? {} : { business: editTrack.business }}
           onClose={() => setEditTrack(null)} onSaved={(row) => { setEditTrack(null); reload(); if (row?.id) selectTrack(row.id); }} />
@@ -266,7 +281,7 @@ function TaskCard({ task: t, track, user, defaultOpen, onEdit, reload }) {
             <Badge tone={STATUS_TONE[t.status]}>{optionLabel(ONBOARDING_STATUS, t.status)}</Badge>
             <Badge tone={t.priority === 'alta' ? 'danger' : t.priority === 'media' ? 'warn' : ''}>Prioridade {optionLabel(PRIORITIES, t.priority).toLowerCase()}</Badge>
             <Badge tone={isLate(t) ? 'danger' : ''}>{isLate(t) ? '⚠ Atrasada · ' : '📅 '}Prazo {br(t.due_date)}</Badge>
-            <span className="muted">· {optionLabel(NOTE_AREAS, t.sector)} · Responsável: {t.responsible || '—'}{items.length ? ` · Checklist ${checked.size}/${items.length}` : ''}</span>
+            <span className="muted">· {optionLabel(NOTE_AREAS, t.sector)} · Responsável: {t.employee_id_label || t.responsible || '—'}{items.length ? ` · Checklist ${checked.size}/${items.length}` : ''}</span>
           </div>
         </div>
         <div className="row">

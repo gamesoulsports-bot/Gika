@@ -6,5 +6,16 @@ import { MODULES } from '@shared/schema.js';
 
 // Telas que usam a permissão de outro módulo (ex.: Escritório 3D usa a de Agentes de IA).
 const ACCESS = Object.fromEntries(MODULES.filter((m) => m.access).map((m) => [m.key, m.access]));
-export const can = (user, module) =>
-  user?.role === 'admin' || (user?.role === 'profissional' && module !== 'configuracoes' && user.permissions.includes(ACCESS[module] || module));
+
+/**
+ * Mesma regra do servidor: ação "ver", "cadastrar", "editar", "excluir" ou "administrar" no módulo.
+ * Aqui serve só para esconder botões; quem decide de verdade é o servidor.
+ */
+export const can = (user, module, action = 'ver') => {
+  if (user?.role === 'admin') return true;
+  if (user?.role !== 'profissional') return false;
+  const key = ACCESS[module] || module;
+  if (key === 'configuracoes') return false;
+  const acts = user.grants?.[key];
+  return !!acts && (acts.includes('administrar') || acts.includes(action));
+};

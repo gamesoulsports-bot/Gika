@@ -138,17 +138,18 @@ export async function sendWhatsApp({ to, text, template, user, student_id = null
   return { id, status: 'enviado' };
 }
 
-export async function sendEmail({ to, subject, text, user, student_id = null, lead_id = null, name = null }) {
+export async function sendEmail({ to, subject, text, user, student_id = null, lead_id = null, name = null, logText = null }) {
   const { email: e } = readConfig();
   if (!e.host || !e.user || !e.pass) throw new HttpError(400, 'O e-mail ainda não está conectado (Comunicação → Integrações).');
   const addr = String(to || '').trim();
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(addr)) throw new HttpError(400, 'E-mail inválido.', { to: 'E-mail inválido.' });
   if (!String(text || '').trim()) throw new HttpError(400, 'Escreva a mensagem.');
-  const base = { channel: 'email', direction: 'out', contact: addr, contact_name: name, subject: subject || '(sem assunto)', body: text, user_id: user?.id ?? null, student_id, lead_id };
+  // logText: o que fica salvo no histórico (ex.: convites não guardam o link de acesso).
+  const base = { channel: 'email', direction: 'out', contact: addr, contact_name: name, subject: subject || '(sem assunto)', body: logText ?? text, user_id: user?.id ?? null, student_id, lead_id };
   try {
     const info = await transportFactory(e).sendMail({ from: e.fromName ? { name: e.fromName, address: e.from || e.user } : e.from || e.user, to: addr, subject: subject || '(sem assunto)', text });
     const id = logMsg({ ...base, status: 'enviado', external_id: info?.messageId ?? null });
-    afterSend({ channel: 'email', text: `${subject ? subject + ': ' : ''}${text}`, student_id, user });
+    afterSend({ channel: 'email', text: `${subject ? subject + ': ' : ''}${logText ?? text}`, student_id, user });
     return { id, status: 'enviado' };
   } catch (err) {
     const msg = err?.code === 'EAUTH' ? 'Usuário ou senha do e-mail recusados pelo servidor.' : err?.code === 'ECONNECTION' || err?.code === 'ETIMEDOUT' ? 'Não foi possível conectar ao servidor de e-mail. Confira servidor e porta.' : `Falha ao enviar o e-mail: ${err?.message || 'erro desconhecido'}`;

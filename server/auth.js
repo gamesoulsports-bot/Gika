@@ -4,6 +4,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { db, DATA_DIR } from './db.js';
+import { MODULES } from '../shared/schema.js';
 
 // Segredo do JWT: variável de ambiente ou arquivo gerado no primeiro uso (fica fora do repositório).
 function loadSecret() {
@@ -25,17 +26,59 @@ export function validatePassword(p) {
   return null;
 }
 
+// Ações que podem ser liberadas em cada módulo. "administrar" inclui todas as outras
+// e também exportar dados do módulo.
+export const ACTIONS = ['ver', 'cadastrar', 'editar', 'excluir', 'administrar'];
+const BASIC = ['ver', 'cadastrar', 'editar', 'excluir'];
+// Telas que usam a permissão de outro módulo (ex.: Escritório 3D usa a de Agentes de IA).
+const ALIAS = Object.fromEntries(MODULES.filter((m) => m.access).map((m) => [m.key, m.access]));
+const MODULE_KEYS = new Set(MODULES.map((m) => m.key));
+
+/** Permissões por módulo: { modulo: ['ver','cadastrar',...] }. Usuários antigos (só lista de módulos) mantêm o acesso que tinham. */
+export function grantsOf(u) {
+  let g = null;
+  try { g = u.grants ? JSON.parse(u.grants) : null; } catch { g = null; }
+  if (!g || typeof g !== 'object' || Array.isArray(g)) {
+    g = {};
+    for (const m of JSON.parse(u.permissions || '[]')) g[m] = [...BASIC];
+  }
+  return g;
+}
+
+/** Limpa as permissões recebidas: só módulos e ações conhecidos; quem cadastra/edita/exclui também vê. */
+export function cleanGrants(input) {
+  const out = {};
+  if (!input || typeof input !== 'object') return out;
+  for (const [mod, acts] of Object.entries(input)) {
+    if (!MODULE_KEYS.has(mod) || mod === 'configuracoes' || ALIAS[mod] || !Array.isArray(acts)) continue;
+    let list = ACTIONS.filter((a) => acts.includes(a));
+    if (list.includes('administrar')) list = [...ACTIONS];
+    if (list.length && !list.includes('ver')) list.unshift('ver');
+    if (list.length) out[mod] = list;
+  }
+  return out;
+}
+
 export function publicUser(u) {
   if (!u) return null;
+  const grants = u.role === 'profissional' ? grantsOf(u) : {};
   return {
     id: u.id,
     name: u.name,
     email: u.email,
     role: u.role,
-    permissions: JSON.parse(u.permissions || '[]'),
+    permissions: Object.keys(grants),
+    grants,
+    access_level: u.access_level || (u.role === 'admin' ? 'admin' : 'personalizado'),
+    phone: u.phone || null,
+    job_title: u.job_title || null,
+    sector: u.sector || null,
+    employee_id: u.employee_id || null,
+    invite_pending: !!u.invite_pending,
     student_id: u.student_id,
     active: !!u.active,
     last_login_at: u.last_login_at,
+    created_at: u.created_at,
   };
 }
 
@@ -68,16 +111,27 @@ export function authenticate(req, res, next) {
   }
 }
 
-export function canAccess(user, module) {
+/** Confere se o usuário pode fazer a ação no módulo. É a regra usada em todas as rotas do servidor. */
+export function canAccess(user, module, action = 'ver') {
   if (!user) return false;
   if (user.role === 'admin') return true;
-  if (user.role === 'aluno') return false;
+  if (user.role !== 'profissional' || !user.active) return false;
   if (module === 'configuracoes') return false;
-  return user.permissions.includes(module);
+  const acts = user.grants?.[ALIAS[module] || module];
+  if (!acts) return false;
+  return acts.includes('administrar') || acts.includes(action);
 }
 
-export const requireModule = (module) => (req, res, next) =>
-  canAccess(req.user, module) ? next() : res.status(403).json({ error: 'Você não tem permissão para acessar este recurso.' });
+// Ação exigida conforme o tipo de requisição.
+const METHOD_ACTION = { GET: 'ver', HEAD: 'ver', POST: 'cadastrar', PUT: 'editar', PATCH: 'editar', DELETE: 'excluir' };
+const ACTION_LABEL = { ver: 'visualizar', cadastrar: 'cadastrar', editar: 'editar', excluir: 'excluir', administrar: 'administrar' };
+
+export const requireModule = (module, action) => (req, res, next) => {
+  const act = action || METHOD_ACTION[req.method] || 'ver';
+  if (canAccess(req.user, module, act)) return next();
+  const label = MODULES.find((m) => m.key === module)?.label || module;
+  res.status(403).json({ error: `Você não tem permissão para ${ACTION_LABEL[act]} em ${label}. Fale com a administradora.` });
+};
 
 export const requireRole = (...roles) => (req, res, next) =>
   roles.includes(req.user?.role) ? next() : res.status(403).json({ error: 'Você não tem permissão para acessar este recurso.' });

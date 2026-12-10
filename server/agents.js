@@ -261,7 +261,7 @@ export function buildTools(agent, user, ctx) {
   ];
   const writes = agent.writes || ['tarefa'];
   const enumOf = (ent, field) => (ENTITIES[ent].fields.find((f) => f.name === field)?.options || []).map((o) => o[0]);
-  if (writes.includes('tarefa') && canAccess(user, 'tarefas')) {
+  if (writes.includes('tarefa') && canAccess(user, 'tarefas', 'cadastrar')) {
     tools.push({
       name: 'criar_tarefa',
       description: 'Cria uma tarefa no módulo Tarefas do sistema. Use somente quando o usuário pedir ou aprovar a criação.',
@@ -326,7 +326,7 @@ export function buildTools(agent, user, ctx) {
       },
     });
   }
-  if (writes.includes('compromisso') && canAccess(user, 'agenda')) {
+  if (writes.includes('compromisso') && canAccess(user, 'agenda', 'cadastrar')) {
     tools.push({
       name: 'agendar_compromisso',
       description: 'Cria um compromisso na Agenda do sistema. Ele também aparece no Google Agenda de quem assinou o link do sistema (o Google atualiza a cada algumas horas). Use somente quando o usuário pedir. Antes, verifique conflitos com ver_agenda.',
@@ -358,7 +358,7 @@ export function buildTools(agent, user, ctx) {
       },
     });
   }
-  if (writes.includes('anotacao') && canAccess(user, 'operacional')) {
+  if (writes.includes('anotacao') && canAccess(user, 'operacional', 'cadastrar')) {
     tools.push({
       name: 'criar_anotacao',
       description: 'Salva uma anotação (lembrete, ideia, resumo) no painel de anotações do sistema. Use somente quando o usuário pedir.',
@@ -385,7 +385,7 @@ export function buildTools(agent, user, ctx) {
       },
     });
   }
-  if (writes.includes('mensagem') && canAccess(user, 'comunicacao')) {
+  if (writes.includes('mensagem') && canAccess(user, 'comunicacao', 'cadastrar')) {
     tools.push({
       name: 'preparar_mensagem',
       description: 'Deixa uma mensagem de WhatsApp ou e-mail pronta para o usuário revisar e enviar com um clique (não envia sozinha). Busque antes o telefone/e-mail no cadastro (leads, alunos, assinantes, equipe). Uma chamada por destinatário.',
@@ -410,7 +410,9 @@ export function buildTools(agent, user, ctx) {
     });
   }
   if (writes.includes('geral')) {
-    const writable = ents.filter((n) => n !== 'events' || canAccess(user, 'agenda'));
+    // Criar exige "cadastrar" e alterar exige "editar" no módulo do cadastro.
+    const writable = ents.filter((n) => (n !== 'events' || canAccess(user, 'agenda')) && canAccess(user, ENTITIES[n].module, 'cadastrar'));
+    const editable = ents.filter((n) => (n !== 'events' || canAccess(user, 'agenda')) && canAccess(user, ENTITIES[n].module, 'editar'));
     tools.push({
       name: 'criar_registro',
       description: 'Cria um registro em qualquer cadastro disponível (veja os campos em listar_registros). Use os nomes de campo exatos e, em campos de opção, as chaves (ex.: "pendente"). Datas AAAA-MM-DD; data e hora AAAA-MM-DDTHH:MM. Use somente quando o usuário pedir.',
@@ -432,11 +434,11 @@ export function buildTools(agent, user, ctx) {
       description: 'Altera campos de um registro existente (ex.: marcar tarefa como concluída, conta como paga, mudar etapa de um lead, completar uma anotação). Envie só os campos que mudam. Consulte antes para saber o id. Use somente quando o usuário pedir.',
       input_schema: {
         type: 'object',
-        properties: { cadastro: { type: 'string', enum: writable }, id: { type: 'integer' }, dados: { type: 'object' } },
+        properties: { cadastro: { type: 'string', enum: editable }, id: { type: 'integer' }, dados: { type: 'object' } },
         required: ['cadastro', 'id', 'dados'],
       },
       run(input) {
-        if (!writable.includes(input.cadastro)) throw new Error('Cadastro não disponível.');
+        if (!editable.includes(input.cadastro)) throw new Error('Cadastro não disponível.');
         const row = ctx.update(input.cadastro, Number(input.id), input.dados || {});
         const title = row[ENTITIES[input.cadastro].title] ?? row.title ?? `#${row.id}`;
         ctx.created.push({ kind: `${ENTITIES[input.cadastro].label.toLowerCase()} atualizado(a)`, id: row.id, title });

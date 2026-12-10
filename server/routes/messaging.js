@@ -4,7 +4,8 @@ import { HttpError } from '../errors.js';
 import * as msg from '../messaging.js';
 
 const r = express.Router();
-r.use(requireModule('comunicacao'));
+// Marcar como lida conta como visualizar; enviar mensagem exige cadastrar.
+r.use((req, res, next) => requireModule('comunicacao', req.path === '/read' ? 'ver' : undefined)(req, res, next));
 
 r.get('/status', (req, res) => {
   const s = msg.status();

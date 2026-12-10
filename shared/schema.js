@@ -25,7 +25,7 @@ export const MODULES = [
   { key: 'agentes', label: 'Agentes de IA', path: '/agentes', group: 'escritorio' },
   { key: 'escritorio_3d', label: 'Escritório 3D', path: '/escritorio-3d', group: 'escritorio', access: 'agentes', menu: false },
   { key: 'tarefas', label: 'Checklists', path: '/tarefas', group: 'escritorio' },
-  { key: 'onboarding', label: 'Onboarding', path: '/onboarding', group: 'escritorio' },
+  { key: 'onboarding', label: 'Onboarding de Tarefas', path: '/onboarding', group: 'escritorio' },
   { key: 'reunioes', label: 'Reuniões', path: '/reunioes', group: 'escritorio' },
   { key: 'agenda', label: 'Agenda', path: '/agenda', group: 'escritorio' },
   { key: 'marketing', label: 'Marketing', path: '/marketing', group: 'escritorio' },
@@ -57,6 +57,7 @@ export const MODULES = [
   { key: 'gamesoul', label: 'Painel Game Soul', path: '/gamesoul', group: 'gamesoul' },
   { key: 'gs_pedidos', label: 'Pedidos', path: '/gamesoul-pedidos', group: 'gamesoul' },
   { key: 'gs_produtos', label: 'Produtos e estoque', path: '/gamesoul-produtos', group: 'gamesoul' },
+  { key: 'usuarios', label: 'Painel administrativo', path: '/admin', group: 'sistema', access: 'configuracoes' },
   { key: 'configuracoes', label: 'Configurações', path: '/configuracoes', group: 'sistema' },
 ];
 
@@ -76,6 +77,34 @@ export const SYSTEM_PAGES = [
 export const ONBOARDING_STAGES = [['1', '1. Boas-vindas'], ['2', '2. Conhecer o sistema'], ['3', '3. Rotinas e tarefas'], ['4', '4. Autonomia']];
 export const ONBOARDING_STATUS = [['pendente', 'A fazer'], ['andamento', 'Em andamento'], ['aguardando', 'Aguardando confirmação'], ['concluida', 'Concluída']];
 export const PRIORITIES = [['alta', 'Alta'], ['media', 'Média'], ['baixa', 'Baixa']];
+
+// ---- Funcionários reais (pessoas da equipe; não confundir com os agentes de IA) ----
+export const SECTORS = [
+  ['gestao', 'Gestão'], ['financeiro', 'Financeiro'], ['marketing', 'Marketing'], ['comercial', 'Comercial'],
+  ['operacional', 'Operacional'], ['atendimento', 'Atendimento'], ['tecnologia', 'Tecnologia'], ['produto', 'Produto'], ['pessoas', 'Pessoas'],
+];
+export const EMPLOYEE_STATUS = [['integracao', 'Em integração'], ['ativo', 'Ativo'], ['afastado', 'Afastado'], ['desligado', 'Desligado']];
+export const CONTRACT_KINDS = [['clt', 'CLT'], ['pj', 'PJ'], ['estagio', 'Estágio'], ['freelancer', 'Freelancer'], ['socio', 'Sócio(a)']];
+/** Etapas da integração de cada funcionário (Onboarding de Equipe). */
+export const TEAM_STEPS = [
+  ['documentos', 'Contrato e documentos'],
+  ['acesso', 'Acesso ao sistema criado'],
+  ['cultura', 'Apresentação da cultura e das empresas'],
+  ['funcao', 'Função, responsabilidades e metas explicadas'],
+  ['trilha', 'Trilha de tarefas iniciada'],
+  ['acompanhamento', 'Acompanhamento da 1ª semana'],
+  ['avaliacao', 'Avaliação de 30 dias'],
+];
+/** Níveis de acesso prontos; "personalizado" é montado módulo a módulo. */
+export const ACCESS_LEVELS = [
+  ['admin', 'Administrador', 'Acesso total, inclusive ao Painel administrativo e às Configurações.'],
+  ['gestor', 'Gestor', 'Visualiza, cadastra, edita, exclui e administra os módulos escolhidos.'],
+  ['colaborador', 'Colaborador', 'Visualiza, cadastra e edita nos módulos escolhidos. Não exclui.'],
+  ['leitura', 'Somente leitura', 'Só visualiza os módulos escolhidos.'],
+  ['personalizado', 'Personalizado', 'Você escolhe cada ação em cada módulo.'],
+];
+export const PERMISSION_ACTIONS = [['ver', 'Visualizar'], ['cadastrar', 'Cadastrar'], ['editar', 'Editar'], ['excluir', 'Excluir'], ['administrar', 'Administrar']];
+export const LEVEL_ACTIONS = { gestor: ['ver', 'cadastrar', 'editar', 'excluir', 'administrar'], colaborador: ['ver', 'cadastrar', 'editar'], leitura: ['ver'] };
 
 export const BUSINESSES = [
   ['grupo', 'Grupo / Ecossistema'],
@@ -464,12 +493,33 @@ export const ENTITIES = {
     ],
   },
   // ---------------- Onboarding de colaboradores (por empresa) ----------------
+  employees: {
+    label: 'Funcionário', plural: 'Funcionários', module: 'onboarding', title: 'name', order: 'name',
+    fields: [
+      BUSINESS('grupo'),
+      { name: 'name', label: 'Nome completo', type: 'text', required: true, list: true },
+      { name: 'email', label: 'E-mail', type: 'email', list: true },
+      { name: 'phone', label: 'Telefone', type: 'phone', list: true },
+      { name: 'job_title', label: 'Cargo', type: 'text', required: true, list: true },
+      { name: 'sector', label: 'Setor', type: 'select', options: SECTORS, default: 'operacional', required: true, list: true, filter: true },
+      { name: 'specialty', label: 'Especialidade', type: 'text' },
+      { name: 'responsibilities', label: 'Responsabilidades (uma por linha)', type: 'json' },
+      { name: 'projects', label: 'Projetos em que atua (um por linha)', type: 'json' },
+      { name: 'manager', label: 'Gestor(a) direto(a)', type: 'text', list: true },
+      { name: 'contract', label: 'Vínculo', type: 'select', options: CONTRACT_KINDS, default: 'clt', list: true },
+      { name: 'start_date', label: 'Data de entrada', type: 'date', default: 'today', list: true },
+      { name: 'status', label: 'Situação', type: 'select', options: EMPLOYEE_STATUS, default: 'integracao', required: true, list: true, filter: true },
+      { name: 'steps_done', label: 'Etapas da integração concluídas', type: 'json' },
+      { name: 'notes', label: 'Observações', type: 'textarea' },
+    ],
+  },
   onboarding_tracks: {
     label: 'Trilha de onboarding', plural: 'Trilhas de onboarding', module: 'onboarding', title: 'name', order: 'id',
     fields: [
       BUSINESS('gika'),
       { name: 'name', label: 'Função / cargo', type: 'text', required: true, list: true },
       { name: 'collaborator', label: 'Colaborador(a)', type: 'text', list: true },
+      { name: 'employee_id', label: 'Funcionário (cadastro)', type: 'ref', ref: 'employees' },
       { name: 'sector', label: 'Setor principal', type: 'select', options: NOTE_AREAS, default: 'operacional', list: true },
       { name: 'mentor', label: 'Responsável pelo acompanhamento', type: 'text', default: 'Gika', list: true },
       { name: 'start_date', label: 'Data de início', type: 'date', list: true },
@@ -495,6 +545,7 @@ export const ENTITIES = {
       { name: 'due_date', label: 'Prazo', type: 'date', list: true },
       { name: 'priority', label: 'Prioridade', type: 'select', options: PRIORITIES, default: 'media', list: true, filter: true },
       { name: 'responsible', label: 'Responsável', type: 'text', list: true },
+      { name: 'employee_id', label: 'Responsável (funcionário)', type: 'ref', ref: 'employees', list: true, filter: true },
       { name: 'status', label: 'Situação', type: 'select', options: ONBOARDING_STATUS, default: 'pendente', required: true, list: true, filter: true },
       { name: 'confirmed_by', label: 'Conclusão confirmada por', type: 'text' },
       { name: 'confirmed_at', label: 'Confirmada em', type: 'datetime' },

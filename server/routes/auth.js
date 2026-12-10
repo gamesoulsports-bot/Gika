@@ -1,6 +1,7 @@
 import express from 'express';
 import { db, audit, getSettings } from '../db.js';
 import { HttpError } from '../crud.js';
+import { readLink, useLink } from '../accounts.js';
 import {
   authenticate, checkPassword, hashPassword, validatePassword, publicUser, setSession, clearSession, loginRateLimit,
 } from '../auth.js';
@@ -30,13 +31,32 @@ r.post('/setup', (req, res) => {
 r.post('/login', loginRateLimit, (req, res) => {
   const { email, password } = req.body || {};
   const user = db.prepare('SELECT * FROM users WHERE email = ?').get(String(email || '').trim().toLowerCase());
-  if (!user || !user.active || !checkPassword(String(password || ''), user.password_hash)) {
+  if (user?.invite_pending) {
+    req.loginAttempt.fail();
+    throw new HttpError(401, 'Seu acesso ainda não foi ativado. Crie sua senha pelo link do convite que você recebeu.');
+  }
+  if (!user || !checkPassword(String(password || ''), user.password_hash)) {
     req.loginAttempt.fail();
     throw new HttpError(401, 'E-mail ou senha incorretos.');
   }
+  // Só diz que está bloqueado para quem acertou a senha.
+  if (!user.active) throw new HttpError(403, 'Seu acesso está bloqueado. Fale com a administradora.');
   if (user.role === 'aluno' && getSettings().student_area_enabled !== 'true') {
     throw new HttpError(403, 'A área do aluno ainda não está habilitada.');
   }
+  req.loginAttempt.ok();
+  db.prepare(`UPDATE users SET last_login_at = datetime('now') WHERE id = ?`).run(user.id);
+  setSession(res, user);
+  res.json(publicUser(user));
+});
+
+// Convite / nova senha: a pessoa abre o link, vê o nome e o e-mail e cria a senha.
+r.get('/link/:token', (req, res) => {
+  const { user, row } = readLink(req.params.token);
+  res.json({ name: user.name, email: user.email, kind: row.kind, expires_at: row.expires_at });
+});
+r.post('/link/:token', loginRateLimit, (req, res) => {
+  const user = useLink(req.params.token, req.body?.password);
   req.loginAttempt.ok();
   db.prepare(`UPDATE users SET last_login_at = datetime('now') WHERE id = ?`).run(user.id);
   setSession(res, user);

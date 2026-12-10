@@ -5,7 +5,9 @@ import multer from 'multer';
 import Database from 'better-sqlite3';
 import { db, audit, getSettings, setSetting, DEFAULT_SETTINGS, backupNow, BACKUP_DIR, DB_PATH, openDb, closeDb } from '../db.js';
 import { HttpError } from '../crud.js';
-import { requireRole, hashPassword, validatePassword, publicUser } from '../auth.js';
+import { requireRole, publicUser } from '../auth.js';
+import { create } from '../crud.js';
+import { adminCount, cleanAccount, createLink, emailLink, listAccounts, unusablePassword } from '../accounts.js';
 import { MODULES, ENTITIES } from '../../shared/schema.js';
 import { exportRows, toXlsx } from '../spreadsheet.js';
 import { importEscritorio, DEFAULT_SOURCE } from '../importers/escritorio.js';
@@ -15,76 +17,96 @@ import { aiStatus } from '../agents.js';
 const r = express.Router();
 r.use(requireRole('admin'));
 
-// ---------- Usuários ----------
-const MODULE_KEYS = MODULES.map((m) => m.key).filter((k) => k !== 'configuracoes');
+// ---------- Usuários (funcionários com acesso ao sistema) ----------
+const baseUrl = (req) => `${req.protocol}://${req.get('host')}`;
+const one = (id) => db.prepare('SELECT * FROM users WHERE id = ?').get(id);
 
-function cleanUser(body, isNew) {
-  const out = {};
-  const errors = {};
-  if (isNew || 'name' in body) {
-    out.name = String(body.name || '').trim();
-    if (!out.name) errors.name = 'Informe o nome.';
-  }
-  if (isNew || 'email' in body) {
-    out.email = String(body.email || '').trim().toLowerCase();
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(out.email)) errors.email = 'E-mail inválido.';
-  }
-  if (isNew || 'role' in body) {
-    out.role = body.role;
-    if (!['admin', 'profissional', 'aluno'].includes(out.role)) errors.role = 'Perfil inválido.';
-  }
-  if ('permissions' in body) out.permissions = JSON.stringify((body.permissions || []).filter((p) => MODULE_KEYS.includes(p)));
-  if ('student_id' in body) out.student_id = body.student_id ? Number(body.student_id) : null;
-  if ('active' in body) out.active = body.active ? 1 : 0;
-  if (body.password || isNew) {
-    const err = validatePassword(body.password);
-    if (err) errors.password = err;
-    else out.password_hash = hashPassword(body.password);
-  }
-  if ((out.role ?? body.role) === 'aluno' && !(out.student_id ?? body.student_id)) errors.student_id = 'Vincule o usuário a um aluno.';
-  if (Object.keys(errors).length) throw new HttpError(400, 'Verifique os campos destacados.', errors);
-  return out;
-}
+r.get('/users', (req, res) => res.json(listAccounts()));
 
-r.get('/users', (req, res) => {
-  res.json(
-    db.prepare('SELECT u.*, s.full_name student_name FROM users u LEFT JOIN students s ON s.id = u.student_id ORDER BY u.name').all().map((u) => ({ ...publicUser(u), student_name: u.student_name }))
-  );
-});
-r.post('/users', (req, res) => {
-  const data = cleanUser(req.body || {}, true);
+// Adicionar funcionário: cria (ou vincula) o cadastro do funcionário e o usuário dele.
+// mode "senha": a administradora define a senha inicial; mode "convite": a pessoa cria a senha pelo link.
+r.post('/users', async (req, res) => {
+  const body = req.body || {};
+  const mode = body.mode === 'convite' || (!body.mode && !body.password) ? 'convite' : 'senha';
+  if (mode === 'senha' && !body.password) throw new HttpError(400, 'Defina a senha inicial ou escolha enviar um convite.', { password: 'Informe a senha inicial.' });
+  const data = cleanAccount({ ...(body.permissions ? {} : { grants: {} }), ...body, password: mode === 'senha' ? body.password : undefined }, { isNew: true });
   if (db.prepare('SELECT 1 FROM users WHERE email = ?').get(data.email)) throw new HttpError(400, 'Já existe um usuário com este e-mail.', { email: 'E-mail já cadastrado.' });
-  const cols = Object.keys(data);
-  const info = db.prepare(`INSERT INTO users (${cols.join(',')}) VALUES (${cols.map(() => '?').join(',')})`).run(...cols.map((c) => data[c]));
-  audit({ user: req.user, entity: 'users', entityId: info.lastInsertRowid, action: 'create', summary: `Usuário ${data.email} criado (${data.role})` });
-  res.status(201).json(publicUser(db.prepare('SELECT * FROM users WHERE id = ?').get(info.lastInsertRowid)));
+  const created = db.transaction(() => {
+    // Cria o cadastro do funcionário quando ele ainda não existe.
+    if (!data.employee_id && body.employee && data.role !== 'aluno') {
+      const emp = create('employees', {
+        business: body.employee.business || 'grupo', name: data.name, email: data.email, phone: data.phone, job_title: data.job_title || 'A definir',
+        sector: data.sector || 'operacional', start_date: body.employee.start_date || undefined, manager: body.employee.manager, contract: body.employee.contract,
+        steps_done: ['acesso'],
+      }, req.user);
+      data.employee_id = emp.id;
+    }
+    // Funcionário que já existia: a etapa "Acesso ao sistema criado" da integração fica marcada.
+    else if (data.employee_id) {
+      const emp = db.prepare('SELECT steps_done FROM employees WHERE id = ?').get(data.employee_id);
+      let steps = [];
+      try { steps = JSON.parse(emp?.steps_done || '[]'); } catch {}
+      if (!steps.includes('acesso')) db.prepare(`UPDATE employees SET steps_done = ?, updated_at = datetime('now') WHERE id = ?`).run(JSON.stringify([...steps, 'acesso']), data.employee_id);
+    }
+    if (mode === 'convite') {
+      data.password_hash = unusablePassword();
+      data.invite_pending = 1;
+    }
+    const cols = Object.keys(data);
+    const info = db.prepare(`INSERT INTO users (${cols.join(',')}) VALUES (${cols.map(() => '?').join(',')})`).run(...cols.map((c) => data[c]));
+    audit({ user: req.user, entity: 'users', entityId: info.lastInsertRowid, action: 'create', summary: `Acesso criado para ${data.email} (${data.access_level || data.role}${mode === 'convite' ? ', por convite' : ''})` });
+    return one(info.lastInsertRowid);
+  })();
+  let invite = null;
+  if (mode === 'convite') {
+    const link = createLink(created.id, 'convite', baseUrl(req));
+    invite = { ...link, ...(body.send_email === false ? { emailed: false } : await emailLink(created, link, req.user)) };
+  }
+  res.status(201).json({ ...publicUser(created), user: publicUser(created), invite });
 });
+
 r.put('/users/:id', (req, res) => {
   const id = Number(req.params.id);
-  const before = db.prepare('SELECT * FROM users WHERE id = ?').get(id);
+  const before = one(id);
   if (!before) throw new HttpError(404, 'Usuário não encontrado.');
   const body = { ...req.body };
   if (!body.password) delete body.password;
-  const data = cleanUser({ role: before.role, student_id: before.student_id, ...body }, false);
-  if (id === req.user.id && (data.role && data.role !== 'admin' || data.active === 0)) throw new HttpError(400, 'Você não pode remover seu próprio acesso de administrador.');
+  const data = cleanAccount(body, { before });
   if (data.email && db.prepare('SELECT 1 FROM users WHERE email = ? AND id <> ?').get(data.email, id)) throw new HttpError(400, 'E-mail já cadastrado.', { email: 'E-mail já cadastrado.' });
-  // Alterar senha, perfil ou desativar encerra as sessões abertas do usuário.
-  const revoke = data.password_hash || (data.role && data.role !== before.role) || data.active === 0 || data.permissions;
+  const losesAdmin = before.role === 'admin' && ((data.role && data.role !== 'admin') || data.active === 0);
+  if (id === req.user.id && losesAdmin) throw new HttpError(400, 'Você não pode remover nem bloquear o seu próprio acesso de administradora.');
+  if (losesAdmin && adminCount() <= 1) throw new HttpError(400, 'O sistema precisa de pelo menos um administrador ativo.');
+  // Mudar senha, perfil, permissões ou bloquear encerra as sessões abertas do usuário na hora.
+  const revoke = data.password_hash || (data.role && data.role !== before.role) || data.active === 0 || data.grants !== undefined && data.grants !== before.grants || data.access_level && data.access_level !== before.access_level;
   const cols = Object.keys(data);
-  db.prepare(`UPDATE users SET ${cols.map((c) => `${c} = ?`).join(', ')}${revoke ? ', token_version = token_version + 1' : ''}, updated_at = datetime('now') WHERE id = ?`).run(
-    ...cols.map((c) => data[c]),
-    id
-  );
-  audit({ user: req.user, entity: 'users', entityId: id, action: 'update', summary: `Usuário ${before.email} alterado: ${cols.map((c) => (c === 'password_hash' ? 'senha' : c)).join(', ')}` });
-  res.json(publicUser(db.prepare('SELECT * FROM users WHERE id = ?').get(id)));
+  if (cols.length) {
+    db.prepare(`UPDATE users SET ${cols.map((c) => `${c} = ?`).join(', ')}${revoke ? ', token_version = token_version + 1' : ''}, updated_at = datetime('now') WHERE id = ?`).run(...cols.map((c) => data[c]), id);
+  }
+  const what = cols.map((c) => ({ password_hash: 'senha', grants: 'permissões', permissions: null, access_level: 'nível de acesso', active: data.active ? 'acesso reativado' : 'acesso bloqueado' }[c] ?? c)).filter(Boolean);
+  audit({ user: req.user, entity: 'users', entityId: id, action: 'update', summary: `Usuário ${before.email} alterado: ${what.join(', ')}` });
+  res.json(publicUser(one(id)));
 });
+
+// Novo link: convite (se ainda não aceitou) ou redefinição de senha. A administradora nunca vê a senha da pessoa.
+r.post('/users/:id/link', async (req, res) => {
+  const u = one(Number(req.params.id));
+  if (!u) throw new HttpError(404, 'Usuário não encontrado.');
+  if (!u.active) throw new HttpError(400, 'Reative o acesso antes de enviar um link.');
+  const link = createLink(u.id, u.invite_pending ? 'convite' : 'senha', baseUrl(req));
+  const mail = req.body?.send_email === false ? { emailed: false } : await emailLink(u, link, req.user);
+  audit({ user: req.user, entity: 'users', entityId: u.id, action: 'update', summary: `${link.kind === 'convite' ? 'Convite' : 'Link de nova senha'} gerado para ${u.email}${mail.emailed ? ' e enviado por e-mail' : ''}` });
+  res.json({ ...link, ...mail });
+});
+
+// Remover acesso: apaga o usuário (o cadastro do funcionário continua no Onboarding).
 r.delete('/users/:id', (req, res) => {
   const id = Number(req.params.id);
-  if (id === req.user.id) throw new HttpError(400, 'Você não pode excluir o próprio usuário.');
-  const u = db.prepare('SELECT * FROM users WHERE id = ?').get(id);
+  if (id === req.user.id) throw new HttpError(400, 'Você não pode remover o próprio acesso.');
+  const u = one(id);
   if (!u) throw new HttpError(404, 'Usuário não encontrado.');
+  if (u.role === 'admin' && u.active && adminCount() <= 1) throw new HttpError(400, 'O sistema precisa de pelo menos um administrador ativo.');
   db.prepare('DELETE FROM users WHERE id = ?').run(id);
-  audit({ user: req.user, entity: 'users', entityId: id, action: 'delete', summary: `Usuário ${u.email} excluído` });
+  audit({ user: req.user, entity: 'users', entityId: id, action: 'delete', summary: `Acesso de ${u.email} removido` });
   res.status(204).end();
 });
 

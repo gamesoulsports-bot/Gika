@@ -2,16 +2,21 @@ import { useState } from 'react';
 import { ENTITIES } from '@shared/schema.js';
 import { api, qs } from '../api.js';
 import { Modal, Tabs, invalidateRefs, useToast } from './ui.jsx';
+import { can, useAuth } from '../auth.js';
 
 /** Botões de exportar e importar planilha para qualquer cadastro. */
-export function SheetTools({ entity, query = {}, fixed = {}, onImported, canImport = true }) {
+export function SheetTools({ entity, query = {}, fixed = {}, onImported, canImport = true, canExport = true }) {
+  const { user } = useAuth() || {};
+  const mod = ENTITIES[entity]?.module;
+  canExport = canExport && can(user, mod, 'administrar');
+  canImport = canImport && can(user, mod, 'cadastrar');
   const [open, setOpen] = useState(false);
   const [menu, setMenu] = useState(false);
   const clean = Object.fromEntries(Object.entries(query).filter(([, v]) => v !== '' && v != null));
   const href = (format) => `/api/data/${entity}/export?${qs({ ...clean, format })}`;
   return (
     <>
-      <div className="dropdown">
+      {canExport && <div className="dropdown">
         <button className="btn" onClick={() => setMenu((m) => !m)} onBlur={() => setTimeout(() => setMenu(false), 200)}>Exportar ▾</button>
         {menu && (
           <div className="dropdown-menu">
@@ -19,7 +24,7 @@ export function SheetTools({ entity, query = {}, fixed = {}, onImported, canImpo
             <a href={href('csv')}>CSV</a>
           </div>
         )}
-      </div>
+      </div>}
       {canImport && <button className="btn" onClick={() => setOpen(true)}>Importar / colar</button>}
       {open && <ImportModal entity={entity} fixed={fixed} onClose={() => setOpen(false)} onDone={() => { setOpen(false); invalidateRefs(entity); onImported?.(); }} />}
     </>

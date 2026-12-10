@@ -6,7 +6,8 @@ import { BUSINESSES } from '../../shared/schema.js';
 import { newToken, normalizeFeedUrl, syncFeed, removeFeed } from '../calendar.js';
 
 const r = express.Router();
-r.use(requireModule('agenda'));
+// O link pessoal da agenda (token) é do próprio usuário: basta visualizar a agenda.
+r.use((req, res, next) => requireModule('agenda', req.path === '/token' ? 'ver' : undefined)(req, res, next));
 
 const feedUrl = (req, token) => (token ? `${req.protocol}://${req.get('host')}/api/calendar/feed/${token}.ics` : null);
 const maskUrl = (u) => {

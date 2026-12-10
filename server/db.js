@@ -111,6 +111,25 @@ function migrate() {
     CREATE INDEX IF NOT EXISTS idx_agent_messages_chat ON agent_messages(chat_id);
     CREATE INDEX IF NOT EXISTS idx_agent_chats_user ON agent_chats(user_id, agent);
   `);
+  // Usuários: dados do funcionário, nível de acesso, permissões por ação e convite pendente.
+  {
+    const have = new Set(db.prepare('PRAGMA table_info(users)').all().map((c) => c.name));
+    const cols = { phone: 'TEXT', job_title: 'TEXT', sector: 'TEXT', access_level: 'TEXT', grants: 'TEXT', employee_id: 'INTEGER', invite_pending: 'INTEGER NOT NULL DEFAULT 0' };
+    for (const [c, t] of Object.entries(cols)) if (!have.has(c)) db.exec(`ALTER TABLE users ADD COLUMN ${c} ${t}`);
+  }
+  // Links de convite e de redefinição de senha (só o hash do código fica salvo).
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS user_tokens (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      kind TEXT NOT NULL CHECK (kind IN ('convite','senha')),
+      token_hash TEXT NOT NULL UNIQUE,
+      expires_at TEXT NOT NULL,
+      used_at TEXT,
+      created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+    CREATE INDEX IF NOT EXISTS idx_user_tokens_user ON user_tokens(user_id);
+  `);
   // Documentos separados por empresa (os ligados a aluno são da Gika; os demais, do Grupo).
   if (!db.prepare('PRAGMA table_info(documents)').all().some((c) => c.name === 'business')) {
     db.exec(`ALTER TABLE documents ADD COLUMN business TEXT NOT NULL DEFAULT 'grupo'`);

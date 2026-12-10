@@ -32,6 +32,9 @@ const vs = (a, b, invert) => {
 
 /** Lista de contas em aberto (a receber ou a pagar) com baixa, edição e exclusão. */
 function OpenList({ title, kind, block, today, onPaid, onEdit, onDelete, showBiz }) {
+  const { user } = useAuth();
+  const canEdit = can(user, 'financeiro', 'editar');
+  const canDel = can(user, 'financeiro', 'excluir');
   return (
     <div className="card">
       <div className="card-head">
@@ -52,9 +55,9 @@ function OpenList({ title, kind, block, today, onPaid, onEdit, onDelete, showBiz
                   </td>
                   <td className="right" style={{ whiteSpace: 'nowrap' }}>{money(x.amount)}</td>
                   <td className="actions" style={{ whiteSpace: 'nowrap' }}>
-                    <button className="btn sm" onClick={() => onPaid(x)}>{kind === 'receita' ? 'Recebido' : 'Pago'}</button>
-                    <button className="btn sm ghost" title="Editar" onClick={() => onEdit(x.id)}>✎</button>
-                    <button className="btn sm ghost danger" title="Excluir" aria-label="Excluir" onClick={() => onDelete(x)}><TrashIcon /></button>
+                    {canEdit && <button className="btn sm" onClick={() => onPaid(x)}>{kind === 'receita' ? 'Recebido' : 'Pago'}</button>}
+                    {canEdit && <button className="btn sm ghost" title="Editar" onClick={() => onEdit(x.id)}>✎</button>}
+                    {canDel && <button className="btn sm ghost danger" title="Excluir" aria-label="Excluir" onClick={() => onDelete(x)}><TrashIcon /></button>}
                   </td>
                 </tr>
               );
@@ -219,6 +222,10 @@ const KIND_OPTS = [['receita', 'Receita'], ['despesa', 'Despesa']];
 /** Lançamentos do mês: filtros rápidos, totais, adicionar rápido, baixa em lote. */
 function Ledger({ month, business, rk, onChanged }) {
   const toast = useToast();
+  const { user } = useAuth();
+  const canAdd = can(user, 'financeiro', 'cadastrar');
+  const canEdit = can(user, 'financeiro', 'editar');
+  const canDel = can(user, 'financeiro', 'excluir');
   const [show, setShow] = useState('todos');
   const [q, setQ] = useState('');
   const [cat, setCat] = useState('');
@@ -259,7 +266,7 @@ function Ledger({ month, business, rk, onChanged }) {
 
   return (
     <div className="stack">
-      <div className="card ledger-quick">
+      {canAdd && <div className="card ledger-quick">
         <form className="ledger-add" onSubmit={add}>
           <div className="seg">
             {KIND_OPTS.map(([k, l]) => <button type="button" key={k} className={quick.kind === k ? `on ${k}` : ''} onClick={() => setQuick({ ...quick, kind: k, category: k === 'receita' ? 'servicos' : 'outros' })}>{l}</button>)}
@@ -271,7 +278,7 @@ function Ledger({ month, business, rk, onChanged }) {
           <label className="check small" title="Vira sozinho para o mês seguinte"><input type="checkbox" checked={quick.recurring} onChange={(e) => setQuick({ ...quick, recurring: e.target.checked })} /> Todo mês</label>
           <button className="btn primary" type="submit">Adicionar</button>
         </form>
-      </div>
+      </div>}
       <Loading state={state}>
         {(all) => {
           const term = q.trim().toLowerCase();
@@ -299,9 +306,9 @@ function Ledger({ month, business, rk, onChanged }) {
                   <select value={cat} onChange={(e) => setCat(e.target.value)} style={{ width: 'auto' }}><option value="">Todas as categorias</option>{CATS.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>
                 </div>
                 <div className="row" style={{ gap: 6 }}>
-                  <RecurringButton month={month} onDone={reload} />
+                  {canAdd && <RecurringButton month={month} onDone={reload} />}
                   <SheetTools entity="finance_entries" query={query} fixed={business ? { business } : {}} onImported={reload} />
-                  <button className="btn" onClick={() => setEditing({ business: business || 'grupo', due_date: `${month}-01` })}>+ Completo</button>
+                  {canAdd && <button className="btn" onClick={() => setEditing({ business: business || 'grupo', due_date: `${month}-01` })}>+ Completo</button>}
                 </div>
               </div>
               <div className="ledger-totals">
@@ -316,8 +323,8 @@ function Ledger({ month, business, rk, onChanged }) {
                 <div className="ledger-bulk">
                   <strong>{picked.length} selecionado(s)</strong>
                   <span>{money(sum(picked, 'receita') - sum(picked, 'despesa'))}</span>
-                  <button className="btn sm primary" onClick={() => bulk('pay', picked.filter((r) => !r.paid))} disabled={!picked.some((r) => !r.paid)}>Dar baixa (pago/recebido)</button>
-                  <button className="btn sm ghost danger" onClick={() => bulk('del', picked)}>Excluir</button>
+                  {canEdit && <button className="btn sm primary" onClick={() => bulk('pay', picked.filter((r) => !r.paid))} disabled={!picked.some((r) => !r.paid)}>Dar baixa (pago/recebido)</button>}
+                  {canDel && <button className="btn sm ghost danger" onClick={() => bulk('del', picked)}>Excluir</button>}
                   <button className="btn sm ghost" onClick={() => setSel(new Set())}>Limpar seleção</button>
                 </div>
               )}
@@ -349,16 +356,16 @@ function Ledger({ month, business, rk, onChanged }) {
                             <td className={`right ${rec ? 'money-pos' : 'money-neg'}`} style={{ whiteSpace: 'nowrap', fontWeight: 600 }}>{rec ? '+' : '−'} {money(r.amount)}</td>
                             <td style={{ whiteSpace: 'nowrap' }}>
                               {r.paid ? (
-                                <button className="status ok" title="Clique para desfazer a baixa" onClick={() => window.confirm('Desfazer a baixa deste lançamento?') && setPaid(r, false)}>✓ {rec ? 'Recebido' : 'Pago'}{r.paid_date ? ` ${br(r.paid_date).slice(0, 5)}` : ''}</button>
+                                <button className="status ok" title="Clique para desfazer a baixa" disabled={!canEdit} onClick={() => window.confirm('Desfazer a baixa deste lançamento?') && setPaid(r, false)}>✓ {rec ? 'Recebido' : 'Pago'}{r.paid_date ? ` ${br(r.paid_date).slice(0, 5)}` : ''}</button>
                               ) : (
-                                <button className={`status ${isLate ? 'late' : isToday ? 'today' : 'open'}`} title="Clique para dar baixa" onClick={() => setPaid(r, true)}>
-                                  {isLate ? 'Atrasado' : isToday ? 'Vence hoje' : rec ? 'A receber' : 'A pagar'} · dar baixa
+                                <button className={`status ${isLate ? 'late' : isToday ? 'today' : 'open'}`} title="Clique para dar baixa" disabled={!canEdit} onClick={() => setPaid(r, true)}>
+                                  {isLate ? 'Atrasado' : isToday ? 'Vence hoje' : rec ? 'A receber' : 'A pagar'}{canEdit ? ' · dar baixa' : ''}
                                 </button>
                               )}
                             </td>
                             <td className="actions" style={{ whiteSpace: 'nowrap' }}>
-                              <button className="btn sm ghost" title="Editar" onClick={() => setEditing(r)}>✎</button>
-                              <button className="btn sm ghost danger" title="Excluir" aria-label="Excluir" onClick={() => del(r)}><TrashIcon /></button>
+                              {canEdit && <button className="btn sm ghost" title="Editar" onClick={() => setEditing(r)}>✎</button>}
+                              {canDel && <button className="btn sm ghost danger" title="Excluir" aria-label="Excluir" onClick={() => del(r)}><TrashIcon /></button>}
                             </td>
                           </tr>
                         );

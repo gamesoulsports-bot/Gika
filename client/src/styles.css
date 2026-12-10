@@ -802,3 +802,37 @@ table.table { width: 100%; border-collapse: collapse; }
 @media (max-width: 900px) { .o3-room { top: 64px; left: 8px; right: 8px; width: auto; bottom: 96px; } }
 .o3-btn.o3-ai-off { background: #111; color: #e8c547; border-color: #111; animation: o3pulse 2s ease-in-out infinite; }
 @keyframes o3pulse { 0%, 100% { box-shadow: 0 0 0 0 rgba(232,197,71,.6); } 50% { box-shadow: 0 0 0 6px rgba(232,197,71,0); } }
+
+/* ---------- Painel administrativo e cadastro de funcionários ---------- */
+.adm-add { background: #111; color: #f5d76e; border-color: #111; font-weight: 700; box-shadow: 0 0 0 3px rgba(232,197,71,.35); }
+.adm-add:hover { background: #222; }
+.adm-h { margin: 0 0 8px; font-size: 14px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); }
+.adm-choice { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 10px; }
+.adm-opt { display: flex; gap: 10px; align-items: flex-start; border: 1px solid var(--border); border-radius: 12px; padding: 12px; cursor: pointer; background: var(--surface); }
+.adm-opt.on { border-color: #111; background: #fff8d6; }
+.adm-levels { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; }
+.adm-level { text-align: left; border: 1px solid var(--border); background: var(--surface); border-radius: 12px; padding: 10px 12px; cursor: pointer; font: inherit; display: flex; flex-direction: column; gap: 3px; color: inherit; }
+.adm-level span { font-size: 12px; color: var(--muted); }
+.adm-level.on { border-color: #111; background: #111; color: #fff; }
+.adm-level.on span { color: #e8d9a0; }
+.perm-matrix { max-height: 380px; overflow: auto; border: 1px solid var(--border); border-radius: 10px; }
+.perm-matrix .table th { position: sticky; top: 0; background: var(--surface); z-index: 1; }
+.perm-matrix .perm-group td { background: #fff8d6; }
+.perm-matrix .perm-group td strong { margin-right: 10px; }
+.perm-overview td.pm-on { font-weight: 700; text-align: center; background: #fffbe6; }
+.perm-overview td.pm-off { color: var(--muted); text-align: center; }
+.perm-overview td.pm-all { text-align: center; background: #111; color: #f5d76e; font-weight: 700; font-size: 11px; }
+.alert.ok { background: var(--ok-soft); color: var(--ok); border-color: transparent; }
+
+/* ---------- Equipe no Onboarding ---------- */
+.team-card { cursor: pointer; gap: 8px; transition: transform .1s, box-shadow .1s; }
+.team-card:hover { transform: translateY(-2px); box-shadow: 0 6px 18px rgba(0,0,0,.08); }
+.team-avatar { width: 42px; height: 42px; border-radius: 50%; background: #111; color: #f5d76e; display: grid; place-items: center; font-weight: 800; flex-shrink: 0; }
+.team-head { display: flex; gap: 10px; align-items: center; }
+.team-steps { display: grid; gap: 6px; }
+.team-steps label { display: flex; gap: 8px; align-items: center; padding: 8px 10px; border: 1px solid var(--border); border-radius: 10px; cursor: pointer; }
+.team-steps label.done { background: var(--ok-soft); border-color: transparent; }
+.chips { display: flex; flex-wrap: wrap; gap: 4px; }
+.chip-soft { background: #f3efdf; border-radius: 999px; padding: 2px 8px; font-size: 12px; }
+.adm-opt input, .check.adm-opt input { width: auto; flex: none; margin-top: 3px; }
+.adm-actions { display: flex; gap: 4px; flex-wrap: wrap; justify-content: flex-end; min-width: 190px; }

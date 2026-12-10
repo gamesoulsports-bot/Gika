@@ -289,6 +289,14 @@ export function registerStudentPayment(studentId, user, paidDate = today()) {
 }
 
 const afterHooks = {
+  // Funcionário excluído: some das tarefas/trilhas e o usuário dele perde o vínculo (o acesso é tratado no Painel administrativo).
+  employees(before, after) {
+    if (before && !after) {
+      db.prepare('UPDATE onboarding_tasks SET employee_id = NULL WHERE employee_id = ?').run(before.id);
+      db.prepare('UPDATE onboarding_tracks SET employee_id = NULL WHERE employee_id = ?').run(before.id);
+      db.prepare('UPDATE users SET employee_id = NULL WHERE employee_id = ?').run(before.id);
+    }
+  },
   // Excluir uma trilha de onboarding apaga as tarefas dela.
   onboarding_tracks(before, after) {
     if (before && !after) db.prepare('DELETE FROM onboarding_tasks WHERE track_id = ?').run(before.id);
@@ -381,10 +389,17 @@ export function remove(entityName, id, user) {
 /** Rotas REST genéricas: /api/data/:entity */
 export function crudRouter() {
   const r = express.Router();
+  // Cada requisição exige a ação certa no módulo: GET visualizar, POST cadastrar, PUT editar, DELETE excluir.
   const entityGuard = (req, res, next) => {
     const ent = ENTITIES[req.params.entity];
     if (!ent) return next(new HttpError(404, 'Recurso não encontrado.'));
     return requireModule(ent.module)(req, res, next);
+  };
+  // Exportar a planilha inteira de um módulo exige "administrar".
+  const exportGuard = (req, res, next) => {
+    const ent = ENTITIES[req.params.entity];
+    if (!ent) return next(new HttpError(404, 'Recurso não encontrado.'));
+    return requireModule(ent.module, 'administrar')(req, res, next);
   };
   const idParam = (req) => {
     const id = Number(req.params.id);
@@ -403,7 +418,7 @@ export function crudRouter() {
     res.setHeader('Content-Disposition', `attachment; filename="${name}-${stamp}.xlsx"`);
     res.send(await ss.toXlsx([{ name: ENTITIES[name]?.plural || name, ...sheet }]));
   };
-  r.get('/:entity/export', entityGuard, async (req, res) => {
+  r.get('/:entity/export', exportGuard, async (req, res) => {
     const { format, ...query } = req.query;
     await sendSheet(res, req.params.entity, ss.exportRows(req.params.entity, query), format);
   });

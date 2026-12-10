@@ -6,7 +6,8 @@ import { BUSINESSES } from '../../shared/schema.js';
 import { encrypt, decrypt, addVaultEntry } from '../vault.js';
 
 const r = express.Router();
-r.use(requireModule('acessos'));
+// Ver a lista e revelar uma senha exigem "visualizar"; criar, alterar e excluir seguem o tipo da requisição.
+r.use((req, res, next) => requireModule('acessos', /\/reveal$/.test(req.path) ? 'ver' : undefined)(req, res, next));
 
 const BIZ = BUSINESSES.map((b) => b[0]);
 const pub = (row) => {

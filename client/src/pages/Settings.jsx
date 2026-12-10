@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { MODULES, ROLES } from '@shared/schema.js';
 import { api, brDateTime } from '../api.js';
 import { Loading, Modal, PageHead, RefSelect, Tabs, useLoad, useToast } from '../components/ui.jsx';
@@ -6,92 +7,12 @@ import { useAuth } from '../auth.js';
 
 const PERM_MODULES = MODULES.filter((m) => m.key !== 'configuracoes' && !m.access);
 
-function UserModal({ initial, onClose, onDone }) {
-  const toast = useToast();
-  const [f, setF] = useState(initial ? { ...initial, password: '' } : { name: '', email: '', role: 'profissional', permissions: PERM_MODULES.map((m) => m.key).filter((k) => k !== 'indicadores'), password: '', active: true, student_id: null });
-  const [errors, setErrors] = useState({});
-  async function save() {
-    try {
-      if (initial) await api(`/admin/users/${initial.id}`, { method: 'PUT', body: f });
-      else await api('/admin/users', { method: 'POST', body: f });
-      toast('Usuário salvo.');
-      onDone();
-    } catch (e) {
-      setErrors(e.fields || {});
-      toast(e.message, 'error');
-    }
-  }
-  const togglePerm = (k) => setF({ ...f, permissions: f.permissions.includes(k) ? f.permissions.filter((x) => x !== k) : [...f.permissions, k] });
-  const E = ({ k }) => (errors[k] ? <span className="field-error">{errors[k]}</span> : null);
-  return (
-    <Modal title={initial ? 'Editar usuário' : 'Novo usuário'} onClose={onClose} footer={<><button className="btn" onClick={onClose}>Cancelar</button><button className="btn primary" onClick={save}>Salvar</button></>}>
-      <div className="form-grid">
-        <label className="field">Nome *<input value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} /><E k="name" /></label>
-        <label className="field">E-mail *<input type="email" value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} /><E k="email" /></label>
-        <label className="field">Perfil
-          <select value={f.role} onChange={(e) => setF({ ...f, role: e.target.value })}>{Object.entries(ROLES).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>
-        </label>
-        <label className="field">{initial ? 'Nova senha (deixe em branco para manter)' : 'Senha *'}<input type="password" autoComplete="new-password" value={f.password} onChange={(e) => setF({ ...f, password: e.target.value })} /><E k="password" /></label>
-        {f.role === 'aluno' && <label className="field full">Aluno vinculado *<RefSelect entity="students" value={f.student_id} onChange={(v) => setF({ ...f, student_id: v })} /><E k="student_id" /></label>}
-        {f.role === 'profissional' && (
-          <div className="full" style={{ gridColumn: '1 / -1' }}>
-            <div className="muted small" style={{ marginBottom: 6 }}>Módulos autorizados</div>
-            <div className="grid g3" style={{ gap: 4 }}>
-              {PERM_MODULES.map((m) => <label key={m.key} className="check"><input type="checkbox" checked={f.permissions.includes(m.key)} onChange={() => togglePerm(m.key)} />{m.label}</label>)}
-            </div>
-          </div>
-        )}
-        {initial && <label className="check"><input type="checkbox" checked={f.active} onChange={(e) => setF({ ...f, active: e.target.checked })} /> Usuário ativo</label>}
-      </div>
-      {f.role === 'admin' && <div className="muted small" style={{ marginTop: 8 }}>Administradores têm acesso integral a todos os módulos.</div>}
-    </Modal>
-  );
-}
-
 function Users() {
-  const { user } = useAuth();
-  const toast = useToast();
-  const state = useLoad(() => api('/admin/users'), []);
-  const [modal, setModal] = useState(null);
-  async function del(u) {
-    if (!window.confirm(`Excluir o usuário ${u.email}?`)) return;
-    try {
-      await api(`/admin/users/${u.id}`, { method: 'DELETE' });
-      state.reload();
-    } catch (e) {
-      toast(e.message, 'error');
-    }
-  }
   return (
-    <div className="card flush">
-      <div className="spread" style={{ padding: '14px 16px', borderBottom: '1px solid var(--border)' }}>
-        <h2 style={{ margin: 0 }}>Usuários e perfis de acesso</h2>
-        <button className="btn primary" onClick={() => setModal({})}>+ Novo usuário</button>
-      </div>
-      <Loading state={state}>
-        {(rows) => (
-          <div className="table-wrap">
-            <table className="table">
-              <thead><tr><th>Nome</th><th>E-mail</th><th>Perfil</th><th>Acesso</th><th>Último acesso</th><th>Status</th><th /></tr></thead>
-              <tbody>
-                {rows.map((u) => (
-                  <tr key={u.id}>
-                    <td>{u.name}</td><td>{u.email}</td><td>{ROLES[u.role]}</td>
-                    <td className="small">{u.role === 'admin' ? 'Integral' : u.role === 'aluno' ? `Área do aluno — ${u.student_name || ''}` : `${u.permissions.length} módulo(s)`}</td>
-                    <td className="small">{u.last_login_at ? brDateTime(u.last_login_at.replace(' ', 'T')) : '—'}</td>
-                    <td>{u.active ? <span className="badge ok">Ativo</span> : <span className="badge danger">Inativo</span>}</td>
-                    <td className="actions">
-                      <button className="btn sm ghost" onClick={() => setModal(u)}>Editar</button>
-                      {u.id !== user.id && <button className="btn sm ghost danger" onClick={() => del(u)}>Excluir</button>}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </Loading>
-      {modal && <UserModal initial={modal.id ? modal : null} onClose={() => setModal(null)} onDone={() => { setModal(null); state.reload(); }} />}
+    <div className="card stack">
+      <h2 style={{ margin: 0 }}>Usuários e permissões</h2>
+      <div>Os usuários, os níveis de acesso e as permissões de cada funcionário agora ficam no <strong>Painel administrativo</strong>.</div>
+      <div><Link className="btn primary" to="/admin">Abrir o Painel administrativo</Link></div>
     </div>
   );
 }
