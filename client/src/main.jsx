@@ -12,7 +12,7 @@ import './styles.css';
 
 const pages = {
   ceo: lazy(() => import('./pages/office/Ceo.jsx')),
-  escritorio_virtual: lazy(() => import('./pages/VirtualOffice.jsx')),
+  escritorio_virtual: () => <Navigate to="/agentes?tab=escritorio" replace />,
   agentes: lazy(() => import('./pages/office/Agents.jsx')),
   tarefas: lazy(() => import('./pages/office/Tasks.jsx')),
   onboarding: lazy(() => import('./pages/Onboarding.jsx')),

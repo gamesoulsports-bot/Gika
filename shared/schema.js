@@ -37,7 +37,7 @@ export const MODULES = [
   { key: 'acessos', label: 'Acessos (cofre)', path: '/acessos', group: 'escritorio' },
   // Gika Treinadora — operação técnica e comercial da treinadora
   { key: 'dashboard', label: 'Dashboard Gika', path: '/gika', group: 'gika' },
-  { key: 'escritorio_virtual', label: 'Escritório (agentes)', path: '/escritorio-virtual', group: 'gika' },
+  { key: 'escritorio_virtual', label: 'Escritório (agentes)', path: '/escritorio-virtual', group: 'gika', menu: false },
   { key: 'crm', label: 'CRM e Comercial', path: '/crm', group: 'gika' },
   { key: 'alunos', label: 'Alunos', path: '/alunos', group: 'gika' },
   { key: 'programas', label: 'Programas e Serviços', path: '/programas', group: 'gika' },

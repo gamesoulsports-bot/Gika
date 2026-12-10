@@ -290,7 +290,7 @@ r.get('/agenda', requireModule('agenda'), (req, res) => {
 });
 
 // ---------- Escritório virtual: cada setor da Gika é um agente com a sua fila de trabalho ----------
-r.get('/escritorio-virtual', requireModule('escritorio_virtual'), (req, res) => {
+r.get('/escritorio-virtual', (req, res, next) => (canAccess(req.user, 'agentes') || canAccess(req.user, 'escritorio_virtual') ? next() : requireModule('agentes')(req, res, next)), (req, res) => {
   const p = pendencies();
   const t = today();
   const todayEvents = db
@@ -302,6 +302,7 @@ r.get('/escritorio-virtual', requireModule('escritorio_virtual'), (req, res) => 
   const hm = (s) => String(s).slice(11, 16);
   const money = (v) => 'R$ ' + Number(v || 0).toFixed(2).replace('.', ',');
   const item = (text, detail, link, urgent = false) => ({ text, detail, link, urgent });
+  const BIZ = { grupo: 'Grupo', gika: 'Gika', gfit: 'GFIT', gamesoul: 'Game Soul', pessoal: 'Pessoal' };
   // Checklists diários da Gika ainda não concluídos hoje.
   const daily = db.prepare(`SELECT * FROM checklists WHERE business = 'gika' AND frequency = 'diario' ORDER BY id`).all().flatMap((l) => {
     const run = db.prepare('SELECT done FROM checklist_runs WHERE checklist_id = ? AND period_key = ?').get(l.id, periodKey('diario', t));
@@ -322,7 +323,7 @@ r.get('/escritorio-virtual', requireModule('escritorio_virtual'), (req, res) => 
       items: p.renewals.map((s) => item(`Renovação de ${s.full_name}`, `contrato até ${brd(s.contract_end_date)}`, `/alunos/${s.id}`, s.contract_end_date < t)),
     },
     {
-      key: 'financeiro', module: 'financeiro', name: 'Léo', role: 'Mensalidades', link: '/gika',
+      key: 'financeiro', module: 'financeiro', name: 'Léo', role: 'Mensalidades Gika', link: '/gika',
       items: billing.map((b) => item(`${b.situation === 'vencido' ? 'Cobrar' : 'Lembrar'} ${b.full_name}`, `${money(b.amount)} · vence ${brd(b.due_date)}`, `/alunos/${b.student_id}`, b.situation === 'vencido')),
     },
     {
@@ -355,6 +356,29 @@ r.get('/escritorio-virtual', requireModule('escritorio_virtual'), (req, res) => 
       items: [
         ...p.tasks.map((x) => item(x.title, x.due_date ? `prazo ${brd(x.due_date)}` : 'sem prazo', '/tarefas', Boolean(x.due_date && x.due_date < t))),
         ...daily,
+      ],
+    },
+    // ---- Agentes do grupo inteiro ----
+    {
+      key: 'financeiro_grupo', module: 'financeiro', name: 'Nina', role: 'Financeiro do grupo', link: '/financeiro?empresa=grupo',
+      items: db.prepare(`SELECT id, business, kind, description, amount, due_date FROM finance_entries WHERE (paid IS NULL OR paid = 0) AND student_id IS NULL AND due_date <= ? ORDER BY due_date LIMIT 60`).all(addDays(t, 7))
+        .map((f) => item(`${f.kind === 'receita' ? 'Receber' : 'Pagar'}: ${f.description}`, `${BIZ[f.business] || f.business} · ${money(f.amount)} · ${f.due_date < t ? 'venceu' : 'vence'} ${brd(f.due_date)}`, `/financeiro?empresa=${f.business}`, f.due_date < t)),
+    },
+    {
+      key: 'gfit', module: 'gfit_clientes', name: 'Gui', role: 'GFIT Trainer', link: '/gfit-assinantes',
+      items: [
+        ...db.prepare(`SELECT id, name FROM gfit_customers WHERE status = 'inadimplente' ORDER BY name`).all().map((c) => item(`Cobrar ${c.name}`, 'assinatura inadimplente', '/gfit-assinantes', true)),
+        ...db.prepare(`SELECT id, name, start_date FROM gfit_customers WHERE status = 'trial' ORDER BY start_date`).all().map((c) => item(`Converter teste: ${c.name}`, c.start_date ? `em teste desde ${brd(c.start_date)}` : 'em teste', '/gfit-assinantes')),
+        ...db.prepare(`SELECT id, name, renewal_date FROM gfit_customers WHERE status = 'ativo' AND renewal_date IS NOT NULL AND renewal_date <= ? ORDER BY renewal_date`).all(addDays(t, 7)).map((c) => item(`Renovação de ${c.name}`, `${brd(c.renewal_date)}`, '/gfit-assinantes', c.renewal_date < t)),
+      ],
+    },
+    {
+      key: 'gamesoul', module: 'gs_pedidos', name: 'Duda', role: 'Game Soul Sports', link: '/gamesoul-pedidos',
+      items: [
+        ...db.prepare(`SELECT o.id, o.customer, o.status, o.date, p.name product FROM gs_orders o LEFT JOIN gs_products p ON p.id = o.product_id WHERE o.status IN ('novo','pago') ORDER BY o.date`).all()
+          .map((o) => item(`${o.status === 'novo' ? 'Confirmar pagamento' : 'Enviar pedido'}: ${o.customer}`, `${o.product || 'pedido'} · ${brd(o.date)}`, '/gamesoul-pedidos', o.date < addDays(t, -2))),
+        ...db.prepare(`SELECT id, name, stock, min_stock FROM gs_products WHERE status = 'ativo' AND min_stock > 0 AND stock <= min_stock ORDER BY stock`).all()
+          .map((g) => item(`Repor estoque: ${g.name}`, `${g.stock} em estoque (mínimo ${g.min_stock})`, '/gamesoul-produtos', g.stock <= 0)),
       ],
     },
   ].filter((a) => canAccess(req.user, a.module));

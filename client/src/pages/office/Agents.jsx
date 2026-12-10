@@ -1,7 +1,8 @@
 import { useContext, useEffect, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { api, brDateTime } from '../../api.js';
-import { Loading, Modal, PageHead, useLoad, useToast } from '../../components/ui.jsx';
+import { Loading, Modal, PageHead, Tabs, useLoad, useToast } from '../../components/ui.jsx';
+import VirtualOffice from '../VirtualOffice.jsx';
 import { AuthCtx } from '../../auth.js';
 import { DraftCard, useMsgStatus } from '../../components/Messaging.jsx';
 
@@ -87,7 +88,7 @@ function KeyModal({ status, onClose, onSaved }) {
   );
 }
 
-export default function Agents() {
+function AgentsChat() {
   const { user } = useContext(AuthCtx);
   const toast = useToast();
   const nav = useNavigate();
@@ -153,9 +154,7 @@ export default function Agents() {
         const chats = d.chats.filter((c) => c.agent === agent.key);
         return (
           <div className="stack">
-            <PageHead title="Agentes de IA" sub="Assistentes que consultam os dados do escritório (Gika, GFIT e Game Soul), respondem perguntas e sugerem ações.">
-              {user.role === 'admin' && <button className="btn" onClick={() => setKeyModal(true)}>{d.status.configured ? 'Configurar IA' : 'Ligar a IA'}</button>}
-            </PageHead>
+            {user.role === 'admin' && <div className="row" style={{ justifyContent: 'flex-end' }}><button className="btn" onClick={() => setKeyModal(true)}>{d.status.configured ? 'Configurar IA' : 'Ligar a IA'}</button></div>}
             {!d.status.configured && (
               <div className="alert">A IA ainda não está ligada. {user.role === 'admin' ? <>Clique em <strong>Ligar a IA</strong> e informe a chave da Anthropic.</> : 'Peça ao administrador para configurar a chave da IA.'}</div>
             )}
@@ -220,5 +219,17 @@ export default function Agents() {
         );
       }}
     </Loading>
+  );
+}
+
+export default function Agents() {
+  const [params, setParams] = useSearchParams();
+  const tab = params.get('tab') || (params.get('agente') ? 'conversar' : 'escritorio');
+  return (
+    <div className="stack">
+      <PageHead title="Agentes de IA" sub="O escritório com os agentes de todas as empresas (Gika, GFIT, Game Soul e financeiro do grupo) e as conversas com a IA." />
+      <Tabs tabs={[['escritorio', 'Escritório'], ['conversar', 'Conversar com a IA']]} value={tab} onChange={(t) => setParams({ tab: t })} />
+      {tab === 'escritorio' ? <VirtualOffice embedded /> : <AgentsChat />}
+    </div>
   );
 }

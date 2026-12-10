@@ -14,6 +14,9 @@ const LOOK = {
   agenda: { skin: '#a8714e', hair: '#3a1f12', shirt: '#d17a9a', long: true, prop: '📅' },
   processos: { skin: '#ecc19c', hair: '#5a5a5a', shirt: '#3d6e9c', prop: '📋' },
   financeiro: { skin: '#d9a17a', hair: '#26180f', shirt: '#0f766e', prop: '💰' },
+  financeiro_grupo: { skin: '#f1c7a5', hair: '#111111', shirt: '#111111', long: true, prop: '🧾' },
+  gfit: { skin: '#c68a62', hair: '#1d1310', shirt: '#9bbf1f', prop: '📲' },
+  gamesoul: { skin: '#e8b48f', hair: '#8a6238', shirt: '#3c5a2a', long: true, prop: '📦' },
 };
 
 function Person({ look, busy }) {
@@ -88,7 +91,7 @@ function Panel({ agent, onClose }) {
   );
 }
 
-export default function VirtualOffice() {
+export default function VirtualOffice({ embedded = false }) {
   const { user } = useContext(AuthCtx);
   const state = useLoad(() => api('/escritorio-virtual'));
   const [sel, setSel] = useState(null);
