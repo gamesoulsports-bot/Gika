@@ -7,6 +7,7 @@ import { HttpError } from './errors.js';
 import { ENTITIES, BUSINESSES, MODULES } from '../shared/schema.js';
 import { canAccess } from './auth.js';
 import { encrypt, decrypt } from './vault.js';
+import { syncFeed } from './calendar.js';
 
 export const MODEL = 'claude-sonnet-5-5';
 const MAX_STEPS = 8;
@@ -28,6 +29,7 @@ Como trabalhar:
 - Valores em reais (R$). Datas no formato dd/mm/aaaa na resposta.
 - Termine com próximos passos concretos quando fizer sentido (no máximo 5).
 - Você só cria registros (tarefas, compromissos, anotações) quando o usuário pedir ou concordar; diga claramente o que criou.
+- Agenda: para ver compromissos use ver_agenda, que já inclui o Google Agenda conectado ao sistema (sincronizado na hora).
 - Use listas e negrito com moderação; nada de tabelas muito largas.
 - Mensagens para clientes/leads: quando houver a ferramenta preparar_mensagem, use-a para deixar a mensagem pronta para envio (WhatsApp ou e-mail). Ela não envia: o usuário revisa e clica em Enviar.`;
 
@@ -41,7 +43,7 @@ Pode redigir mensagens, e-mails e lembretes. Quando ela quiser enviar algo por W
 Você pode registrar e atualizar qualquer coisa no sistema quando ela pedir: anotações, tarefas, compromissos, contas a pagar/receber, leads, ideias, metas, reuniões, produtos, pedidos etc. (criar_registro / atualizar_registro), e marcar itens como feitos ou pagos. Antes de alterar um registro, consulte-o para pegar o id certo. Nunca exclua nada. Se data/hora ou empresa estiverem ambíguas, pergunte antes; se ela não disser a empresa de algo pessoal, use "pessoal". Horários no fuso de Brasília. Seja cordial, breve e organizada.`,
     // Acesso a todas as empresas e cadastros, exceto dados de saúde dos alunos (anamneses, avaliações, check-ins, evolução).
     entities: Object.keys(ENTITIES).filter((n) => !HEALTH.has(n)),
-    starters: ['Como está meu dia hoje?', 'Organize minha semana', 'Quais contas vencem esta semana?', 'Anote: ideia de parceria da Game Soul com a GFIT', 'Me lembre de ligar para o contador amanhã às 10h'],
+    starters: ['Como está meu dia hoje?', 'O que tenho no Google Agenda amanhã?', 'Organize minha semana', 'Quais contas vencem esta semana?', 'Anote: ideia de parceria da Game Soul com a GFIT', 'Me lembre de ligar para o contador amanhã às 10h'],
   },
   {
     key: 'ceo', name: 'Agente CEO 360', icon: '🧭',
@@ -177,7 +179,7 @@ const limitJson = (obj, max = 40000) => {
   return s.length > max ? s.slice(0, max) + '…(resultado cortado; refine os filtros)' : s;
 };
 
-function buildTools(agent, user, ctx) {
+export function buildTools(agent, user, ctx) {
   const ents = allowedEntities(agent, user);
   const bizKeys = BUSINESSES.map((b) => b[0]);
   const tools = [
@@ -289,10 +291,45 @@ function buildTools(agent, user, ctx) {
       },
     });
   }
+  if (canAccess(user, 'agenda')) {
+    tools.push({
+      name: 'ver_agenda',
+      description: 'Mostra a agenda num período: os compromissos do sistema e os que vêm do Google Agenda conectado (sincroniza o Google na hora antes de ler). Use para "como está meu dia/semana", conflitos de horário e horários livres.',
+      input_schema: {
+        type: 'object',
+        properties: {
+          de: { type: 'string', description: 'AAAA-MM-DD (início, padrão hoje).' },
+          ate: { type: 'string', description: 'AAAA-MM-DD (fim, inclusive; padrão igual ao início).' },
+          empresa: { type: 'string', enum: bizKeys },
+        },
+      },
+      async run(input) {
+        const today = new Date(Date.now() - 3 * 3600 * 1000).toISOString().slice(0, 10);
+        const de = /^\d{4}-\d{2}-\d{2}$/.test(input.de || '') ? input.de : today;
+        const ate = /^\d{4}-\d{2}-\d{2}$/.test(input.ate || '') ? input.ate : de;
+        const feeds = db.prepare('SELECT * FROM calendar_feeds').all();
+        const sync = [];
+        for (const f of feeds) {
+          const fresh = f.last_sync_at && Date.now() - new Date(`${f.last_sync_at.replace(' ', 'T')}Z`).getTime() < 5 * 60 * 1000 && !f.last_error;
+          if (fresh) { sync.push({ agenda: f.name, ok: true }); continue; }
+          try { await syncFeed(f); sync.push({ agenda: f.name, ok: true }); } catch (e) { sync.push({ agenda: f.name, ok: false, erro: e.message }); }
+        }
+        const params = [de, ate];
+        let where = "substr(e.start_at,1,10) BETWEEN ? AND ? AND COALESCE(e.status,'') != 'cancelado'";
+        if (input.empresa) { where += ' AND e.business = ?'; params.push(input.empresa); }
+        const rows = db.prepare(`SELECT e.id, e.title, e.start_at, e.end_at, e.business, e.type, e.status, e.notes, f.name feed FROM events e LEFT JOIN calendar_feeds f ON f.id = e.feed_id WHERE ${where} ORDER BY e.start_at LIMIT 200`).all(...params);
+        return limitJson({
+          periodo: { de, ate },
+          google_agenda: feeds.length ? sync : 'Nenhum Google Agenda conectado. Para conectar: Agenda > botão Google Agenda > colar o endereço secreto iCal.',
+          compromissos: rows.map((r) => ({ id: r.id, titulo: r.title, inicio: r.start_at, fim: r.end_at || undefined, empresa: r.business, origem: r.feed ? `Google Agenda (${r.feed})` : 'Sistema', status: r.status, obs: r.notes ? String(r.notes).slice(0, 300) : undefined })),
+        });
+      },
+    });
+  }
   if (writes.includes('compromisso') && canAccess(user, 'agenda')) {
     tools.push({
       name: 'agendar_compromisso',
-      description: 'Cria um compromisso na Agenda do sistema (que também aparece no Google Agenda de quem assinou o link). Use somente quando o usuário pedir. Antes, verifique conflitos consultando os compromissos do dia.',
+      description: 'Cria um compromisso na Agenda do sistema. Ele também aparece no Google Agenda de quem assinou o link do sistema (o Google atualiza a cada algumas horas). Use somente quando o usuário pedir. Antes, verifique conflitos com ver_agenda.',
       input_schema: {
         type: 'object',
         properties: {

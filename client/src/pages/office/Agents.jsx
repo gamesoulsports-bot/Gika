@@ -7,7 +7,7 @@ import { Desk, Floor, LOOK, Person, ROOMS, roomOf } from '../VirtualOffice.jsx';
 import { AuthCtx } from '../../auth.js';
 import { DraftCard, useMsgStatus } from '../../components/Messaging.jsx';
 
-const TOOL_LABEL = { listar_registros: 'consultando cadastros', resumir_registros: 'calculando totais', criar_tarefa: 'criando tarefa', agendar_compromisso: 'agendando', criar_anotacao: 'salvando anotação', criar_registro: 'registrando', atualizar_registro: 'atualizando', preparar_mensagem: 'escrevendo mensagem' };
+const TOOL_LABEL = { listar_registros: 'consultando cadastros', resumir_registros: 'calculando totais', criar_tarefa: 'criando tarefa', agendar_compromisso: 'agendando', criar_anotacao: 'salvando anotação', criar_registro: 'registrando', atualizar_registro: 'atualizando', preparar_mensagem: 'escrevendo mensagem', ver_agenda: 'consultando a agenda e o Google Agenda' };
 
 // Markdown simples e seguro (sem HTML): títulos, listas, negrito.
 function inline(text) {
@@ -90,6 +90,23 @@ function KeyModal({ status, onClose, onSaved }) {
 }
 
 
+const SR = typeof window !== 'undefined' ? window.SpeechRecognition || window.webkitSpeechRecognition : null;
+const plain = (t) => t.replace(/\*\*/g, '').replace(/^#{1,4}\s+/gm, '').replace(/^\s*(?:[-*•]|\d+[.)])\s+/gm, '').replace(/[`_>]/g, '');
+function speak(text, onEnd) {
+  const synth = window.speechSynthesis;
+  if (!synth) return false;
+  synth.cancel();
+  const u = new SpeechSynthesisUtterance(plain(text));
+  u.lang = 'pt-BR';
+  const v = synth.getVoices().find((x) => x.lang?.toLowerCase().startsWith('pt-br')) || synth.getVoices().find((x) => x.lang?.toLowerCase().startsWith('pt'));
+  if (v) u.voice = v;
+  u.rate = 1.05;
+  u.onend = onEnd;
+  u.onerror = onEnd;
+  synth.speak(u);
+  return true;
+}
+
 /** Conversa com o agente de IA da sala. */
 function RoomChat({ agent, ai, onChanged }) {
   const toast = useToast();
@@ -100,7 +117,50 @@ function RoomChat({ agent, ai, onChanged }) {
   const [text, setText] = useState('');
   const [busy, setBusy] = useState(null);
   const end = useRef(null);
+  const rec = useRef(null);
+  const [listening, setListening] = useState(false);
+  const [speaking, setSpeaking] = useState(null);
+  const [voiceReply, setVoiceReply] = useState(() => localStorage.getItem('agent_voice') === '1');
   useEffect(() => { setChatId(null); setMsgs([]); setText(''); }, [agent.key]);
+  useEffect(() => () => { rec.current?.abort(); window.speechSynthesis?.cancel(); }, []);
+  const say = (i, t) => {
+    if (speaking === i) { window.speechSynthesis?.cancel(); setSpeaking(null); return; }
+    if (speak(t, () => setSpeaking((x) => (x === i ? null : x)))) setSpeaking(i);
+    else toast('Este navegador não consegue ler em voz alta.', 'error');
+  };
+  const toggleVoice = () => { const v = !voiceReply; setVoiceReply(v); localStorage.setItem('agent_voice', v ? '1' : '0'); if (!v) { window.speechSynthesis?.cancel(); setSpeaking(null); } };
+  function mic() {
+    if (listening) { rec.current?.stop(); return; }
+    if (!SR) { toast('Ditado por voz não funciona neste navegador. Use o Chrome, Edge ou Safari.', 'error'); return; }
+    window.speechSynthesis?.cancel(); setSpeaking(null);
+    const r = new SR();
+    r.lang = 'pt-BR';
+    r.continuous = true;
+    r.interimResults = true;
+    const base = text ? `${text.trim()} ` : '';
+    let finalText = '';
+    r.onresult = (e) => {
+      let interim = '';
+      for (let i = e.resultIndex; i < e.results.length; i++) {
+        if (e.results[i].isFinal) finalText += e.results[i][0].transcript;
+        else interim += e.results[i][0].transcript;
+      }
+      setText(base + finalText + interim);
+    };
+    r.onerror = (e) => {
+      if (e.error === 'not-allowed' || e.error === 'service-not-allowed') toast('Libere o microfone para o site nas permissões do navegador.', 'error');
+      else if (e.error !== 'no-speech' && e.error !== 'aborted') toast('Não consegui ouvir. Tente de novo.', 'error');
+    };
+    r.onend = () => {
+      setListening(false);
+      rec.current = null;
+      const q = (base + finalText).trim();
+      if (finalText.trim() && q) send(q, true);
+    };
+    rec.current = r;
+    setListening(true);
+    r.start();
+  }
   useEffect(() => { end.current?.parentElement?.scrollTo({ top: 1e9, behavior: 'smooth' }); }, [msgs, busy]);
   const chats = ai.chats.filter((c) => c.agent === agent.key);
   const configured = ai.status.configured;
@@ -114,7 +174,7 @@ function RoomChat({ agent, ai, onChanged }) {
     await api(`/agentes/chats/${chatId}`, { method: 'DELETE' }).catch((e) => toast(e.message, 'error'));
     setChatId(null); setMsgs([]); onChanged();
   };
-  async function send(q) {
+  async function send(q, byVoice = false) {
     const question = (q ?? text).trim();
     if (!question || busy) return;
     setText('');
@@ -128,7 +188,10 @@ function RoomChat({ agent, ai, onChanged }) {
         if (ev === 'step') { tools.add(d.tool); setBusy(`${TOOL_LABEL[d.tool] || 'trabalhando'}…`); }
         if (ev === 'done') {
           setChatId(d.chatId);
-          setMsgs((m) => [...m, { role: 'assistant', text: d.text, tools: [...tools], drafts: d.drafts }]);
+          setMsgs((m) => {
+            if ((byVoice || voiceReply) && d.text) { const idx = m.length; if (speak(d.text, () => setSpeaking((x) => (x === idx ? null : x)))) setSpeaking(idx); }
+            return [...m, { role: 'assistant', text: d.text, tools: [...tools], drafts: d.drafts }];
+          });
           if (d.created?.length) toast(`Criado: ${d.created.map((c) => `${c.kind} "${c.title}"`).join(', ')}.`);
         }
         if (ev === 'error') throw new Error(d.message);
@@ -151,6 +214,7 @@ function RoomChat({ agent, ai, onChanged }) {
           {chats.map((c) => <option key={c.id} value={c.id}>{c.title} · {brDateTime(c.updated_at)}</option>)}
         </select>
         {chatId && <button className="btn sm ghost" onClick={delChat} title="Apagar conversa">🗑</button>}
+        <button className={`btn sm ${voiceReply ? 'primary' : ''}`} onClick={toggleVoice} title="Ler as respostas em voz alta">{voiceReply ? '🔊 Voz ligada' : '🔈 Voz'}</button>
       </div>
       <div className="agent-msgs">
         {!msgs.length && (
@@ -164,6 +228,7 @@ function RoomChat({ agent, ai, onChanged }) {
         {msgs.map((m, i) => (
           <div key={i} className={`agent-msg ${m.role}`}>
             {m.role === 'assistant' ? <Rich text={m.text} /> : <div className="pre">{m.text}</div>}
+            {m.role === 'assistant' && <button className={`msg-say ${speaking === i ? 'on' : ''}`} onClick={() => say(i, m.text)} title={speaking === i ? 'Parar' : 'Ouvir a resposta'}>{speaking === i ? '⏹ Parar' : '🔊 Ouvir'}</button>}
             {m.drafts?.map((dr, j) => <DraftCard key={j} draft={dr} connected={ms.data} />)}
             {m.tools?.length > 0 && <div className="small muted" style={{ marginTop: 6 }}>Consultou: {m.tools.map((t) => TOOL_LABEL[t] || t).join(', ')}</div>}
             {m.role === 'assistant' && (m.tools?.includes('criar_tarefa') || m.tools?.includes('agendar_compromisso')) && (
@@ -178,7 +243,10 @@ function RoomChat({ agent, ai, onChanged }) {
         <div ref={end} />
       </div>
       <form className="agent-input" onSubmit={(e) => { e.preventDefault(); send(); }}>
-        <textarea rows={2} value={text} placeholder={configured ? `Pergunte ao ${agent.name}…` : 'A IA ainda não está ligada.'} disabled={!configured}
+        <button type="button" className={`mic-btn ${listening ? 'on' : ''}`} onClick={mic} disabled={!configured || !!busy} title={listening ? 'Parar e enviar' : 'Falar com o agente'} aria-label={listening ? 'Parar e enviar' : 'Falar com o agente'}>
+          {listening ? '■' : '🎤'}
+        </button>
+        <textarea rows={2} value={text} placeholder={!configured ? 'A IA ainda não está ligada.' : listening ? 'Ouvindo… fale e clique em ■ para enviar' : `Pergunte ao ${agent.name} ou toque no 🎤 para falar…`} disabled={!configured}
           onChange={(e) => setText(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(); } }} />
         <button className="btn primary" disabled={!text.trim() || !!busy || !configured}>Enviar</button>
       </form>
