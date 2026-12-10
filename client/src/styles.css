@@ -838,3 +838,23 @@ table.table { width: 100%; border-collapse: collapse; }
 .adm-actions { display: flex; gap: 4px; flex-wrap: wrap; justify-content: flex-end; min-width: 190px; }
 .badge.owner { background: #111; color: #f3dc8a; border: 1px solid #e8c547; font-weight: 600; margin-top: 4px; display: inline-block; }
 .team-card.owner { border: 2px solid #e8c547; box-shadow: 0 0 0 3px rgba(232,197,71,0.18); }
+
+/* ---------- Minhas tarefas: quadro Kanban e lista ---------- */
+.tb-bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.tb-quick { flex: 1; min-width: 220px; max-width: 380px; }
+.tb-quick input { width: 100%; border: 1.5px dashed #c9b25a; background: #fffbe8; }
+.tb-sum { display: flex; flex-wrap: wrap; gap: 16px; align-items: center; font-size: 13px; }
+.tb-prog { display: inline-flex; align-items: center; gap: 8px; min-width: 220px; }
+.tb-prog > :first-child { width: 120px; }
+.tb-board { grid-auto-columns: minmax(250px, 1fr); }
+.tb-col { background: #f6f1dd; border-top: 4px solid #c9c9c9; }
+.tb-col.tb-andamento { border-top-color: #e8c547; }
+.tb-col.tb-aguardando { border-top-color: #e0913a; }
+.tb-col.tb-concluida { border-top-color: #3c9a5f; }
+.tb-card { display: flex; flex-direction: column; gap: 6px; }
+.tb-card.late { border-left: 3px solid var(--danger); }
+.tb-card.done .t { text-decoration: line-through; color: var(--muted); }
+.tb-meta { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; font-size: 12px; }
+.tb-actions { display: flex; gap: 6px; }
+.tb-empty { border: 1.5px dashed #d5cba0; border-radius: 8px; padding: 14px; text-align: center; color: var(--muted); font-size: 12px; }
+.row-late td:first-child { box-shadow: inset 3px 0 0 var(--danger); }

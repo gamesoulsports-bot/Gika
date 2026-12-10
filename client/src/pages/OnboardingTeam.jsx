@@ -270,54 +270,199 @@ function LinkSelf() {
   );
 }
 
+const COLS = [['pendente', 'A fazer'], ['andamento', 'Em andamento'], ['aguardando', 'Aguardando confirmação'], ['concluida', 'Concluída']];
+const PRIO = { alta: ['Alta', 'danger'], media: ['Média', 'warn'], baixa: ['Baixa', ''] };
+
+// Minhas tarefas: quadro Kanban (arrastar entre colunas) ou lista. A administradora pode ver a equipe toda.
 export function MyTasks() {
   const { user } = useAuth();
   const toast = useToast();
+  const isAdmin = user.role === 'admin';
   const [rk, setRk] = useState(0);
-  const state = useLoad(() => (user.employee_id ? data.list('onboarding_tasks', { employee_id: user.employee_id }) : Promise.resolve(null)), [user.employee_id, rk]);
-  if (!user.employee_id) {
-    return user.role === 'admin' ? <LinkSelf /> : <div className="empty">Seu usuário ainda não está ligado a um cadastro de funcionário. Peça à administradora para vincular.</div>;
+  const [mode, setMode] = useState(() => localStorage.getItem('tasks.mode') || 'quadro');
+  const [scope, setScope] = useState('minhas');
+  const [q, setQ] = useState('');
+  const [prio, setPrio] = useState('');
+  const [over, setOver] = useState(null);
+  const [edit, setEdit] = useState(null);
+  const [quick, setQuick] = useState('');
+  const team = isAdmin && scope === 'equipe';
+  const state = useLoad(
+    () => (team ? data.list('onboarding_tasks', { limit: 1000 }) : user.employee_id ? data.list('onboarding_tasks', { employee_id: user.employee_id }) : Promise.resolve(null)),
+    [user.employee_id, rk, team],
+  );
+  if (!user.employee_id && !team) {
+    return (
+      <>
+        {isAdmin && <div className="row" style={{ marginBottom: 12 }}><div className="seg"><button className="on">Minhas</button><button onClick={() => setScope('equipe')}>Equipe toda</button></div></div>}
+        {isAdmin ? <LinkSelf /> : <div className="empty">Seu usuário ainda não está ligado a um cadastro de funcionário. Peça à administradora para vincular.</div>}
+      </>
+    );
   }
+  const reload = () => setRk((x) => x + 1);
+  const pickMode = (m) => { setMode(m); localStorage.setItem('tasks.mode', m); };
   async function setStatus(t, status) {
+    if (t.status === status) return;
+    let st = status;
+    // Só a administradora confirma a conclusão; quem executa manda para "aguardando confirmação".
+    if (st === 'concluida' && !isAdmin) st = 'aguardando';
+    const body = { status: st };
+    if (t.status === 'concluida' && st !== 'concluida') Object.assign(body, { confirmed_by: null, confirmed_at: null });
+    if (st === 'concluida') Object.assign(body, { confirmed_by: user.name, confirmed_at: new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 16) });
     try {
-      await data.update('onboarding_tasks', t.id, { status });
-      toast(status === 'aguardando' ? 'Marcada como feita: aguardando confirmação.' : 'Situação atualizada.');
-      setRk((x) => x + 1);
+      await data.update('onboarding_tasks', t.id, body);
+      toast(st !== status ? 'Enviada para confirmação da administradora.' : st === 'concluida' ? 'Tarefa concluída. 🎉' : 'Tarefa movida.');
+      reload();
     } catch (e) {
       toast(e.message, 'error');
     }
   }
+  async function addQuick(e) {
+    e.preventDefault();
+    const title = quick.trim();
+    if (!title) return;
+    try {
+      let track = (await data.list('onboarding_tracks', { employee_id: user.employee_id }))?.[0];
+      if (!track) {
+        track = await data.create('onboarding_tracks', { business: 'grupo', name: user.job_title || 'Minhas tarefas', collaborator: user.name, employee_id: user.employee_id, sector: 'geral', mentor: user.name, status: 'ativo' });
+      }
+      await data.create('onboarding_tasks', { track_id: track.id, stage: '3', sector: 'geral', title, priority: 'media', responsible: user.name, employee_id: user.employee_id, status: 'pendente', due_date: todayStr() });
+      setQuick('');
+      toast('Tarefa criada.');
+      reload();
+    } catch (err) {
+      toast(err.message, 'error');
+    }
+  }
+  const canAdd = !!user.employee_id && can(user, 'onboarding', 'cadastrar');
+  const canMove = can(user, 'onboarding', 'editar');
   return (
-    <Loading state={state}>
-      {(rows) => {
-        const order = { andamento: 0, pendente: 1, aguardando: 2, concluida: 3 };
-        const list = [...(rows || [])].sort((a, b) => order[a.status] - order[b.status] || String(a.due_date || '9').localeCompare(String(b.due_date || '9')));
-        if (!list.length) return <div className="empty">Nenhuma tarefa com você agora. 🎉</div>;
-        return (
-          <div className="card flush">
-            <table className="table">
-              <thead><tr><th>Tarefa</th><th>Prazo</th><th>Prioridade</th><th>Situação</th><th /></tr></thead>
-              <tbody>
-                {list.map((t) => {
-                  const late = openTask(t) && t.due_date && t.due_date < todayStr();
-                  return (
-                    <tr key={t.id}>
-                      <td><strong>{t.title}</strong><div className="muted small">{t.track_id_label}</div></td>
-                      <td className={late ? 'txt-danger' : ''}>{br(t.due_date)}{late ? ' ⏰' : ''}</td>
-                      <td>{{ alta: 'Alta', media: 'Média', baixa: 'Baixa' }[t.priority] || '—'}</td>
-                      <td>{optionLabel(ONBOARDING_STATUS, t.status)}</td>
-                      <td className="actions">
-                        {t.status === 'pendente' && <button className="btn sm" onClick={() => setStatus(t, 'andamento')}>▶ Começar</button>}
-                        {t.status === 'andamento' && <button className="btn sm primary" onClick={() => setStatus(t, 'aguardando')}>✓ Terminei</button>}
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
+    <div className="stack" style={{ gap: 12 }}>
+      <div className="tb-bar">
+        {isAdmin && (
+          <div className="seg">
+            <button className={scope === 'minhas' ? 'on' : ''} onClick={() => setScope('minhas')}>Minhas</button>
+            <button className={scope === 'equipe' ? 'on' : ''} onClick={() => setScope('equipe')}>Equipe toda</button>
           </div>
-        );
-      }}
-    </Loading>
+        )}
+        <input placeholder="Buscar tarefa…" value={q} onChange={(e) => setQ(e.target.value)} style={{ maxWidth: 240 }} />
+        <select value={prio} onChange={(e) => setPrio(e.target.value)} style={{ maxWidth: 170 }}>
+          <option value="">Todas as prioridades</option>
+          {Object.entries(PRIO).map(([k, [l]]) => <option key={k} value={k}>{l}</option>)}
+        </select>
+        {canAdd && (
+          <form className="tb-quick" onSubmit={addQuick}>
+            <input placeholder="＋ Nova tarefa para mim (Enter)" value={quick} onChange={(e) => setQuick(e.target.value)} />
+          </form>
+        )}
+        <div className="seg" style={{ marginLeft: 'auto' }}>
+          <button className={mode === 'quadro' ? 'on' : ''} onClick={() => pickMode('quadro')}>▦ Quadro</button>
+          <button className={mode === 'lista' ? 'on' : ''} onClick={() => pickMode('lista')}>☰ Lista</button>
+        </div>
+      </div>
+      <Loading state={state}>
+        {(rows) => {
+          const term = q.trim().toLowerCase();
+          const list = (rows || [])
+            .filter((t) => (!prio || t.priority === prio) && (!term || `${t.title} ${t.track_id_label || ''} ${t.employee_id_label || ''}`.toLowerCase().includes(term)))
+            .sort((a, b) => String(a.due_date || '9').localeCompare(String(b.due_date || '9')) || (a.sort || 0) - (b.sort || 0));
+          const isLate = (t) => openTask(t) && t.due_date && t.due_date < todayStr();
+          const total = list.length;
+          const done = list.filter((t) => t.status === 'concluida').length;
+          const late = list.filter(isLate).length;
+          const summary = (
+            <div className="tb-sum">
+              <span><strong>{total}</strong> tarefa(s)</span>
+              <span><strong>{list.filter((t) => t.status === 'andamento').length}</strong> em andamento</span>
+              {late > 0 && <span className="txt-danger"><strong>{late}</strong> atrasada(s) ⏰</span>}
+              <span className="tb-prog"><Progress value={total ? Math.round((done / total) * 100) : 0} /> {total ? Math.round((done / total) * 100) : 0}% concluído</span>
+            </div>
+          );
+          if (!rows?.length) return <div className="empty">Nenhuma tarefa {team ? 'na equipe' : 'com você'} agora. {canAdd ? 'Escreva uma no campo "Nova tarefa para mim".' : '🎉'}</div>;
+          const card = (t) => {
+            const [pl, pt] = PRIO[t.priority] || ['—', ''];
+            const steps = Array.isArray(t.checklist) ? t.checklist.length : 0;
+            const ticked = Array.isArray(t.done) ? t.done.length : 0;
+            return (
+              <div key={t.id} className={`kcard tb-card ${isLate(t) ? 'late' : ''} ${t.status === 'concluida' ? 'done' : ''}`} draggable={canMove}
+                onDragStart={(e) => e.dataTransfer.setData('text/plain', String(t.id))} onClick={() => setEdit(t)}>
+                <div className="t">{t.title}</div>
+                <div className="muted small">{team ? (t.employee_id_label || t.responsible || 'Sem responsável') : t.track_id_label}</div>
+                <div className="tb-meta">
+                  <Badge tone={pt}>{pl}</Badge>
+                  {t.due_date && <span className={isLate(t) ? 'txt-danger' : 'muted'}>📅 {br(t.due_date).slice(0, 5)}{isLate(t) ? ' ⏰' : ''}</span>}
+                  {steps > 0 && <span className="muted">☑ {ticked}/{steps}</span>}
+                </div>
+                {canMove && (
+                  <div className="tb-actions" onClick={(e) => e.stopPropagation()}>
+                    {t.status === 'pendente' && <button className="btn sm" onClick={() => setStatus(t, 'andamento')}>▶ Começar</button>}
+                    {t.status === 'andamento' && <button className="btn sm primary" onClick={() => setStatus(t, isAdmin ? 'concluida' : 'aguardando')}>✓ Terminei</button>}
+                    {t.status === 'aguardando' && isAdmin && <button className="btn sm primary" onClick={() => setStatus(t, 'concluida')}>✓ Confirmar</button>}
+                    {t.status === 'concluida' && <button className="btn sm ghost" onClick={() => setStatus(t, 'andamento')}>↺ Reabrir</button>}
+                  </div>
+                )}
+              </div>
+            );
+          };
+          return (
+            <>
+              {summary}
+              {mode === 'quadro' ? (
+                <div className="kanban tb-board">
+                  {COLS.map(([k, label]) => {
+                    const items = list.filter((t) => t.status === k);
+                    return (
+                      <div key={k} className={`kcol tb-col tb-${k} ${over === k ? 'over' : ''}`}
+                        onDragOver={(e) => { if (canMove) { e.preventDefault(); setOver(k); } }}
+                        onDragLeave={() => setOver(null)}
+                        onDrop={(e) => { e.preventDefault(); setOver(null); const t = list.find((x) => x.id === Number(e.dataTransfer.getData('text/plain'))); if (t) setStatus(t, k); }}>
+                        <div className="kcol-head"><span>{label}</span><span>{items.length}</span></div>
+                        {items.map(card)}
+                        {!items.length && <div className="tb-empty">Arraste uma tarefa para cá</div>}
+                      </div>
+                    );
+                  })}
+                </div>
+              ) : (
+                <div className="card flush">
+                  <div className="table-wrap">
+                    <table className="table">
+                      <thead><tr><th>Tarefa</th>{team && <th>Responsável</th>}<th>Prazo</th><th>Prioridade</th><th>Situação</th><th /></tr></thead>
+                      <tbody>
+                        {COLS.flatMap(([k]) => list.filter((t) => t.status === k)).map((t) => {
+                          const [pl, pt] = PRIO[t.priority] || ['—', ''];
+                          return (
+                            <tr key={t.id} className={isLate(t) ? 'row-late' : ''}>
+                              <td className="clickable" style={{ cursor: 'pointer' }} onClick={() => setEdit(t)}><strong style={t.status === 'concluida' ? { textDecoration: 'line-through', color: 'var(--muted)' } : null}>{t.title}</strong><div className="muted small">{t.track_id_label}</div></td>
+                              {team && <td className="small">{t.employee_id_label || t.responsible || '—'}</td>}
+                              <td className={isLate(t) ? 'txt-danger' : ''}>{br(t.due_date)}{isLate(t) ? ' ⏰' : ''}</td>
+                              <td><Badge tone={pt}>{pl}</Badge></td>
+                              <td>
+                                {canMove ? (
+                                  <select value={t.status} onChange={(e) => setStatus(t, e.target.value)} style={{ maxWidth: 210 }}>
+                                    {COLS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+                                  </select>
+                                ) : optionLabel(ONBOARDING_STATUS, t.status)}
+                              </td>
+                              <td className="actions">
+                                {canMove && t.status === 'pendente' && <button className="btn sm" onClick={() => setStatus(t, 'andamento')}>▶ Começar</button>}
+                                {canMove && t.status === 'andamento' && <button className="btn sm primary" onClick={() => setStatus(t, isAdmin ? 'concluida' : 'aguardando')}>✓ Terminei</button>}
+                                {canMove && t.status === 'aguardando' && isAdmin && <button className="btn sm primary" onClick={() => setStatus(t, 'concluida')}>✓ Confirmar</button>}
+                              </td>
+                            </tr>
+                          );
+                        })}
+                        {!list.length && <tr><td colSpan={team ? 6 : 5} className="empty">Nenhuma tarefa com esses filtros.</td></tr>}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              )}
+            </>
+          );
+        }}
+      </Loading>
+      {edit && <EntityForm entity="onboarding_tasks" initial={edit} onClose={() => setEdit(null)} onSaved={() => { setEdit(null); reload(); }} onDeleted={() => { setEdit(null); reload(); }} />}
+    </div>
   );
 }
