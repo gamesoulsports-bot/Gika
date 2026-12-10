@@ -36,7 +36,7 @@ export default function StrategicPlan({ business }) {
         {it.content && <div className="pre small muted">{it.content}</div>}
       </div>
       <div className="plan-actions">
-        {!compact && <button className="btn sm ghost" onClick={() => setEditing(it)}>Editar</button>}
+        {compact ? <button className="btn sm ghost edit-btn" title="Editar" onClick={(e) => { e.stopPropagation(); setEditing(it); }}>✎</button> : <button className="btn sm ghost" onClick={() => setEditing(it)}>Editar</button>}
         <button className="btn sm ghost danger" title="Excluir" aria-label="Excluir" onClick={() => remove(it)}><TrashIcon /></button>
       </div>
     </div>
@@ -112,14 +112,14 @@ export default function StrategicPlan({ business }) {
                   <div key={g.id} className="clickable" style={{ cursor: 'pointer' }} onClick={() => setEditingGoal(g)}>
                     <div className="spread small" style={{ gap: 8 }}>
                       <span style={{ minWidth: 0 }} className={g.status === 'concluida' ? 'plan-done' : ''}>{g.title}{g.target ? <span className="muted"> — {g.target}</span> : null}</span>
-                      <span className="muted" style={{ flexShrink: 0 }}>{g.status === 'concluida' ? 'Concluída' : `${Math.round(g.progress || 0)}%`}</span>
+                      <span className="muted" style={{ flexShrink: 0 }}>{g.status === 'concluida' ? 'Concluída' : `${Math.round(g.progress || 0)}%`} <button className="btn sm ghost edit-btn" title="Editar" onClick={(e) => { e.stopPropagation(); setEditingGoal(g); }}>✎</button></span>
                     </div>
                     <Progress value={g.status === 'concluida' ? 100 : g.progress} />
                   </div>
                 ))}
               </div>
             ) : <div className="muted small">Nenhuma meta para {year}.</div>}
-            {by('observacao').length > 0 && biz === 'grupo' && <div className="small muted" style={{ marginTop: 10 }}>{by('observacao')[0].content}</div>}
+            {by('observacao').length > 0 && biz === 'grupo' && <div className="small muted" style={{ marginTop: 10 }}>{by('observacao')[0].content} <button className="btn sm ghost edit-btn" title="Editar" onClick={(e) => { e.stopPropagation(); setEditing(by('observacao')[0]); }}>✎</button></div>}
           </div>
         );
 
@@ -164,7 +164,10 @@ export default function StrategicPlan({ business }) {
                   <div className="small" style={{ textTransform: 'uppercase', letterSpacing: '.08em', opacity: 0.8 }}>Planejamento estratégico {year} · Grupo G3</div>
                   <h2 style={{ margin: '4px 0 8px' }}>{by('direcionamento')[1]?.content || 'Direcionamento do ano'}</h2>
                   <div className="pre">{by('direcionamento')[0]?.content}</div>
-                  <div className="row" style={{ marginTop: 8 }}>{by('direcionamento')[0] && <button className="btn sm" onClick={() => setEditing(by('direcionamento')[0])}>Editar</button>}</div>
+                  <div className="row" style={{ marginTop: 8 }}>
+                    {by('direcionamento')[1] && <button className="btn sm" onClick={() => setEditing(by('direcionamento')[1])}>✎ Editar lema</button>}
+                    {by('direcionamento')[0] && <button className="btn sm" onClick={() => setEditing(by('direcionamento')[0])}>✎ Editar direcionamento</button>}
+                  </div>
                 </div>
                 <div className="grid g3">
                   <Text section="proposito" />
@@ -172,9 +175,9 @@ export default function StrategicPlan({ business }) {
                   <div className="card">
                     <div className="card-head"><h2 style={{ margin: 0 }}>Valores</h2><button className="btn sm" onClick={() => add('valores')}>+</button></div>
                     <div className="row" style={{ flexWrap: 'wrap', gap: 6 }}>
-                      {by('valores').filter((v) => !v.content).map((v) => <span key={v.id} className="badge clickable" style={{ cursor: 'pointer' }} onClick={() => setEditing(v)}>{v.title}</span>)}
+                      {by('valores').filter((v) => !v.content).map((v) => <span key={v.id} className="badge clickable" style={{ cursor: 'pointer' }} title="Clique para editar" onClick={() => setEditing(v)}>{v.title} ✎</span>)}
                     </div>
-                    {by('valores').filter((v) => v.content).map((v) => <div key={v.id} className="small muted clickable" style={{ marginTop: 10, cursor: 'pointer' }} onClick={() => setEditing(v)}><strong>{v.title}:</strong> {v.content}</div>)}
+                    {by('valores').filter((v) => v.content).map((v) => <div key={v.id} className="small muted clickable" style={{ marginTop: 10, cursor: 'pointer' }} onClick={() => setEditing(v)}><strong>{v.title}:</strong> {v.content} <button className="btn sm ghost edit-btn" title="Editar" onClick={(e) => { e.stopPropagation(); setEditing(v); }}>✎</button></div>)}
                   </div>
                 </div>
                 <div className="grid g2">

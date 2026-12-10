@@ -89,7 +89,7 @@ function BusinessModels({ business }) {
                 <div className="grid g3">
                   {rows.map((m) => (
                     <div key={m.id} className="card clickable" style={{ padding: 12, cursor: 'pointer' }} onClick={() => setEditing(m)}>
-                      <strong>{m.name}</strong>
+                      <div className="spread"><strong>{m.name}</strong><button className="btn sm ghost edit-btn" title="Editar" onClick={(e) => { e.stopPropagation(); setEditing(m); }}>✎</button></div>
                       {m.essence && <div style={{ color: BIZ_COLOR[m.business], fontWeight: 600 }}>= {m.essence}</div>}
                       {m.essence_note && <div className="small muted">({m.essence_note})</div>}
                     </div>
@@ -117,11 +117,11 @@ function BusinessModels({ business }) {
               <div className="card">
                 <h2>Portfólio de serviços / produtos</h2>
                 <table className="table">
-                  <thead><tr><th>Marca</th><th>Função</th><th>Promessa</th><th>Principal cliente</th><th>Meta mensal</th></tr></thead>
+                  <thead><tr><th>Marca</th><th>Função</th><th>Promessa</th><th>Principal cliente</th><th>Meta mensal</th><th /></tr></thead>
                   <tbody>
                     {brands.map((m) => (
                       <tr key={m.id} className="clickable" onClick={() => setEditing(m)} style={{ cursor: 'pointer' }}>
-                        <td><strong>{m.name}</strong> <BizTag value={m.business} /></td><td>{m.role || '—'}</td><td>{m.promise || '—'}</td><td>{m.main_client || '—'}</td><td>{m.monthly_target || '—'}</td>
+                        <td><strong>{m.name}</strong> <BizTag value={m.business} /></td><td>{m.role || '—'}</td><td>{m.promise || '—'}</td><td>{m.main_client || '—'}</td><td>{m.monthly_target || '—'}</td><td className="actions"><button className="btn sm ghost" onClick={(e) => { e.stopPropagation(); setEditing(m); }}>Editar</button></td>
                       </tr>
                     ))}
                   </tbody>
