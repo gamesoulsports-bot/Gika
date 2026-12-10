@@ -3,10 +3,14 @@ import { useSearchParams } from 'react-router-dom';
 import { BUSINESSES, NOTE_AREAS, optionLabel } from '@shared/schema.js';
 import { data } from '../api.js';
 import { EntityForm, Loading, useLoad } from './ui.jsx';
+import gfitMark from '../assets/logos/gfit-mark.svg';
+import gamesoulMark from '../assets/logos/gamesoul-mark.png';
 
 export const money = (v) => (Number(v) || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 export const bizLabel = (k) => optionLabel(BUSINESSES, k);
-export const BIZ_COLOR = { grupo: '#0F3D3E', gika: '#3E8E8F', gfit: '#B88A2E', gamesoul: '#7A9CC6', pessoal: '#8C8C8C' };
+export const BIZ_COLOR = { grupo: '#111111', gika: '#B8901A', gfit: '#4A4A4A', gamesoul: '#7A6A2E', pessoal: '#8C8C8C' };
+export const BIZ_LOGO = { gfit: gfitMark, gamesoul: gamesoulMark };
+export const BizMark = ({ value, size = 16 }) => (BIZ_LOGO[value] ? <img className="biz-mark" src={BIZ_LOGO[value]} alt="" width={size} height={size} /> : null);
 export const BizTag = ({ value }) => (
   <span className="biz" style={{ background: (BIZ_COLOR[value] || '#888') + '22', color: BIZ_COLOR[value] || '#555' }}>{bizLabel(value)}</span>
 );
@@ -40,7 +44,7 @@ export function BusinessTabs({ value, onChange, include = BUSINESSES.map((b) => 
   return (
     <div className="biz-tabs" role="tablist" aria-label="Empresa">
       {BUSINESSES.filter(([k]) => include.includes(k)).map(([k, l]) => (
-        <button key={k} className={value === k ? 'active' : ''} onClick={() => onChange(k)} style={value === k ? { borderColor: BIZ_COLOR[k], color: BIZ_COLOR[k] } : undefined}>{l}</button>
+        <button key={k} className={value === k ? 'active' : ''} onClick={() => onChange(k)} style={value === k ? { borderColor: BIZ_COLOR[k], color: BIZ_COLOR[k] } : undefined}><BizMark value={k} />{l}</button>
       ))}
       {extra && <button className={extra.active ? 'active' : ''} onClick={extra.onClick}>{extra.label}</button>}
     </div>

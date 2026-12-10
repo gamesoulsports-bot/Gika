@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client';
 import { BrowserRouter, Link, NavLink, Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { MENU_SHORTCUTS, MODULES, MODULE_GROUPS, ROLES } from '@shared/schema.js';
 import { api, setUnauthorizedHandler } from './api.js';
+import { BizMark } from './components/office.jsx';
 import { ToastProvider } from './components/ui.jsx';
 import { TourProvider } from './components/Tour.jsx';
 import Login from './pages/Login.jsx';
@@ -49,7 +50,7 @@ const StudentArea = lazy(() => import('./pages/StudentArea.jsx'));
 const Account = lazy(() => import('./pages/Account.jsx'));
 
 
-const GROUP_ICON = { escritorio: '🏢', gika: '💪', gfit: '📱', gamesoul: '🛒', sistema: '⚙️' };
+const GROUP_ICON = { escritorio: '🏢', gika: '💪', gfit: <BizMark value="gfit" size={18} />, gamesoul: <BizMark value="gamesoul" size={18} />, sistema: '⚙️' };
 
 function Shell({ user, logout }) {
   const [open, setOpen] = useState(false);
@@ -116,8 +117,8 @@ function Shell({ user, logout }) {
         </nav>
         <div className="user">
           <div style={{ color: '#fff', fontWeight: 600 }}>{user.name}</div>
-          <div style={{ color: '#9fbcbc', marginBottom: 6 }}>{ROLES[user.role]}</div>
-          <NavLink to="/conta" style={{ color: '#9fd0d0', marginRight: 12 }}>Minha conta</NavLink>
+          <div style={{ color: '#a8a8a8', marginBottom: 6 }}>{ROLES[user.role]}</div>
+          <NavLink to="/conta" style={{ color: '#fff1a8', marginRight: 12 }}>Minha conta</NavLink>
           <button onClick={toggleDark}>{dark ? 'Modo claro' : 'Modo escuro'}</button>
           <button onClick={logout}>Sair</button>
         </div>

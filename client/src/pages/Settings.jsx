@@ -288,7 +288,7 @@ function Privacy() {
         <h2>Integrações</h2>
         <Loading state={state}>
           {(rows) => rows.map((i) => (
-            <div key={i.key} style={{ borderBottom: '1px solid #eef1f3', paddingBottom: 8 }}>
+            <div key={i.key} style={{ borderBottom: '1px solid #f3efdf', paddingBottom: 8 }}>
               <div className="spread"><strong>{i.name}</strong><span className={`badge ${i.connected ? 'ok' : ''}`}>{i.connected ? 'Conectado' : 'Não conectado'}</span></div>
               <div className="muted small">{i.note}</div>
             </div>

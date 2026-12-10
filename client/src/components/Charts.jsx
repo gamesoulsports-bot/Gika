@@ -4,15 +4,15 @@ import { Line, Bar, Doughnut } from 'react-chartjs-2';
 ChartJS.register(CategoryScale, LinearScale, PointElement, LineElement, BarElement, ArcElement, Tooltip, Legend, Filler);
 ChartJS.defaults.font.family = 'Inter, system-ui, sans-serif';
 ChartJS.defaults.font.size = 11;
-ChartJS.defaults.color = '#64717a';
+ChartJS.defaults.color = '#5f5f5f';
 
-export const PALETTE = ['#0F3D3E', '#3E8E8F', '#B88A2E', '#7A9CC6', '#C2665A', '#8C8C8C', '#5E7D4E'];
+export const PALETTE = ['#111111', '#E8C547', '#8C8C8C', '#B8901A', '#4A4A4A', '#F3DF8C', '#C9C9C9'];
 
 const base = {
   responsive: true,
   maintainAspectRatio: false,
   plugins: { legend: { display: false } },
-  scales: { x: { grid: { display: false } }, y: { beginAtZero: true, ticks: { precision: 0 }, grid: { color: '#eef1f3' } } },
+  scales: { x: { grid: { display: false } }, y: { beginAtZero: true, ticks: { precision: 0 }, grid: { color: '#f3efdf' } } },
 };
 
 export function LineChart({ labels, series, yPercent }) {
@@ -42,7 +42,7 @@ export function BarChart({ labels, series, stacked, horizontal }) {
           ...base,
           indexAxis: horizontal ? 'y' : 'x',
           plugins: { legend: { display: series.length > 1, position: 'bottom' } },
-          scales: { x: { stacked, grid: { display: false }, ticks: { precision: 0 } }, y: { stacked, beginAtZero: true, ticks: { precision: 0 }, grid: { color: '#eef1f3' } } },
+          scales: { x: { stacked, grid: { display: false }, ticks: { precision: 0 } }, y: { stacked, beginAtZero: true, ticks: { precision: 0 }, grid: { color: '#f3efdf' } } },
         }}
       />
     </div>
