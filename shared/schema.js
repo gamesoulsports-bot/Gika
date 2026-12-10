@@ -25,7 +25,7 @@ export const MODULES = [
   { key: 'agentes', label: 'Agentes de IA', path: '/agentes', group: 'escritorio' },
   { key: 'escritorio_3d', label: 'Escritório 3D', path: '/escritorio-3d', group: 'escritorio', access: 'agentes', menu: false },
   { key: 'tarefas', label: 'Checklists', path: '/tarefas', group: 'escritorio' },
-  { key: 'onboarding', label: 'Onboarding de Tarefas', path: '/onboarding', group: 'escritorio' },
+  { key: 'onboarding', label: 'Onboarding Equipe', path: '/onboarding', group: 'escritorio' },
   { key: 'reunioes', label: 'Reuniões', path: '/reunioes', group: 'escritorio' },
   { key: 'agenda', label: 'Agenda', path: '/agenda', group: 'escritorio' },
   { key: 'marketing', label: 'Marketing', path: '/marketing', group: 'escritorio' },

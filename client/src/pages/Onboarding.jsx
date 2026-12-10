@@ -52,7 +52,7 @@ export default function Onboarding() {
 
   return (
     <div className="stack">
-      <PageHead title="Onboarding de tarefas" sub="Cada colaborador entende a função, as responsabilidades e exatamente o que fazer, como fazer e quando entregar." />
+      <PageHead title="Onboarding Equipe" sub="Cada colaborador entende a função, as responsabilidades e exatamente o que fazer, como fazer e quando entregar." />
       <Tabs tabs={[['tarefas', '📋 Trilhas e tarefas'], ['equipe', '👥 Equipe'], ['minhas', '✅ Minhas tarefas']]} value={view} onChange={setView} />
       <BusinessTabs value={biz} onChange={(v) => { setBusiness(v); const n = new URLSearchParams(params); n.delete('trilha'); n.set('empresa', v); setParams(n, { replace: true }); }} include={COMPANIES} />
 

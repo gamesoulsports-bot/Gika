@@ -1,4 +1,4 @@
-// Onboarding de Tarefas → Equipe: cadastro dos funcionários reais, etapas da integração de cada um
+// Onboarding Equipe → Equipe: cadastro dos funcionários reais, etapas da integração de cada um
 // e as tarefas que estão com cada pessoa. (Funcionários humanos; os agentes de IA ficam em outro lugar.)
 import { useMemo, useState } from 'react';
 import { BUSINESSES, EMPLOYEE_STATUS, NOTE_AREAS, ONBOARDING_STATUS, SECTORS, TEAM_STEPS, optionLabel } from '@shared/schema.js';
