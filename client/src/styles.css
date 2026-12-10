@@ -462,9 +462,52 @@ table.table { width: 100%; border-collapse: collapse; }
 .auth-logo { display: block; width: 240px; max-width: 100%; height: auto; margin: 0 auto 6px; }
 
 /* Recolher o menu lateral */
-.menu-toggle { display: inline-flex; min-width: 36px; justify-content: center; font-size: 17px; line-height: 1; padding: 6px 9px; }
-.layout.menu-collapsed .sidebar { transform: translateX(-100%); }
-.layout.menu-collapsed .main { margin-left: 0; }
+.side-top { display: flex; align-items: flex-start; gap: 4px; padding: 14px 10px 0 12px; }
+.side-top .logo { padding: 4px 6px 14px; flex: 1; min-width: 0; }
+.side-toggle { background: none; border: 0; color: #fff; font-size: 20px; line-height: 1; width: 36px; height: 36px; border-radius: 8px; cursor: pointer; flex: none; }
+.side-toggle:hover { background: rgba(255, 255, 255, 0.1); color: var(--accent); }
+.sidebar, .main { transition: width 0.2s, margin-left 0.2s, transform 0.2s; }
+.layout.menu-collapsed .sidebar { width: 60px; }
+.layout.menu-collapsed .main { margin-left: 60px; }
 .layout.menu-collapsed .content { max-width: none; }
-.main { transition: margin-left 0.2s; }
-@media (max-width: 900px) { .menu-toggle { display: none; } .layout.menu-collapsed .sidebar.open { transform: none; } }
+.layout.menu-collapsed .side-top { padding: 14px 12px 10px; }
+.layout.menu-collapsed .side-top .logo,
+.layout.menu-collapsed .group-items,
+.layout.menu-collapsed .group-btn .grow,
+.layout.menu-collapsed .group-btn .chev,
+.layout.menu-collapsed .sidebar .user { display: none; }
+.layout.menu-collapsed .sidebar nav { padding: 4px 8px; overflow-x: hidden; }
+.layout.menu-collapsed .sidebar nav .group-btn { justify-content: center; padding: 10px 0; }
+@media (max-width: 900px) {
+  .side-toggle { display: none; }
+  .layout.menu-collapsed .sidebar { width: 248px; }
+  .layout.menu-collapsed .main { margin-left: 0; }
+  .layout.menu-collapsed .side-top .logo, .layout.menu-collapsed .group-items, .layout.menu-collapsed .group-btn .grow, .layout.menu-collapsed .group-btn .chev, .layout.menu-collapsed .sidebar .user { display: revert; }
+}
+
+/* Consultoria online */
+.cs-card { display: flex; flex-direction: column; gap: 10px; border-left: 4px solid var(--border); }
+.cs-card.warn { border-left-color: var(--accent); }
+.cs-card.late { border-left-color: var(--danger); }
+.cs-name { font-weight: 700; font-size: 15px; color: var(--text); }
+.cs-bar { display: grid; grid-template-columns: repeat(12, 1fr); gap: 3px; }
+.cs-seg { height: 8px; border: 0; padding: 0; border-radius: 4px; background: var(--border); cursor: pointer; }
+.cs-seg.done { background: var(--accent); }
+.cs-seg.cur { background: var(--brand); height: 8px; box-shadow: 0 0 0 2px var(--brand-soft); }
+.cs-seg:hover { outline: 2px solid var(--brand); outline-offset: 1px; }
+.cs-now { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; background: var(--brand-soft); border-radius: 8px; padding: 10px 12px; }
+.cs-facts { display: flex; flex-wrap: wrap; gap: 4px 16px; }
+.cs-alerts { display: flex; flex-wrap: wrap; gap: 6px; }
+.cs-alerts .badge { white-space: normal; }
+.cs-toolbar { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.cs-search { width: 220px; }
+.cs-toolbar .seg { margin-left: auto; }
+.seg button.on { background: var(--brand); color: #fff; font-weight: 600; }
+.cs-kanban { display: grid; grid-template-columns: repeat(4, minmax(240px, 1fr)); gap: 12px; overflow-x: auto; align-items: start; }
+.cs-col { background: rgba(0, 0, 0, 0.03); border-radius: var(--radius); padding: 8px; display: flex; flex-direction: column; gap: 8px; }
+.cs-col-head { display: flex; justify-content: space-between; padding: 4px 6px; }
+.cs-col .cs-card { padding: 12px; }
+.cs-col .cs-now { flex-direction: column; align-items: flex-start; }
+.linkish { background: none; border: 0; padding: 0; font: inherit; color: var(--brand-2); text-decoration: underline; cursor: pointer; }
+.side-top .logo { font-size: 13px; letter-spacing: 0.04em; }
+.cs-col .cs-card > .spread { flex-wrap: nowrap; }

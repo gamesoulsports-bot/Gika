@@ -91,7 +91,10 @@ function Shell({ user, logout }) {
   return (
     <div className={`layout ${collapsed ? 'menu-collapsed' : ''}`}>
       <aside className={`sidebar ${open ? 'open' : ''}`}>
-        <div className="logo">ECOSSISTEMA GIKA 360<span>Gika Treinadora · GFIT Trainer · Game Soul Sports</span></div>
+        <div className="side-top">
+          <button className="side-toggle" onClick={toggleCollapsed} title={collapsed ? 'Mostrar o menu' : 'Esconder o menu'} aria-label={collapsed ? 'Mostrar o menu' : 'Esconder o menu'}>☰</button>
+          <div className="logo">ECOSSISTEMA GIKA 360<span>Gika Treinadora · GFIT Trainer · Game Soul Sports</span></div>
+        </div>
         <nav aria-label="Módulos">
           {MODULE_GROUPS.map(([g, glabel]) => {
             const items = allowed.filter((m) => m.group === g && m.menu !== false);
@@ -100,7 +103,7 @@ function Shell({ user, logout }) {
             const isOpen = g === tourGroup || (openGroups[g] ?? g === currentGroup);
             return (
               <div key={g} className={`menu-group ${isOpen ? 'open' : ''}`}>
-                <button className="group-btn" onClick={() => toggleGroup(g, !isOpen)} aria-expanded={isOpen}>
+                <button className="group-btn" title={glabel} onClick={() => { if (collapsed) { toggleCollapsed(); toggleGroup(g, true); } else toggleGroup(g, !isOpen); }} aria-expanded={isOpen}>
                   <span className="gi">{GROUP_ICON[g]}</span><span className="grow">{glabel}</span><span className="chev">▸</span>
                 </button>
                 {isOpen && (
@@ -129,7 +132,6 @@ function Shell({ user, logout }) {
       <div className="main">
         <div className="topbar">
           <button className="btn sm burger" onClick={() => setOpen(true)} aria-label="Abrir menu">☰</button>
-          <button className="btn sm menu-toggle" onClick={toggleCollapsed} title={collapsed ? 'Mostrar o menu' : 'Esconder o menu'} aria-label={collapsed ? 'Mostrar o menu' : 'Esconder o menu'}>☰</button>
           <strong>{current?.label || ''}</strong>
         </div>
         <div className="content">
