@@ -858,3 +858,27 @@ table.table { width: 100%; border-collapse: collapse; }
 .tb-actions { display: flex; gap: 6px; }
 .tb-empty { border: 1.5px dashed #d5cba0; border-radius: 8px; padding: 14px; text-align: center; color: var(--muted); font-size: 12px; }
 .row-late td:first-child { box-shadow: inset 3px 0 0 var(--danger); }
+
+/* ---------- Estratégia → Planejamento financeiro ---------- */
+.fp-hero { display: flex; justify-content: space-between; align-items: center; gap: 16px; flex-wrap: wrap; background: #111; color: #fff; }
+.fp-hero .small { color: #cfcfcf; max-width: 760px; }
+.fp-kicker { color: #f3dc8a; font-size: 12px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; }
+.fp-hero .btn { background: #222; color: #fff; border-color: #444; }
+.fp-targets { display: flex; flex-wrap: wrap; gap: 14px; align-items: flex-end; }
+.fp-in { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--muted); }
+.fp-in span { display: inline-flex; align-items: center; gap: 4px; color: var(--text); }
+.fp-in input { width: 78px; }
+.fp-targets .btn.primary { margin-left: auto; }
+.fp-table th.fp-goal, .fp-table td.fp-goal { background: #fffbe8; }
+.fp-grid { display: grid; gap: 14px; grid-template-columns: repeat(auto-fill, minmax(360px, 1fr)); }
+.fp-bars { display: grid; grid-template-columns: repeat(12, 1fr); gap: 4px; height: 92px; align-items: end; }
+.fp-bar { display: flex; flex-direction: column; align-items: center; gap: 2px; height: 100%; }
+.fp-pair { flex: 1; width: 100%; display: flex; gap: 2px; align-items: flex-end; justify-content: center; }
+.fp-pair i { width: 42%; border-radius: 3px 3px 0 0; min-height: 1px; }
+.fp-pair i.r { background: #3c9a5f; }
+.fp-pair i.d { background: #d9534f; }
+.fp-bar span { font-size: 10px; color: var(--muted); }
+.fp-acts { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 6px; font-size: 13px; }
+.fp-acts li.alta::marker { color: var(--danger); }
+.fp-acts li.alta { font-weight: 600; }
+.fp-table td, .fp-table th { white-space: nowrap; }

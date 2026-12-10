@@ -4,6 +4,7 @@ import { ENTITIES, optionLabel } from '@shared/schema.js';
 import { br, data } from '../../api.js';
 import { EntityForm, EntityTable, Loading, PageHead, Tabs, useLoad } from '../../components/ui.jsx';
 import StrategicPlan from './Plan.jsx';
+import FinancePlan from './FinancePlan.jsx';
 import { BizTag, BusinessTabs, NotesBoard, Progress, useBusiness } from '../../components/office.jsx';
 
 const GF = Object.fromEntries(ENTITIES.goals.fields.map((f) => [f.name, f]));
@@ -145,8 +146,9 @@ export default function Strategy() {
     <div>
       <PageHead title="Estratégia" sub="Planejamento do ano, modelo de negócio, metas, indicadores e ideias de cada empresa." />
       <BusinessTabs value={business} onChange={setBusiness} />
-      <Tabs tabs={[['planejamento', 'Planejamento'], ['modelo', 'Modelo de negócio'], ['melhorias', 'Melhorias'], ['metas', 'Metas e planejamento'], ['indicadores', 'Indicadores'], ['ideias', 'Banco de ideias'], ['anotacoes', 'Anotações estratégicas']]} value={tab} onChange={setTab} />
+      <Tabs tabs={[['planejamento', 'Planejamento'], ['financeiro', '💰 Planejamento financeiro'], ['modelo', 'Modelo de negócio'], ['melhorias', 'Melhorias'], ['metas', 'Metas e planejamento'], ['indicadores', 'Indicadores'], ['ideias', 'Banco de ideias'], ['anotacoes', 'Anotações estratégicas']]} value={tab} onChange={setTab} />
       {tab === 'planejamento' && <StrategicPlan business={business} />}
+      {tab === 'financeiro' && <FinancePlan business={business} />}
       {tab === 'modelo' && <BusinessModels business={business} />}
       {tab === 'melhorias' && <EntityTable key={business} entity="ideas" params={{ ...bp, category: 'processo' }} fixed={{ ...bp, category: 'processo' }} createLabel="Nova melhoria" />}
       {tab === 'metas' && <Goals business={business} />}
