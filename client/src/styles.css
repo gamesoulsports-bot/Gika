@@ -642,3 +642,23 @@ table.table { width: 100%; border-collapse: collapse; }
 @keyframes micpulse { 0% { box-shadow: 0 0 0 0 rgba(217,54,43,.5); } 100% { box-shadow: 0 0 0 12px rgba(217,54,43,0); } }
 .msg-say { margin-top: 6px; border: 1px solid var(--border); background: #fff; border-radius: 999px; font: inherit; font-size: 11.5px; padding: 1px 9px; cursor: pointer; color: var(--muted); }
 .msg-say:hover, .msg-say.on { background: #fff4bf; color: #111; }
+.ao-hero { padding-right: 56px; }
+.ao-min { position: absolute; top: 12px; right: 14px; z-index: 2; width: 32px; height: 32px; border-radius: 10px; border: 1px solid rgba(255,255,255,.25); background: rgba(255,255,255,.08); color: #fff; font-size: 16px; cursor: pointer; }
+.ao-min:hover { background: rgba(255,255,255,.18); }
+.ao-hero.min { padding-top: 12px; padding-bottom: 12px; gap: 10px; }
+.ao-mini { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; font-size: 13px; color: #ccc; }
+.ao-mini strong { color: #fff; font-size: 16px; }
+.ao-mini .hot { color: #ff8a80; }
+.ao-mini .ao-ia { font-size: 13px !important; padding: 0; }
+.ao-rooms { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; position: relative; z-index: 1; }
+.ao-rooms .btn { background: transparent; color: #fff; border-color: rgba(255,255,255,.3); }
+.ao-rooms .btn:hover { background: rgba(255,255,255,.1); }
+.ao-room { display: inline-flex; align-items: center; gap: 6px; border: 1px solid rgba(255,255,255,.18); background: rgba(255,255,255,.06); color: #fff; border-radius: 999px; padding: 6px 12px; font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
+.ao-room:hover { background: rgba(255,255,255,.14); }
+.ao-room.on { background: #fff4bf; color: #111; border-color: #fff4bf; }
+.ao-room b { background: #e0a020; color: #fff; border-radius: 999px; font-size: 11px; padding: 0 7px; }
+.ao-room b.hot { background: #d9362b; }
+.ro-dock { position: fixed; right: 20px; bottom: 20px; z-index: 60; display: inline-flex; align-items: center; gap: 8px; background: #111; color: #fff; border: 0; border-radius: 999px; padding: 10px 14px 10px 16px; font: inherit; font-weight: 700; box-shadow: 0 8px 24px rgba(0,0,0,.3); cursor: pointer; }
+.ro-dock b { color: #e8c547; }
+.ro-dock i { font-style: normal; margin-left: 4px; padding: 0 6px; border-radius: 999px; color: #bbb; }
+.ro-dock i:hover { background: rgba(255,255,255,.15); color: #fff; }

@@ -255,7 +255,7 @@ function RoomChat({ agent, ai, onChanged }) {
 }
 
 /** Painel lateral da sala: equipe, fila de cada bonequinho e conversa com a IA. */
-function RoomPanel({ room, people, aiAgent, ai, focus, setFocus, onClose, onChanged, isAdmin, openKey }) {
+function RoomPanel({ room, people, aiAgent, ai, focus, setFocus, onClose, onMin, onChanged, isAdmin, openKey }) {
   const [, label, icon] = room;
   const [view, setView] = useState(aiAgent ? 'chat' : 'fila');
   const total = people.reduce((n, a) => n + a.items.length, 0);
@@ -265,7 +265,10 @@ function RoomPanel({ room, people, aiAgent, ai, focus, setFocus, onClose, onChan
     <aside className="ro-panel">
       <div className="ro-head">
         <div className="ro-title"><span className="ro-icon">{icon}</span><div><div className="ro-kicker">Sala</div><h2>{label}</h2></div></div>
-        <button className="btn sm ghost" onClick={onClose} aria-label="Fechar">✕</button>
+        <div className="row" style={{ gap: 2 }}>
+          <button className="btn sm ghost" onClick={onMin} aria-label="Minimizar" title="Minimizar">—</button>
+          <button className="btn sm ghost" onClick={onClose} aria-label="Fechar" title="Fechar">✕</button>
+        </div>
       </div>
       <div className="ro-team">
         {people.map((a) => {
@@ -321,12 +324,15 @@ export default function Agents() {
   const [focus, setFocus] = useState(null);
   const [keyModal, setKeyModal] = useState(false);
   const sala = params.get('sala') || params.get('agente');
+  const [heroMin, setHeroMin] = useState(() => localStorage.getItem('ao_hero_min') === '1');
+  const [panelMin, setPanelMin] = useState(false);
+  const toggleHero = () => { const v = !heroMin; setHeroMin(v); localStorage.setItem('ao_hero_min', v ? '1' : '0'); };
   useEffect(() => {
     const t = setInterval(office.reload, 60000);
     return () => clearInterval(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
-  const openRoom = (key, who = null) => { setFocus(who); setParams(key ? { sala: key } : {}); };
+  const openRoom = (key, who = null) => { setFocus(who); setPanelMin(false); setParams(key ? { sala: key } : {}); };
 
   const od = office.data;
   const ad = ai.data;
@@ -345,25 +351,46 @@ export default function Agents() {
 
   return (
     <div className="stack" style={{ gap: 16 }}>
-      <div className="ao-hero">
-        <div>
-          <div className="ao-kicker">Agentes de IA · Gika, GFIT, Game Soul e Grupo</div>
-          <h1>{hello}, {user.name.split(' ')[0]} 👋</h1>
-          <div className="ao-sub">Cada sala tem a equipe que organiza as pendências e um agente de IA para conversar. Clique numa sala ou numa mesa.</div>
-        </div>
-        <div className="ao-stats">
-          <div><strong>{working}<small>/{od.agents.length}</small></strong><span>trabalhando</span></div>
-          <div><strong>{total}</strong><span>na fila</span></div>
-          <div className={urgent ? 'hot' : ''}><strong>{urgent}</strong><span>urgentes</span></div>
-          <div><strong className={`ao-ia ${ad.status.configured ? 'on' : ''}`}>{ad.status.configured ? 'Ligada' : 'Desligada'}</strong><span>IA</span></div>
-        </div>
-        <div className="ao-actions">
+      <div className={`ao-hero ${heroMin ? 'min' : ''}`}>
+        <button className="ao-min" onClick={toggleHero} title={heroMin ? 'Expandir' : 'Minimizar'} aria-label={heroMin ? 'Expandir' : 'Minimizar'}>{heroMin ? '▾' : '—'}</button>
+        {heroMin ? (
+          <div className="ao-mini">
+            <strong>{hello}, {user.name.split(' ')[0]} 👋</strong>
+            <span>{working}/{od.agents.length} trabalhando</span><span>{total} na fila</span><span className={urgent ? 'hot' : ''}>{urgent} urgentes</span>
+            <span className={`ao-ia ${ad.status.configured ? 'on' : ''}`}>IA {ad.status.configured ? 'ligada' : 'desligada'}</span>
+          </div>
+        ) : (
+          <>
+            <div>
+              <div className="ao-kicker">Agentes de IA · Gika, GFIT, Game Soul e Grupo</div>
+              <h1>{hello}, {user.name.split(' ')[0]} 👋</h1>
+              <div className="ao-sub">Cada sala tem a equipe que organiza as pendências e um agente de IA para conversar. Abra uma sala pelos botões abaixo ou clicando no escritório.</div>
+            </div>
+            <div className="ao-stats">
+              <div><strong>{working}<small>/{od.agents.length}</small></strong><span>trabalhando</span></div>
+              <div><strong>{total}</strong><span>na fila</span></div>
+              <div className={urgent ? 'hot' : ''}><strong>{urgent}</strong><span>urgentes</span></div>
+              <div><strong className={`ao-ia ${ad.status.configured ? 'on' : ''}`}>{ad.status.configured ? 'Ligada' : 'Desligada'}</strong><span>IA</span></div>
+            </div>
+          </>
+        )}
+        <div className="ao-rooms">
+          {rooms.map(({ r: [key, label, icon], people }) => {
+            const n = people.reduce((x, a) => x + a.items.length, 0);
+            const hot = people.some((a) => a.items.some((i) => i.urgent));
+            return (
+              <button key={key} className={`ao-room ${sala === key ? 'on' : ''}`} onClick={() => openRoom(sala === key && !panelMin ? null : key)}>
+                <span>{icon}</span>{label}{n > 0 && <b className={hot ? 'hot' : ''}>{n}</b>}
+              </button>
+            );
+          })}
+          <span className="grow" />
           <button className="btn sm" onClick={() => { office.reload(); ai.reload(); }}>↻ Atualizar</button>
           {user.role === 'admin' && <button className="btn sm" onClick={() => setKeyModal(true)}>{ad.status.configured ? '⚙ Configurar IA' : '⚡ Ligar a IA'}</button>}
         </div>
       </div>
 
-      <div className={`office-wrap ${current ? 'with-room' : ''}`}>
+      <div className={`office-wrap ${current && !panelMin ? 'with-room' : ''}`}>
         <div className="office">
           <div className="wall">
             <div className="window" /><div className="clock">🕒</div><div className="window" />
@@ -396,9 +423,15 @@ export default function Agents() {
             {loose.map((a) => <Desk key={a.key} agent={a} selected={false} onSelect={() => {}} />)}
           </div>
         </div>
-        {current && (
+        {current && panelMin && (
+          <button className="ro-dock" onClick={() => setPanelMin(false)} title="Abrir a sala">
+            <span>{current.r[2]}</span> Sala {current.r[1]} <b>▴</b>
+            <i role="button" aria-label="Fechar" onClick={(e) => { e.stopPropagation(); openRoom(null); }}>✕</i>
+          </button>
+        )}
+        {current && !panelMin && (
           <RoomPanel key={current.r[0]} room={current.r} people={current.people} aiAgent={current.aiAgent} ai={ad}
-            focus={focus} setFocus={setFocus} onClose={() => openRoom(null)} onChanged={ai.reload}
+            focus={focus} setFocus={setFocus} onClose={() => openRoom(null)} onMin={() => setPanelMin(true)} onChanged={ai.reload}
             isAdmin={user.role === 'admin'} openKey={() => setKeyModal(true)} />
         )}
       </div>
