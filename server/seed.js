@@ -1,3 +1,4 @@
+import { SYSTEM_PAGES } from '../shared/schema.js';
 import { db, getSettings, setSetting } from './db.js';
 import { create, syncAllConsulting } from './crud.js';
 import { syncAllCharges } from './student-billing.js';
@@ -170,6 +171,46 @@ function upgrades() {
       setSetting('seed_version', 22);
     })();
   }
+  if (version < 23) {
+    db.transaction(() => {
+      seedOwnerTasks();
+      setSetting('seed_version', 23);
+    })();
+  }
+}
+
+// Primeiras tarefas da proprietária em "Minhas tarefas" (Onboarding Equipe). Liga o usuário dela a um cadastro na equipe se ainda não tiver.
+export function seedOwnerTasks() {
+  const owner = db.prepare('SELECT * FROM users WHERE is_owner = 1').get();
+  if (!owner) return;
+  let empId = owner.employee_id;
+  if (!empId || !db.prepare('SELECT 1 FROM employees WHERE id = ?').get(empId)) {
+    empId = create('employees', {
+      business: 'grupo', name: owner.name, email: owner.email, phone: owner.phone || null, job_title: 'Proprietária / CEO', sector: 'gestao',
+      status: 'ativo', steps_done: ['documentos', 'acesso', 'cultura', 'funcao', 'trilha', 'acompanhamento', 'avaliacao'],
+    }, SYS).id;
+    db.prepare('UPDATE users SET employee_id = ? WHERE id = ?').run(empId, owner.id);
+  }
+  if (db.prepare('SELECT 1 FROM onboarding_tasks WHERE employee_id = ?').get(empId)) return;
+  const track = create('onboarding_tracks', {
+    business: 'grupo', name: 'Proprietária / CEO', collaborator: owner.name, employee_id: empId, sector: 'estrategia', mentor: owner.name, status: 'ativo',
+    presentation: 'Rotina da proprietária: fechar 2026, deixar 2027 pronto e organizar a equipe dentro do sistema.',
+  }, SYS);
+  const pages = new Set(SYSTEM_PAGES.map(([k]) => k));
+  const tasks = [
+    ['Renovar o plano de e-mail do gfitrainer.com.br', 'O plano de e-mail da Hostinger vence em 25/12/2026. Sem ele, o e-mail do sistema (convites, avisos) para de funcionar.', null, '2026-12-20', 'alta', 'geral', ['Entre no painel da Hostinger', 'Abra E-mails › gfitrainer.com.br', 'Renove o plano antes de 25/12']],
+    ['Conectar o e-mail da Hostinger ao sistema', 'Com o e-mail conectado, os convites para funcionários saem automaticamente.', '/comunicacao', '2026-12-15', 'alta', 'geral', ['Abra Comunicação › Integrações', 'No quadro E-mail (SMTP): servidor smtp.hostinger.com, porta 465', 'Usuário = endereço completo e a senha da caixa', 'Clique em "Salvar" e depois em "Enviar teste"']],
+    ['Fechamento financeiro de dezembro', 'Dar baixa nas contas do mês e conferir o resultado de cada empresa.', '/financeiro', '2026-12-31', 'alta', 'financeiro', ['Abra o Financeiro', 'Dê baixa no que foi pago e recebido', 'Confira o resultado por empresa na aba Resumo']],
+    ['Cadastrar a equipe no Onboarding Equipe', 'Cada funcionário com o próprio login e só o acesso que precisa.', '/admin', '2026-12-18', 'media', 'pessoas', ['Abra o Painel administrativo', 'Clique em "Adicionar Funcionário"', 'Escolha o nível de acesso e as permissões', 'Envie o convite']],
+    ['Revisar as metas e o plano de 2027', 'Conferir os objetivos, as metas por empresa e as ações do 1º trimestre.', '/estrategia', '2026-12-28', 'media', 'estrategia', ['Abra a Estratégia › Planejamento', 'Revise as metas de 2027', 'Marque o que já está encaminhado para o 1º trimestre']],
+    ['Ligar a IA dos agentes', 'Para os agentes de IA responderem, conversarem e ajudarem nas rotinas.', '/agentes', '2026-12-22', 'baixa', 'geral', ['Abra Agentes de IA', 'Clique em "Ligar a IA"', 'Informe a chave da Anthropic']],
+  ];
+  tasks.forEach(([title, description, page, due_date, priority, sector, how_to], i) => {
+    create('onboarding_tasks', {
+      track_id: track.id, stage: '3', sector, title, description, page: page && pages.has(page) ? page : null, how_to, due_date, priority,
+      responsible: owner.name, employee_id: empId, status: 'pendente', sort: i,
+    }, SYS);
+  });
 }
 
 // Metas por empresa (prioridades do ano) informadas pela Gika.
