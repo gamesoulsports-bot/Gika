@@ -724,6 +724,15 @@ export class OfficeWorld {
       this.focusZoom = Math.max(this.camera.zoom, 1.8);
     }
   }
+  focusChars(keys) {
+    const list = keys.map((k) => this.chars[k]).filter(Boolean);
+    if (!list.length) return;
+    if (this.selected) this.select(null);
+    const x = list.reduce((n, ch) => n + ch.desk.seat.p.x, 0) / list.length;
+    const z = list.reduce((n, ch) => n + ch.desk.seat.p.y, 0) / list.length;
+    this.focusTarget = new THREE.Vector3(x + 3, 0, z);
+    this.focusZoom = list.length > 2 ? 1.5 : 1.8;
+  }
   focusAll() {
     this.focusTarget = new THREE.Vector3(4, 0, -1.5);
     this.focusZoom = 1;

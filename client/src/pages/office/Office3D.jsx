@@ -122,7 +122,7 @@ function TaskRow({ t, onPatch, onDelete }) {
   );
 }
 
-function AgentPanel({ c, info, tasks, queue, projects, onClose, onPatch, onDelete, onCreate }) {
+function AgentPanel({ c, info, tasks, queue, projects, onClose, onPatch, onDelete, onCreate, onChat }) {
   const nav = useNavigate();
   const [tab, setTab] = useState('tarefas');
   const mine = tasks.filter((t) => t.agent === c.key);
@@ -178,7 +178,7 @@ function AgentPanel({ c, info, tasks, queue, projects, onClose, onPatch, onDelet
           </div>
         )}
         <div className="o3-panel-actions">
-          <button className="o3-btn primary" onClick={() => nav(`/agentes?sala=${c.ai}`)}>💬 Conversar com a IA</button>
+          <button className="o3-btn primary" onClick={() => (onChat ? onChat(c.ai) : nav(`/agentes?sala=${c.ai}`))}>💬 Conversar com a IA</button>
           <button className="o3-btn" onClick={() => nav(c.link)}>Abrir setor →</button>
         </div>
       </div>
@@ -249,7 +249,7 @@ function BoardPanel({ tasks, projects, onClose, onPatch, onCreate, onPickAgent }
   );
 }
 
-export default function Office3D() {
+export default function Office3D({ embedded = false, roomPanel = null, onChat, onCloseRoom, focusRoom = null }) {
   const toast = useToast();
   const mount = useRef(null);
   const wrap = useRef(null);
@@ -264,6 +264,14 @@ export default function Office3D() {
   const [err, setErr] = useState(null);
   const [ready, setReady] = useState(false);
   const lastMin = useRef(-1);
+  const closeRoom = useRef(onCloseRoom);
+  closeRoom.current = onCloseRoom;
+  useEffect(() => {
+    if (!focusRoom || !ready) return;
+    setSel(null);
+    setBoard(false);
+    world.current?.focusChars(CHARS.filter((x) => x.ai === focusRoom).map((x) => x.key));
+  }, [focusRoom, ready]);
 
   const pushFeed = useCallback((text) => {
     const id = Math.random();
@@ -294,8 +302,8 @@ export default function Office3D() {
       if (!alive || !mount.current) return;
       try {
         w = new OfficeWorld(mount.current, {
-          onSelect: (k) => { setSel(k); setBoard(false); },
-          onBoard: () => { setBoard(true); setSel(null); },
+          onSelect: (k) => { setSel(k); setBoard(false); closeRoom.current?.(); },
+          onBoard: () => { setBoard(true); setSel(null); closeRoom.current?.(); },
           onMeetingRoom: () => pushFeed('🤝 Sala de reunião: clique em "Reunião agora" para chamar a equipe.'),
           onEvent: (t) => pushFeed(t),
           onTick: (m) => {
@@ -350,6 +358,7 @@ export default function Office3D() {
 
   useEffect(() => { world.current?.setSpeed(speed); }, [speed, ready]);
   useEffect(() => { if (ready) world.current?.select(sel); }, [sel, ready]);
+  const pickChar = (k) => { setSel(sel === k ? null : k); setBoard(false); if (k) onCloseRoom?.(); };
 
   const teamXp = Object.values(info).reduce((n, i) => n + i.xp, 0);
   const counts = STATUS.map((s) => ({ ...s, n: Object.values(info).filter((i) => i.status === s.key).length }));
@@ -408,16 +417,17 @@ export default function Office3D() {
 
   const c = sel ? CH[sel] : null;
   return (
-    <div className="o3" ref={wrap}>
+    <div className={`o3 ${embedded ? 'embedded' : ''}`} ref={wrap}>
       <div className="o3-canvas" ref={mount} />
       {!ready && !err && <div className="o3-loading"><div className="o3-spin" />Montando o escritório…</div>}
       {err && <div className="o3-loading">{err}</div>}
 
       <div className="o3-hud">
-        <div className="o3-brand">
+        {!embedded && <div className="o3-brand">
           <span className="o3-logo">🏢</span>
           <div><b>Escritório Virtual de IA</b><span>🕒 {clock || '--:--'} · {CHARS.length} agentes · {SECTORS.length} setores</span></div>
-        </div>
+        </div>}
+        {embedded && <span className="o3-pill o3-clock">🕒 {clock || '--:--'}</span>}
         <div className="o3-team">
           {counts.map((s) => <span key={s.key} className="o3-pill" title={s.label}><i style={{ background: s.color }} />{s.icon} {s.n}</span>)}
           <span className="o3-pill">🗂 {openTasks} abertas</span>
@@ -428,7 +438,7 @@ export default function Office3D() {
           <div className="o3-speed" role="group" aria-label="Velocidade">
             {[[0, '⏸'], [1, '▶'], [2, '▶▶'], [3, '▶▶▶']].map(([v, l]) => <button key={v} className={speed === v ? 'on' : ''} onClick={() => setSpeed(v)} title={v ? `Velocidade ${v}x` : 'Pausar'}>{l}</button>)}
           </div>
-          <button className="o3-btn" onClick={() => { setBoard(true); setSel(null); }}>📋 Quadro</button>
+          <button className="o3-btn" onClick={() => { setBoard(true); setSel(null); onCloseRoom?.(); }}>📋 Quadro</button>
           <button className="o3-btn" onClick={() => world.current?.startMeeting()}>🤝 Reunião agora</button>
           <button className="o3-btn" onClick={() => { setSel(null); world.current?.focusAll(); }} title="Ver o escritório inteiro">🎯</button>
           <button className="o3-btn" onClick={full} title="Tela cheia">⛶</button>
@@ -445,7 +455,7 @@ export default function Office3D() {
             <span className="o3-bar-label">{s.icon} {s.label}</span>
             <div className="o3-bar-people">
               {CHARS.filter((x) => x.sector === s.key).map((x) => (
-                <button key={x.key} className={`o3-portrait ${sel === x.key ? 'on' : ''}`} onClick={() => { setSel(sel === x.key ? null : x.key); setBoard(false); }} title={`${x.name} · ${x.role} · ${ST[info[x.key].status].label}`}>
+                <button key={x.key} className={`o3-portrait ${sel === x.key ? 'on' : ''}`} onClick={() => pickChar(x.key)} title={`${x.name} · ${x.role} · ${ST[info[x.key].status].label}`}>
                   <Face c={x} size={40} status={info[x.key].status} />
                   <span>{x.name}</span>
                 </button>
@@ -455,13 +465,14 @@ export default function Office3D() {
         ))}
       </div>
 
-      {!sel && !board && ready && <div className="o3-hint">🖱️ Arraste para girar · role para aproximar · clique num personagem ou no quadro de tarefas</div>}
+      {!sel && !board && !roomPanel && ready && <div className="o3-hint">🖱️ Arraste para girar · role para aproximar · clique num personagem ou no quadro de tarefas</div>}
 
-      {c && tasks && (
-        <AgentPanel c={c} info={info[c.key]} tasks={tasks} queue={c.queue ? queues[c.queue] || [] : []} projects={projects}
+      {roomPanel && <div className="o3-room">{roomPanel}</div>}
+      {!roomPanel && c && tasks && (
+        <AgentPanel onChat={onChat} c={c} info={info[c.key]} tasks={tasks} queue={c.queue ? queues[c.queue] || [] : []} projects={projects}
           onClose={() => setSel(null)} onPatch={patch} onDelete={remove} onCreate={create} />
       )}
-      {board && tasks && <BoardPanel tasks={tasks} projects={projects} onClose={() => setBoard(false)} onPatch={patch} onCreate={create} onPickAgent={(k) => { setBoard(false); setSel(k); }} />}
+      {!roomPanel && board && tasks && <BoardPanel tasks={tasks} projects={projects} onClose={() => setBoard(false)} onPatch={patch} onCreate={create} onPickAgent={(k) => { setBoard(false); setSel(k); }} />}
     </div>
   );
 }

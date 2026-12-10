@@ -3,7 +3,8 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 import { api, brDateTime } from '../../api.js';
 import { Link } from 'react-router-dom';
 import { Modal, useLoad, useToast } from '../../components/ui.jsx';
-import { Desk, Floor, LOOK, Person, ROOMS, roomOf } from '../VirtualOffice.jsx';
+import { LOOK, Person, ROOMS } from '../VirtualOffice.jsx';
+import Office3D from './Office3D.jsx';
 import { AuthCtx } from '../../auth.js';
 import { DraftCard, useMsgStatus } from '../../components/Messaging.jsx';
 
@@ -346,7 +347,6 @@ export default function Agents() {
   const urgent = od.agents.reduce((n, a) => n + a.items.filter((i) => i.urgent).length, 0);
   const rooms = ROOMS.map((r) => ({ r, people: od.agents.filter((a) => r[3].includes(a.key)), aiAgent: ad.agents.find((x) => x.key === r[0]) }))
     .filter((x) => x.people.length || x.aiAgent);
-  const loose = od.agents.filter((a) => !roomOf(a.key));
   const current = rooms.find((x) => x.r[0] === sala);
 
   return (
@@ -356,7 +356,7 @@ export default function Agents() {
         {heroMin ? (
           <div className="ao-mini">
             <strong>{hello}, {user.name.split(' ')[0]} 👋</strong>
-            <span>{working}/{od.agents.length} trabalhando</span><span>{total} na fila</span><span className={urgent ? 'hot' : ''}>{urgent} urgentes</span>
+            <span>{working}/{od.agents.length} com pendências</span><span>{total} na fila</span><span className={urgent ? 'hot' : ''}>{urgent} urgentes</span>
             <span className={`ao-ia ${ad.status.configured ? 'on' : ''}`}>IA {ad.status.configured ? 'ligada' : 'desligada'}</span>
           </div>
         ) : (
@@ -364,10 +364,10 @@ export default function Agents() {
             <div>
               <div className="ao-kicker">Agentes de IA · Gika, GFIT, Game Soul e Grupo</div>
               <h1>{hello}, {user.name.split(' ')[0]} 👋</h1>
-              <div className="ao-sub">Cada sala tem a equipe que organiza as pendências e um agente de IA para conversar. Abra uma sala pelos botões abaixo ou clicando no escritório.</div>
+              <div className="ao-sub">Cada sala tem a equipe que organiza as pendências e um agente de IA para conversar. Abra uma sala pelos botões abaixo para ver a fila e conversar com a IA, ou clique num personagem no escritório 3D.</div>
             </div>
             <div className="ao-stats">
-              <div><strong>{working}<small>/{od.agents.length}</small></strong><span>trabalhando</span></div>
+              <div><strong>{working}<small>/{od.agents.length}</small></strong><span>com pendências</span></div>
               <div><strong>{total}</strong><span>na fila</span></div>
               <div className={urgent ? 'hot' : ''}><strong>{urgent}</strong><span>urgentes</span></div>
               <div><strong className={`ao-ia ${ad.status.configured ? 'on' : ''}`}>{ad.status.configured ? 'Ligada' : 'Desligada'}</strong><span>IA</span></div>
@@ -390,52 +390,19 @@ export default function Agents() {
         </div>
       </div>
 
-      <div className={`office-wrap ${current && !panelMin ? 'with-room' : ''}`}>
-        <div className="office">
-          <div className="wall">
-            <div className="window" /><div className="clock">🕒</div><div className="window" />
-            <div className="board">
-              <strong>Mural</strong>
-              {od.feed.length === 0 && <div className="muted small">Sem movimentações recentes.</div>}
-              {od.feed.slice(0, 5).map((f) => (
-                <div key={f.id} className="note">{brDateTime(f.at)} · {f.user_name}: {f.summary || `${f.action} ${f.entity}`}</div>
-              ))}
-            </div>
-          </div>
-          <div className="rooms">
-            {!rooms.length && <div className="empty">Nenhum setor liberado para o seu usuário.</div>}
-            {rooms.map(({ r: [key, label, icon], people, aiAgent }) => {
-              const n = people.reduce((x, a) => x + a.items.length, 0);
-              const hot = people.some((a) => a.items.some((i) => i.urgent));
-              return (
-                <section key={key} className={`room span-${Math.max(1, Math.min(people.length, 3))} ${sala === key ? 'on' : ''}`}>
-                  <button className="room-head" onClick={() => openRoom(sala === key ? null : key)}>
-                    <span className="room-name">{icon} <strong>{label}</strong></span>
-                    {n > 0 && <span className={`room-count ${hot ? 'hot' : ''}`}>{n}</span>}
-                    {aiAgent && <span className="room-ai">💬 IA</span>}
-                  </button>
-                  {people.length ? (
-                    <Floor people={people} selectedKey={sala === key ? focus : null} onSelect={(who) => openRoom(key, who)} />
-                  ) : <div className="floor"><div className="room-empty">✨ Só o agente de IA trabalha aqui</div></div>}
-                </section>
-              );
-            })}
-            {loose.map((a) => <Desk key={a.key} agent={a} selected={false} onSelect={() => {}} />)}
-          </div>
-        </div>
-        {current && panelMin && (
-          <button className="ro-dock" onClick={() => setPanelMin(false)} title="Abrir a sala">
-            <span>{current.r[2]}</span> Sala {current.r[1]} <b>▴</b>
-            <i role="button" aria-label="Fechar" onClick={(e) => { e.stopPropagation(); openRoom(null); }}>✕</i>
-          </button>
-        )}
-        {current && !panelMin && (
+      <Office3D embedded focusRoom={sala && !panelMin ? sala : null} onChat={(k) => openRoom(k)} onCloseRoom={() => sala && openRoom(null)}
+        roomPanel={current && !panelMin ? (
           <RoomPanel key={current.r[0]} room={current.r} people={current.people} aiAgent={current.aiAgent} ai={ad}
             focus={focus} setFocus={setFocus} onClose={() => openRoom(null)} onMin={() => setPanelMin(true)} onChanged={ai.reload}
             isAdmin={user.role === 'admin'} openKey={() => setKeyModal(true)} />
-        )}
-      </div>
-      <div className="muted small">Os bonequinhos organizam o que o sistema já calcula. Os agentes de IA leem os dados conforme as suas permissões e podem errar: confira números importantes. Eles só criam tarefas, compromissos ou anotações quando você pede.</div>
+        ) : null} />
+      {current && panelMin && (
+        <button className="ro-dock" onClick={() => setPanelMin(false)} title="Abrir a sala">
+          <span>{current.r[2]}</span> Sala {current.r[1]} <b>▴</b>
+          <i role="button" aria-label="Fechar" onClick={(e) => { e.stopPropagation(); openRoom(null); }}>✕</i>
+        </button>
+      )}
+      <div className="muted small">Clique num personagem para ver e atribuir tarefas, ou numa sala (botões acima) para ver a fila do setor e conversar com a IA. Os personagens organizam o que o sistema já calcula. Os agentes de IA leem os dados conforme as suas permissões e podem errar: confira números importantes. Eles só criam tarefas, compromissos ou anotações quando você pede.</div>
       {keyModal && <KeyModal status={ad.status} onClose={() => setKeyModal(false)} onSaved={() => { setKeyModal(false); ai.reload(); }} />}
     </div>
   );

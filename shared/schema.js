@@ -23,7 +23,7 @@ export const MODULES = [
   // Escritório 360 — visão de todo o grupo (Gika, GFIT, Game Soul)
   { key: 'ceo', label: 'CEO 360', path: '/', group: 'escritorio' },
   { key: 'agentes', label: 'Agentes de IA', path: '/agentes', group: 'escritorio' },
-  { key: 'escritorio_3d', label: 'Escritório 3D', path: '/escritorio-3d', group: 'escritorio', access: 'agentes' },
+  { key: 'escritorio_3d', label: 'Escritório 3D', path: '/escritorio-3d', group: 'escritorio', access: 'agentes', menu: false },
   { key: 'tarefas', label: 'Checklists', path: '/tarefas', group: 'escritorio' },
   { key: 'onboarding', label: 'Onboarding', path: '/onboarding', group: 'escritorio' },
   { key: 'reunioes', label: 'Reuniões', path: '/reunioes', group: 'escritorio' },
