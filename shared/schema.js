@@ -41,10 +41,10 @@ export const MODULES = [
   { key: 'escritorio_virtual', label: 'Escritório (agentes)', path: '/escritorio-virtual', group: 'gika', menu: false },
   { key: 'crm', label: 'CRM e Comercial', path: '/crm', group: 'gika' },
   { key: 'alunos', label: 'Alunos', path: '/alunos', group: 'gika' },
+  { key: 'consultoria', label: 'Consultoria Online', path: '/consultoria', group: 'gika' },
   { key: 'programas', label: 'Programas e Serviços', path: '/programas', group: 'gika' },
   { key: 'avaliacoes', label: 'Avaliações', path: '/avaliacoes', group: 'gika', menu: false }, // fica na ficha do aluno
   { key: 'treinamentos', label: 'Treinamentos', path: '/treinamentos', group: 'gika' },
-  { key: 'consultoria', label: 'Consultoria Online', path: '/consultoria', group: 'gika' },
   { key: 'evolucao', label: 'Acompanhamento e Evolução', path: '/evolucao', group: 'gika', menu: false }, // fica na ficha do aluno
   { key: 'comunicacao', label: 'Comunicação', path: '/comunicacao', group: 'gika' },
   { key: 'indicadores', label: 'Indicadores e Relatórios', path: '/indicadores', group: 'gika' },
