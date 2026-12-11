@@ -74,8 +74,7 @@ function OpenList({ title, kind, block, today, onPaid, onEdit, onDelete, showBiz
 
 function Summary({ month, business, rk }) {
   // No Grupo / Ecossistema o resumo soma, por padrão, as empresas (Gika + GFIT + Game Soul) e as contas do próprio grupo.
-  const [soGrupo, setSoGrupo] = useState(false);
-  const consolidado = business === 'grupo' && !soGrupo;
+  const consolidado = business === 'grupo';
   const state = useLoad(() => api(`/office/finance?month=${month}${business ? `&business=${business}` : ''}${consolidado ? '&consolidado=1' : ''}`), [month, business, rk, consolidado]);
   const toast = useToast();
   const [editing, setEditing] = useState(null);
@@ -96,13 +95,6 @@ function Summary({ month, business, rk }) {
         const showBiz = !business || d.consolidado;
         return (
         <div className="stack" style={{ gap: 16 }}>
-          {business === 'grupo' && (
-            <div className="row" style={{ gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
-              <button className={`btn sm ${soGrupo ? 'ghost' : ''}`} onClick={() => setSoGrupo(false)}>Consolidado das empresas</button>
-              <button className={`btn sm ${soGrupo ? '' : 'ghost'}`} onClick={() => setSoGrupo(true)}>Só contas do grupo</button>
-              {consolidado && <span className="muted small">Soma Gika Treinadora + GFIT Trainer + Game Soul Sports + contas do grupo (sem o Pessoal).</span>}
-            </div>
-          )}
           <div className="kpi-row">
             <Kpi label="Receitas do mês" value={money(t.receitas)} sub={vs(t.receitas, d.previous.receitas)} />
             <Kpi label="Despesas do mês" value={money(t.despesas)} sub={vs(t.despesas, d.previous.despesas, true)} />
