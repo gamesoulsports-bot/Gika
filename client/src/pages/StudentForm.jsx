@@ -1,0 +1,74 @@
+// Página aberta pelo aluno a partir do link (/ficha/<token>): preenche a anamnese sem login.
+import { useEffect, useState } from 'react';
+import { PROTOCOLS } from '@shared/protocols.js';
+import { api } from '../api.js';
+import gikaLogo from '../assets/logos/gika-logo.png';
+import { Question } from './Protocols.jsx';
+
+export default function StudentForm() {
+  const token = window.location.pathname.split('/ficha/')[1] || '';
+  const [info, setInfo] = useState(null);
+  const [error, setError] = useState('');
+  const [a, setA] = useState({});
+  const [busy, setBusy] = useState(false);
+  const [sent, setSent] = useState(false);
+  useEffect(() => {
+    api(`/public/ficha/${encodeURIComponent(token)}`)
+      .then((r) => { setInfo(r); setA(r.prefill || {}); })
+      .catch((e) => setError(e.message));
+  }, [token]);
+  const set = (k, v) => setA((x) => ({ ...x, [k]: v }));
+  async function submit(e) {
+    e.preventDefault();
+    setError('');
+    setBusy(true);
+    try {
+      await api(`/public/ficha/${encodeURIComponent(token)}`, { method: 'POST', body: { answers: a } });
+      setSent(true);
+      window.scrollTo(0, 0);
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+  const def = info && PROTOCOLS[info.kind];
+  return (
+    <div className="sf-page">
+      <div className="sf-box">
+        <img src={gikaLogo} alt="Gika Personal Trainer" className="sf-logo" />
+        {sent || info?.done ? (
+          <div className="stack" style={{ gap: 8, textAlign: 'center' }}>
+            <h1>Ficha enviada! 🎉</h1>
+            <p>Obrigada{info?.first_name ? `, ${info.first_name}` : ''}! Suas respostas já chegaram. Agora é só enviar as fotos pelo WhatsApp, e você recebe o seu protocolo de treino em até 7 dias.</p>
+          </div>
+        ) : error && !info ? (
+          <div className="alert error">{error}</div>
+        ) : !def ? (
+          <div className="muted">Carregando…</div>
+        ) : (
+          <form onSubmit={submit} className="stack" style={{ gap: 16 }}>
+            <div>
+              <h1 style={{ margin: '0 0 4px' }}>{def.title}</h1>
+              <p className="muted" style={{ margin: 0 }}>Oi, {info.first_name}! {def.intro}</p>
+            </div>
+            {def.sections.map((sec) => (
+              <div key={sec.title} className="pt-sec sf-sec">
+                <h3>{sec.title}</h3>
+                {sec.items.map((it) => (
+                  <div key={it.id} className="pt-q wide">
+                    <div className="pt-label">{it.label}</div>
+                    <Question it={it} a={a} set={set} />
+                  </div>
+                ))}
+              </div>
+            ))}
+            {error && <div className="alert error">{error}</div>}
+            <button className="btn primary" style={{ padding: '12px 18px', fontSize: 16 }} disabled={busy}>{busy ? 'Enviando…' : 'Enviar ficha'}</button>
+            <div className="small muted">Suas respostas ficam guardadas só para a sua treinadora acompanhar o seu treino (LGPD).</div>
+          </form>
+        )}
+      </div>
+    </div>
+  );
+}

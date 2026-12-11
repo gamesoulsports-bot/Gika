@@ -919,3 +919,9 @@ table.table { width: 100%; border-collapse: collapse; }
 .pt-table td:first-child { width: 55%; color: var(--muted); }
 .icon-actions a.icon-btn { text-decoration: none; font-size: 11px; font-weight: 700; }
 @media (max-width: 720px) { .pt-sec { grid-template-columns: 1fr; } }
+/* Ficha preenchida pelo aluno (link público) */
+.sf-page { min-height: 100vh; background: var(--bg); padding: 24px 14px 60px; }
+.sf-box { max-width: 720px; margin: 0 auto; background: var(--surface, #fff); border: 1px solid var(--border); border-radius: 14px; padding: 24px 20px; }
+.sf-logo { height: 54px; display: block; margin: 0 auto 18px; }
+.sf-box h1 { font-size: 22px; }
+.sf-sec { grid-template-columns: 1fr; }

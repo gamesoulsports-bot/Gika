@@ -8,6 +8,7 @@ import { ToastProvider } from './components/ui.jsx';
 import { TourProvider } from './components/Tour.jsx';
 import Login from './pages/Login.jsx';
 const Invite = lazy(() => import('./pages/Invite.jsx'));
+const StudentForm = lazy(() => import('./pages/StudentForm.jsx'));
 import { AuthCtx, can } from './auth.js';
 import './styles.css';
 
@@ -165,6 +166,10 @@ function App() {
     await api('/auth/logout', { method: 'POST' }).catch(() => {});
     setUser(null);
   };
+  // Ficha que o aluno preenche pelo link: abre sem login.
+  if (window.location.pathname.startsWith('/ficha/')) {
+    return <Suspense fallback={<div className="empty">Carregando…</div>}><StudentForm /></Suspense>;
+  }
   // Link de convite / nova senha: abre mesmo sem estar logado.
   if (window.location.pathname.startsWith('/convite/')) {
     return <Suspense fallback={<div className="empty">Carregando…</div>}><Invite onLogin={(u) => { window.history.replaceState(null, '', '/'); setUser(u); }} /></Suspense>;

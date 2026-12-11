@@ -1,12 +1,12 @@
 // Protocolos de avaliação da Gika (anamnese, física e postural) na ficha do aluno:
 // preencher, ver e exportar em Word ou PDF.
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { PROTOCOLS, SCORE_OPTIONS, answerText } from '@shared/protocols.js';
-import { data, br, todayStr } from '../api.js';
+import { api, data, br, todayStr } from '../api.js';
 import { Loading, Modal, TrashIcon, useLoad, useToast } from '../components/ui.jsx';
 import { can, useAuth } from '../auth.js';
 
-function Question({ it, a, set }) {
+export function Question({ it, a, set }) {
   const v = a[it.id];
   switch (it.type) {
     case 'textarea':
@@ -133,6 +133,42 @@ function ProtocolView({ row, student, onClose, onEdit }) {
   );
 }
 
+
+function StudentLinkModal({ s, onClose }) {
+  const toast = useToast();
+  const [url, setUrl] = useState('');
+  const [err, setErr] = useState('');
+  useEffect(() => {
+    api('/protocol-links', { method: 'POST', body: { student_id: s.id, kind: 'anamnese' } })
+      .then((r) => setUrl(window.location.origin + r.path))
+      .catch((e) => setErr(e.message));
+  }, [s.id]);
+  const first = String(s.full_name || '').split(' ')[0];
+  const msg = `Oi, ${first}! Para eu montar o seu treino, preencha a sua ficha de anamnese por este link (leva poucos minutos): ${url}`;
+  const d = String(s.phone || '').replace(/\D/g, '');
+  const wa = d ? `https://wa.me/${d.length <= 11 ? '55' + d : d}?text=${encodeURIComponent(msg)}` : `https://wa.me/?text=${encodeURIComponent(msg)}`;
+  const mail = `mailto:${s.email || ''}?subject=${encodeURIComponent('Ficha de anamnese')}&body=${encodeURIComponent(msg)}`;
+  async function copy() {
+    try { await navigator.clipboard.writeText(url); toast('Link copiado.'); } catch { toast('Selecione o link e copie.', 'error'); }
+  }
+  return (
+    <Modal title={`Link da anamnese — ${s.full_name}`} onClose={onClose} footer={<button className="btn" onClick={onClose}>Fechar</button>}>
+      {err ? <div className="alert error">{err}</div> : !url ? <div className="muted">Gerando o link…</div> : (
+        <div className="stack" style={{ gap: 12 }}>
+          <div className="small">Envie este link para o aluno. Ele abre no celular, sem login, e as respostas entram sozinhas aqui na ficha, em <strong>Anamnese e avaliações</strong>.</div>
+          <input readOnly value={url} onFocus={(e) => e.target.select()} />
+          <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
+            <button className="btn primary" onClick={copy}>Copiar link</button>
+            <a className="btn" href={wa} target="_blank" rel="noreferrer">Enviar pelo WhatsApp</a>
+            <a className="btn" href={mail}>Enviar por e-mail</a>
+          </div>
+          <div className="small muted">O link é só deste aluno, vale 30 dias e pode ser enviado uma vez. Gerar um novo link cancela o anterior.</div>
+        </div>
+      )}
+    </Modal>
+  );
+}
+
 /** Lista dos protocolos do aluno (dos tipos pedidos) com novo, ver, editar, exportar e excluir. */
 export function ProtocolsPanel({ s, kinds }) {
   const toast = useToast();
@@ -140,6 +176,7 @@ export function ProtocolsPanel({ s, kinds }) {
   const state = useLoad(() => data.list('protocols', { student_id: s.id }), [s.id]);
   const [form, setForm] = useState(null); // { kind, initial }
   const [view, setView] = useState(null);
+  const [linkOpen, setLinkOpen] = useState(false);
   async function remove(r) {
     if (!confirm(`Excluir ${PROTOCOLS[r.kind].short} de ${br(r.date)}?`)) return;
     try { await data.remove('protocols', r.id); toast('Excluído.'); state.reload(); } catch (e) { toast(e.message, 'error'); }
@@ -150,6 +187,7 @@ export function ProtocolsPanel({ s, kinds }) {
       <div className="spread" style={{ marginBottom: 10, flexWrap: 'wrap', gap: 8 }}>
         <h2 style={{ margin: 0 }}>Protocolos de avaliação</h2>
         <div className="row" style={{ gap: 6 }}>
+          {kinds.includes('anamnese') && canEdit && <button className="btn sm" onClick={() => setLinkOpen(true)} title="Gerar um link para o aluno preencher a anamnese">🔗 Link para o aluno</button>}
           {kinds.map((k) => <button key={k} className="btn primary sm" onClick={() => setForm({ kind: k })}>＋ {PROTOCOLS[k].short}</button>)}
         </div>
       </div>
@@ -182,6 +220,7 @@ export function ProtocolsPanel({ s, kinds }) {
         }}
       </Loading>
       {form && <ProtocolForm kind={form.kind} student={s} initial={form.initial} onClose={() => setForm(null)} onSaved={(row) => { setForm(null); state.reload(); setView(row); }} />}
+      {linkOpen && <StudentLinkModal s={s} onClose={() => { setLinkOpen(false); state.reload(); }} />}
       {view && <ProtocolView row={view} student={s} onClose={() => setView(null)} onEdit={() => { setForm({ kind: view.kind, initial: view }); setView(null); }} />}
     </div>
   );

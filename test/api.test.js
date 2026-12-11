@@ -720,3 +720,30 @@ test('Documentos: separados por empresa e abertos dentro do sistema', async () =
   assert.ok(gfit.some((d) => d.id === up.body.id));
   assert.ok(!(await admin('GET', '/documents?business=gamesoul')).body.some((d) => d.id === up.body.id));
 });
+
+test('Protocolos: aluno preenche a anamnese pelo link (sem login, uma vez) e exporta em Word/PDF', async () => {
+  const st = (await admin('POST', '/data/students', { full_name: 'Aluna Link', category: 'presencial', status: 'ativo' })).body;
+  const link = await admin('POST', '/protocol-links', { student_id: st.id, kind: 'anamnese' });
+  assert.equal(link.status, 201);
+  const token = link.body.path.split('/ficha/')[1];
+  const anon = client();
+  assert.equal((await admin('POST', '/protocol-links', { student_id: st.id, kind: 'postural' })).status, 400);
+  assert.equal((await anon('GET', '/public/ficha/tokeninvalidotokeninvalido')).status, 404);
+  const info = await anon('GET', `/public/ficha/${token}`);
+  assert.equal(info.status, 200);
+  assert.equal(info.body.first_name, 'Aluna');
+  const sent = await anon('POST', `/public/ficha/${token}`, { answers: { profissao: 'Professora', objetivo: 'Força', campo_inventado: 'x' } });
+  assert.equal(sent.status, 201);
+  assert.equal((await anon('POST', `/public/ficha/${token}`, { answers: { profissao: 'de novo' } })).status, 409);
+  const rows = (await admin('GET', `/data/protocols?student_id=${st.id}`)).body;
+  const list = rows.items || rows;
+  assert.equal(list.length, 1);
+  assert.equal(list[0].answers.profissao, 'Professora');
+  assert.equal(list[0].answers.campo_inventado, undefined);
+  assert.equal((await anon('GET', `/data/protocols?student_id=${st.id}`)).status, 401);
+  const docx = await fetch(base + `/reports/protocol/${list[0].id}/docx`, { headers: { cookie: admin.cookie() } });
+  assert.equal(docx.status, 200);
+  assert.match(docx.headers.get('content-type'), /wordprocessingml/);
+  const pdf = await fetch(base + `/reports/protocol/${list[0].id}/pdf`, { headers: { cookie: admin.cookie() } });
+  assert.equal(pdf.status, 200);
+});
