@@ -14,7 +14,6 @@ const TABS = [
   ['dados', 'Dados pessoais'],
   ['anamnese', 'Anamnese'],
   ['avaliacoes', 'Avaliações'],
-  ['treinos', 'Histórico de treinamentos'],
   ['evolucao', 'Acompanhamento e evolução'],
   ['relatorios', 'Relatórios'],
   ['comunicacao', 'Comunicação'],
@@ -123,13 +122,6 @@ function Assessments({ s }) {
   );
 }
 
-function Plans({ s }) {
-  const nav = useNavigate();
-  return (
-    <EntityTable entity="training_plans" params={{ student_id: s.id }} onRowClick={(r) => nav(`/treinamentos?plan=${r.id}`)} createLabel="Novo programa de treino" />
-  );
-}
-
 function Reports({ s }) {
   const [month, setMonth] = useState(todayStr().slice(0, 7));
   const state = useLoad(() => data.list('assessments', { student_id: s.id, status: 'realizada' }), [s.id]);
@@ -225,7 +217,6 @@ export default function StudentProfile() {
               <Assessments s={s} />
             </div>
           )}
-          {tab === 'treinos' && <Plans s={s} />}
           {tab === 'evolucao' && (
             <div className="stack">
               <ProgressCharts studentId={s.id} />

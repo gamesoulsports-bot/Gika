@@ -130,7 +130,7 @@ export function PlanEditor({ planId, onClose }) {
                 <div>
                   <h2 style={{ margin: 0 }}>{plan.name}</h2>
                   <div className="muted" style={{ marginTop: 4 }}>
-                    <Link to={`/alunos/${plan.student_id}?tab=treinos`}>{plan.student_id_label}</Link>
+                    <Link to={`/alunos/${plan.student_id}`}>{plan.student_id_label}</Link>
                     {plan.phase && ` · Fase: ${plan.phase}`}{plan.objective && ` · ${plan.objective}`}{plan.cycle_weeks && ` · Ciclo de ${plan.cycle_weeks} semanas`}
                     {` · ${br(plan.start_date)} a ${br(plan.end_date)}`}
                   </div>
