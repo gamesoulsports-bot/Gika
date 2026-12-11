@@ -55,7 +55,8 @@ function PersonalData({ s, reload }) {
   const nav = useNavigate();
   const [editing, setEditing] = useState(false);
   const [renewing, setRenewing] = useState(false);
-  const fields = ENTITIES.students.fields.filter((f) => !['lead_id'].includes(f.name));
+  const fields = ENTITIES.students.fields.filter((f) => !['lead_id'].includes(f.name) && f.section !== 'dupla');
+  const partnerFields = ENTITIES.students.fields.filter((f) => f.section === 'dupla');
   async function setStatus(status) {
     const msg = status === 'arquivado' ? 'Arquivar este aluno? Ele deixará de aparecer nas listas e indicadores de ativos.' : `Alterar status para "${optionLabel(STUDENT_STATUS, status)}"?`;
     if (!window.confirm(msg)) return;
@@ -102,6 +103,22 @@ function PersonalData({ s, reload }) {
           </div>
         ))}
         {s.lead_id && <div><div className="muted small">Origem comercial</div><Link to={`/crm?lead=${s.lead_id}`}>Ver lead</Link></div>}
+      </div>
+      <div style={{ marginTop: 18, paddingTop: 14, borderTop: '1px solid var(--border, #e5e5e5)' }}>
+        <h3 style={{ margin: '0 0 4px' }}>Dupla</h3>
+        <div className="muted small" style={{ marginBottom: 10 }}>
+          {s.partner_name ? 'Treina junto neste cadastro. O pagamento fica no cadastro principal.' : 'Sem dupla. Para incluir, clique em Editar e preencha os campos "Dupla".'}
+        </div>
+        {s.partner_name && (
+          <div className="form-grid">
+            {partnerFields.map((f) => (
+              <div key={f.name}>
+                <div className="muted small">{f.label.replace('Dupla — ', '')}</div>
+                <div className="pre">{formatValue(f, s)}</div>
+              </div>
+            ))}
+          </div>
+        )}
       </div>
       {editing && <EntityForm entity="students" initial={s} onClose={() => setEditing(false)} onSaved={() => { setEditing(false); reload(); }} />}
       {renewing && <RenewModal student={s} onClose={() => setRenewing(false)} onDone={() => { setRenewing(false); reload(); }} />}

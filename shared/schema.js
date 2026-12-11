@@ -301,6 +301,11 @@ export const ENTITIES = {
       { name: 'inactive_since', label: 'Inativo desde', type: 'date', system: true },
       { name: 'source', label: 'Origem', type: 'select', options: SOURCES },
       { name: 'technical_notes', label: 'Observações técnicas', type: 'textarea' },
+      // Dupla: segunda pessoa que treina junto no mesmo cadastro (o pagamento fica neste cadastro).
+      { name: 'partner_name', label: 'Dupla — nome completo', type: 'text', section: 'dupla' },
+      { name: 'partner_birth_date', label: 'Dupla — data de nascimento', type: 'date', section: 'dupla' },
+      { name: 'partner_phone', label: 'Dupla — telefone', type: 'phone', section: 'dupla' },
+      { name: 'partner_email', label: 'Dupla — e-mail', type: 'email', section: 'dupla' },
       { name: 'lgpd_consent', label: 'Consentimento LGPD registrado', type: 'bool', default: false },
       { name: 'lgpd_consent_date', label: 'Data do consentimento', type: 'date' },
       { name: 'lead_id', label: 'Lead de origem', type: 'ref', ref: 'leads', system: true },
