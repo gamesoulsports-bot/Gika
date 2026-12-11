@@ -403,7 +403,7 @@ test('Check-in: aluno usa o mesmo link várias vezes e cada envio vira check-in'
   const info = await fetch(base + `/public/ficha/${token}`).then((r) => r.json());
   assert.equal(info.kind, 'checkin');
   assert.ok(info.training);
-  const post = (body) => fetch(base + `/public/ficha/${token}`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'gika' }, body: JSON.stringify({ answers: body }) });
+  const post = (body) => fetch(base + `/public/ficha/${token}`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'gika' }, body: JSON.stringify({ answers: body, consent: true }) });
   const r1 = await post({ sessions_done: '3', sessions_planned: '4', effort: '8', sono: 'Ruim', feedback: 'Gostei', difficulties: 'Horário' });
   assert.equal(r1.status, 201);
   const c = (await admin('GET', `/data/checkins?student_id=${st.id}`)).body[0];
@@ -790,18 +790,113 @@ test('Protocolos: aluno preenche a anamnese pelo link (sem login, uma vez) e exp
   const info = await anon('GET', `/public/ficha/${token}`);
   assert.equal(info.status, 200);
   assert.equal(info.body.first_name, 'Aluna');
-  const sent = await anon('POST', `/public/ficha/${token}`, { answers: { profissao: 'Professora', objetivo: 'Força', campo_inventado: 'x' } });
+  // Sem o aceite dos dados de saúde, nada é salvo.
+  assert.equal((await anon('POST', `/public/ficha/${token}`, { answers: { profissao: 'Professora' } })).status, 400);
+  const sent = await anon('POST', `/public/ficha/${token}`, { answers: { profissao: 'Professora', objetivo: 'Força', campo_inventado: 'x' }, consent: true });
   assert.equal(sent.status, 201);
-  assert.equal((await anon('POST', `/public/ficha/${token}`, { answers: { profissao: 'de novo' } })).status, 409);
+  assert.equal((await anon('POST', `/public/ficha/${token}`, { answers: { profissao: 'de novo' }, consent: true })).status, 409);
   const rows = (await admin('GET', `/data/protocols?student_id=${st.id}`)).body;
   const list = rows.items || rows;
   assert.equal(list.length, 1);
   assert.equal(list[0].answers.profissao, 'Professora');
   assert.equal(list[0].answers.campo_inventado, undefined);
+  // O aceite fica registrado (dados de saúde + prestação do serviço) com a evidência.
+  const consents = (await admin('GET', `/data/privacy_consents?student_id=${st.id}`)).body;
+  assert.deepEqual(consents.map((c) => c.purpose).sort(), ['dados_saude', 'prestacao_servico']);
+  assert.ok(consents[0].evidence.includes('IP'));
   assert.equal((await anon('GET', `/data/protocols?student_id=${st.id}`)).status, 401);
   const docx = await fetch(base + `/reports/protocol/${list[0].id}/docx`, { headers: { cookie: admin.cookie() } });
   assert.equal(docx.status, 200);
   assert.match(docx.headers.get('content-type'), /wordprocessingml/);
   const pdf = await fetch(base + `/reports/protocol/${list[0].id}/pdf`, { headers: { cookie: admin.cookie() } });
   assert.equal(pdf.status, 200);
+});
+
+test('Segurança: sessões, bloqueio imediato, tentativas de login e auditoria imutável', async () => {
+  const { db, verifyAuditChain, setSetting } = await import('../server/db.js');
+  await admin('POST', '/admin/users', { name: 'Seg', email: 'seg@example.com', password: 'senha1234', role: 'profissional', permissions: ['financeiro'] });
+  const u = (await admin('GET', '/admin/users')).body.find((x) => x.email === 'seg@example.com');
+  const s = client();
+  assert.equal((await s('POST', '/auth/login', { email: 'seg@example.com', password: 'senha1234' })).status, 200);
+  assert.equal((await s('GET', '/auth/me')).status, 200);
+  // Sessão aparece no painel e pode ser encerrada pelo administrador.
+  const sess = (await admin('GET', '/security/sessions')).body.find((x) => x.user_id === u.id);
+  assert.ok(sess);
+  assert.equal((await admin('POST', `/security/sessions/${sess.id}/revoke`)).status, 200);
+  assert.equal((await s('GET', '/auth/me')).status, 401);
+  // Bloqueio corta o acesso na hora.
+  const s2 = client();
+  await s2('POST', '/auth/login', { email: 'seg@example.com', password: 'senha1234' });
+  assert.equal((await s2('GET', '/auth/me')).status, 200);
+  assert.equal((await admin('PUT', `/admin/users/${u.id}`, { active: false })).status, 200);
+  assert.equal((await s2('GET', '/auth/me')).status, 401);
+  assert.equal((await client()('POST', '/auth/login', { email: 'seg@example.com', password: 'senha1234' })).status !== 200, true);
+  await admin('PUT', `/admin/users/${u.id}`, { active: true });
+  // Senha errada fica registrada.
+  await client()('POST', '/auth/login', { email: 'seg@example.com', password: 'errada000' });
+  const ev = (await admin('GET', '/security/events?only=falhas')).body;
+  assert.ok(ev.some((e) => e.type === 'login_fail' && e.email === 'seg@example.com'));
+  // Funcionário não acessa o painel de segurança.
+  const s3 = client();
+  await s3('POST', '/auth/login', { email: 'seg@example.com', password: 'senha1234' });
+  assert.equal((await s3('GET', '/security/overview')).status, 403);
+  // Encerramento por inatividade.
+  db.prepare(`UPDATE user_sessions SET last_seen_at = datetime('now', '-2 hours') WHERE user_id = ? AND revoked_at IS NULL`).run(u.id);
+  const idle = await s3('GET', '/auth/me');
+  assert.equal(idle.status, 401);
+  assert.match(idle.body.error, /inatividade/);
+  // Auditoria: encadeada, sem apagar nem alterar.
+  assert.equal(verifyAuditChain().ok, true);
+  assert.equal((await admin('GET', '/security/audit/verify')).body.ok, true);
+  assert.throws(() => db.prepare('DELETE FROM audit_log').run());
+  assert.throws(() => db.prepare(`UPDATE audit_log SET summary = 'adulterado' WHERE id = (SELECT MAX(id) FROM audit_log)`).run());
+  assert.throws(() => db.prepare('DELETE FROM security_events').run());
+  const ov = (await admin('GET', '/security/overview')).body;
+  assert.ok(typeof ov.score === 'number' && Array.isArray(ov.checks));
+  setSetting('session_idle_minutes', '30');
+});
+
+test('Segurança: funcionário restrito a uma empresa não vê dados das outras', async () => {
+  await admin('POST', '/admin/users', { name: 'Só GFIT', email: 'sogfit@example.com', password: 'senha1234', role: 'profissional', permissions: ['financeiro'], businesses: ['gfit'] });
+  const g = (await admin('POST', '/data/finance_entries', { business: 'gfit', kind: 'receita', description: 'Assinatura X', amount: 50, date: '2027-01-05', category: 'outros' })).body;
+  const k = (await admin('POST', '/data/finance_entries', { business: 'gika', kind: 'receita', description: 'Mensalidade Y', amount: 90, date: '2027-01-05', category: 'outros' })).body;
+  const r = client();
+  await r('POST', '/auth/login', { email: 'sogfit@example.com', password: 'senha1234' });
+  const list = (await r('GET', '/data/finance_entries')).body;
+  const rows = list.rows || list;
+  assert.ok(rows.some((x) => x.id === g.id));
+  assert.ok(!rows.some((x) => x.id === k.id));
+  assert.equal((await r('GET', `/data/finance_entries/${k.id}`)).status, 404);
+  assert.equal((await r('PUT', `/data/finance_entries/${k.id}`, { amount: 1 })).status, 404);
+  assert.equal((await r('POST', '/data/finance_entries', { business: 'gika', kind: 'receita', description: 'Z', amount: 1, date: '2027-01-05', category: 'outros' })).status, 403);
+  assert.equal((await r('GET', '/office/finance?business=gika&month=2027-01')).status, 403);
+  assert.equal((await r('GET', '/office/finance?business=gfit&month=2027-01')).status, 200);
+});
+
+test('Segurança: backup com verificação, restauração testada e cópia criptografada', async () => {
+  const { decryptBackup } = await import('../server/db.js');
+  const mk = await admin('POST', '/security/backups', {});
+  assert.equal(mk.status, 201);
+  const list = (await admin('GET', '/security/backups')).body;
+  const b = list[0];
+  assert.ok(b.sha256 && b.test_ok === 1);
+  assert.equal((await admin('POST', `/security/backups/${b.id}/test`)).body.ok, true);
+  assert.equal((await admin('POST', `/security/backups/${b.id}/download`, { passphrase: 'curta' })).status, 400);
+  const res = await fetch(base + `/security/backups/${b.id}/download`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'gika', cookie: admin.cookie() }, body: JSON.stringify({ passphrase: 'frase-secreta-longa' }) });
+  assert.equal(res.status, 200);
+  const buf = Buffer.from(await res.arrayBuffer());
+  assert.equal(buf.subarray(0, 7).toString(), 'GIKABK1');
+  assert.equal(decryptBackup(buf, 'frase-secreta-longa').subarray(0, 15).toString(), 'SQLite format 3');
+  assert.throws(() => decryptBackup(buf, 'frase-errada-xxxx'));
+});
+
+test('LGPD: solicitação do titular com prazo, política pública e incidentes', async () => {
+  const pol = await client()('GET', '/public/privacy');
+  assert.equal(pol.status, 200);
+  assert.match(pol.body.text, /LGPD|Lei Geral/);
+  const req = (await admin('POST', '/data/data_requests', { subject_name: 'Fulano', kind: 'acesso', received_date: '2027-02-01', status: 'aberta' })).body;
+  assert.equal(req.due_date, '2027-02-16');
+  const inc = await admin('POST', '/data/security_incidents', { title: 'Notebook perdido', detected_at: '2027-02-02T10:00', kind: 'perda', severity: 'alta', status: 'aberto' });
+  assert.equal(inc.status, 201);
+  assert.equal((await admin('GET', '/security/overview')).body.checks.find((c) => c.key === 'incidents')?.ok, false);
 });

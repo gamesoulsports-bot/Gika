@@ -78,6 +78,11 @@ function Backups() {
     if (!file || !window.confirm('Restaurar os dados a partir do arquivo enviado? Os dados atuais serão substituídos (um backup de segurança será criado antes).')) return;
     const form = new FormData();
     form.append('file', file);
+    if (/\.gikabk$/i.test(file.name)) {
+      const pass = window.prompt('Este backup é criptografado. Digite a senha escolhida quando ele foi baixado:');
+      if (!pass) return;
+      form.append('passphrase', pass);
+    }
     run(() => api('/admin/restore-upload', { method: 'POST', form }), 'Dados restaurados. Recarregue a página.');
   };
   return (
@@ -87,7 +92,7 @@ function Backups() {
         <div className="row">
           <button className="btn primary" disabled={busy} onClick={() => run(() => api('/admin/backups', { method: 'POST' }), 'Backup criado.')}>Criar backup agora</button>
           <a className="btn" href="/api/admin/export-all">Exportar todos os dados (Excel)</a>
-          <label className="btn">Restaurar de arquivo…<input type="file" accept=".db" hidden onChange={(e) => upload(e.target.files[0])} /></label>
+          <label className="btn">Restaurar de arquivo…<input type="file" accept=".db,.gikabk" hidden onChange={(e) => upload(e.target.files[0])} /></label>
         </div>
       </div>
       <div className="muted small">Backups automáticos são gerados diariamente e na inicialização do servidor. Recomenda-se baixar uma cópia mensal e guardá-la fora do servidor.</div>
@@ -195,13 +200,14 @@ function Privacy() {
       <div className="card stack" style={{ gap: 6 }}>
         <h2>Proteção de dados (LGPD)</h2>
         <ul style={{ margin: 0, paddingLeft: 18, lineHeight: 1.7 }}>
-          <li>Acesso somente com usuário e senha; senhas armazenadas com hash (bcrypt).</li>
-          <li>Sessões em cookie protegido (httpOnly, SameSite) com expiração em 12 horas.</li>
-          <li>Perfis de acesso e permissões por módulo; documentos com controle de visibilidade.</li>
-          <li>Registro de alterações, exportações e acessos a documentos.</li>
-          <li>Registro do consentimento do aluno no cadastro.</li>
-          <li>Exportação completa dos dados de um aluno (portabilidade) e anonimização (eliminação) no perfil do aluno.</li>
-          <li>Backups automáticos e restauração controlada.</li>
+          <li>Acesso individual com usuário e senha; senhas com hash bcrypt e conta travada após várias senhas erradas.</li>
+          <li>Sessões controladas no servidor: encerram sozinhas por inatividade e podem ser derrubadas na hora.</li>
+          <li>Permissões por módulo, por ação e por empresa, aplicadas no servidor.</li>
+          <li>Auditoria encadeada e protegida contra alteração; consultas a dados de saúde ficam registradas.</li>
+          <li>Consentimento do aluno registrado com data, IP e versão da política.</li>
+          <li>Exportação dos dados de um aluno (acesso/portabilidade) e anonimização (eliminação) no perfil do aluno.</li>
+          <li>Backups diários verificados, com teste de restauração e cópia criptografada.</li>
+          <li><a href="/seguranca">Abrir o painel Segurança e LGPD →</a></li>
         </ul>
         <div className="muted small">O sistema registra informações de treinamento e acompanhamento. Não emite diagnósticos médicos.</div>
       </div>

@@ -22,7 +22,7 @@ export async function api(path, { method = 'GET', body, form } = {}) {
   if (res.status === 204) return null;
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
-    if (res.status === 401 && !path.startsWith('/auth/')) onUnauthorized();
+    if (res.status === 401 && !path.startsWith('/auth/')) onUnauthorized(data.error);
     throw new ApiError(res.status, data.error || 'Erro inesperado.', data.fields);
   }
   return data;

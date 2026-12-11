@@ -3,9 +3,9 @@ import fs from 'node:fs';
 import path from 'node:path';
 import multer from 'multer';
 import Database from 'better-sqlite3';
-import { db, audit, getSettings, setSetting, DEFAULT_SETTINGS, backupNow, BACKUP_DIR, DB_PATH, openDb, closeDb } from '../db.js';
+import { db, audit, getSettings, setSetting, DEFAULT_SETTINGS, backupNow, BACKUP_DIR, DB_PATH, openDb, closeDb, isEncryptedBackup, decryptBackup } from '../db.js';
 import { HttpError } from '../crud.js';
-import { requireRole, publicUser } from '../auth.js';
+import { requireRole, publicUser, revokeUserSessions, logSecurity } from '../auth.js';
 import { create } from '../crud.js';
 import { adminCount, cleanAccount, createLink, emailLink, listAccounts, unusablePassword } from '../accounts.js';
 import { MODULES, ENTITIES } from '../../shared/schema.js';
@@ -88,8 +88,17 @@ r.put('/users/:id', (req, res) => {
   if (cols.length) {
     db.prepare(`UPDATE users SET ${cols.map((c) => `${c} = ?`).join(', ')}${revoke ? ', token_version = token_version + 1' : ''}, updated_at = datetime('now') WHERE id = ?`).run(...cols.map((c) => data[c]), id);
   }
-  const what = cols.map((c) => ({ password_hash: 'senha', grants: 'permissões', permissions: null, access_level: 'nível de acesso', active: data.active ? 'acesso reativado' : 'acesso bloqueado' }[c] ?? c)).filter(Boolean);
-  audit({ user: req.user, entity: 'users', entityId: id, action: 'update', summary: `Usuário ${before.email} alterado: ${what.join(', ')}` });
+  const what = cols.map((c) => ({ password_hash: 'senha', grants: 'permissões', permissions: null, businesses: 'empresas', access_level: 'nível de acesso', active: data.active ? 'acesso reativado' : 'acesso bloqueado' }[c] ?? c)).filter(Boolean);
+  const scopeChanged = data.businesses !== undefined && data.businesses !== before.businesses;
+  if (revoke || scopeChanged) revokeUserSessions(id, data.active === 0 ? 'acesso bloqueado' : 'permissões alteradas');
+  audit({ user: req.user, entity: 'users', entityId: id, action: 'update', summary: `Usuário ${before.email} alterado: ${what.join(', ')}`,
+    before: { access_level: before.access_level, role: before.role, grants: before.grants, businesses: before.businesses, active: before.active },
+    after: { access_level: data.access_level ?? before.access_level, role: data.role ?? before.role, grants: data.grants ?? before.grants, businesses: data.businesses !== undefined ? data.businesses : before.businesses, active: data.active ?? before.active } });
+  if (data.active === 0 && before.active) logSecurity(req, 'user_blocked', { user: req.user, severity: 'aviso', detail: `Acesso de ${before.email} bloqueado; sessões encerradas` });
+  else if (data.active === 1 && !before.active) logSecurity(req, 'user_unblocked', { user: req.user, detail: `Acesso de ${before.email} reativado` });
+  if ((data.grants !== undefined && data.grants !== before.grants) || (data.access_level && data.access_level !== before.access_level) || (data.role && data.role !== before.role) || scopeChanged) {
+    logSecurity(req, 'permission_changed', { user: req.user, severity: 'aviso', detail: `Permissões de ${before.email} alteradas (${what.join(', ')})` });
+  }
   res.json(publicUser(one(id)));
 });
 
@@ -116,6 +125,7 @@ r.delete('/users/:id', (req, res) => {
   if (u.role === 'admin' && u.active && adminCount() <= 1) throw new HttpError(400, 'O sistema precisa de pelo menos um administrador ativo.');
   db.prepare('DELETE FROM users WHERE id = ?').run(id);
   audit({ user: req.user, entity: 'users', entityId: id, action: 'delete', summary: `Acesso de ${u.email} removido` });
+  logSecurity(req, 'user_removed', { user: req.user, severity: 'aviso', detail: `Acesso de ${u.email} removido` });
   res.status(204).end();
 });
 
@@ -178,7 +188,7 @@ r.get('/backups', (req, res) => {
   res.json(files);
 });
 r.post('/backups', async (req, res) => {
-  const file = await backupNow('manual');
+  const file = await backupNow('manual', req.user.name);
   audit({ user: req.user, entity: 'backup', action: 'create', summary: `Backup manual ${path.basename(file)}` });
   res.status(201).json({ name: path.basename(file) });
 });
@@ -219,9 +229,21 @@ r.post('/backups/:name/restore', async (req, res) => {
 });
 r.post('/restore-upload', restoreUpload.single('file'), async (req, res) => {
   if (!req.file) throw new HttpError(400, 'Envie o arquivo de backup.');
+  const plain = req.file.path + '.db';
   try {
-    await restoreFrom(req.file.path, req);
+    // Backup criptografado (baixado do painel de segurança): precisa da senha escolhida no download.
+    const buf = fs.readFileSync(req.file.path);
+    if (isEncryptedBackup(buf)) {
+      if (!req.body?.passphrase) throw new HttpError(400, 'Este backup é criptografado: informe a senha usada no download.');
+      let out;
+      try { out = decryptBackup(buf, req.body.passphrase); } catch { throw new HttpError(400, 'Senha do backup incorreta ou arquivo corrompido.'); }
+      fs.writeFileSync(plain, out, { mode: 0o600 });
+      await restoreFrom(plain, req);
+    } else {
+      await restoreFrom(req.file.path, req);
+    }
   } finally {
+    fs.rmSync(plain, { force: true });
     fs.rmSync(req.file.path, { force: true });
   }
   res.json({ ok: true });

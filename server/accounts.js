@@ -4,7 +4,7 @@ import crypto from 'node:crypto';
 import { db, audit, getSettings } from './db.js';
 import { HttpError } from './errors.js';
 import { hashPassword, validatePassword, publicUser, cleanGrants } from './auth.js';
-import { ACCESS_LEVELS, SECTORS } from '../shared/schema.js';
+import { ACCESS_LEVELS, SECTORS, BUSINESSES } from '../shared/schema.js';
 import { sendEmail, status as msgStatus } from './messaging.js';
 
 const LEVELS = ACCESS_LEVELS.map((l) => l[0]);
@@ -64,6 +64,11 @@ export function cleanAccount(body, { isNew, before } = {}) {
     if (out.employee_id && !db.prepare('SELECT 1 FROM employees WHERE id = ?').get(out.employee_id)) errors.employee_id = 'Funcionário não encontrado.';
   }
   if ('active' in body) out.active = body.active ? 1 : 0;
+  // Empresas que a pessoa pode ver (vazio = todas). Vale no servidor para todos os cadastros com empresa.
+  if ('businesses' in body) {
+    const list = Array.isArray(body.businesses) ? [...new Set(body.businesses.map(String))].filter((b) => BUSINESSES.some(([k]) => k === b)) : [];
+    out.businesses = list.length && list.length < BUSINESSES.length ? JSON.stringify(list) : null;
+  }
   if (body.password) {
     const err = validatePassword(body.password);
     if (err) errors.password = err;

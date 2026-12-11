@@ -24,7 +24,9 @@ const r = express.Router();
 r.use(requireModule('documentacao'));
 
 // Documentos marcados como "admin" ficam visíveis apenas para administradores.
-const visibleClause = (user) => (user.role === 'admin' ? '1=1' : `d.visibility <> 'admin'`);
+// Quem só vê algumas empresas não vê documentos das outras (as chaves das empresas já foram validadas no cadastro).
+const bizClause = (user, col) => (user.businesses ? `(${col} IS NULL OR ${col} IN (${user.businesses.filter((b) => /^[a-z]+$/.test(b)).map((b) => `'${b}'`).join(',') || "''"}))` : '1=1');
+const visibleClause = (user) => (user.role === 'admin' ? '1=1' : `d.visibility <> 'admin' AND ${bizClause(user, 'd.business')}`);
 
 r.get('/', (req, res) => {
   const where = [visibleClause(req.user)];

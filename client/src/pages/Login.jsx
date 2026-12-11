@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { api } from '../api.js';
 import gikaLogo from '../assets/logos/gika-logo.png';
 
-export default function Login({ onLogin }) {
+export default function Login({ onLogin, notice }) {
   const [status, setStatus] = useState(null);
   const [form, setForm] = useState({ name: '', email: '', password: '', confirm: '' });
   const [error, setError] = useState('');
@@ -35,6 +35,7 @@ export default function Login({ onLogin }) {
           <img className="auth-logo" src={gikaLogo} alt="Gika Personal Trainer" />
           <div className="muted small" style={{ textAlign: 'center' }}>Ecossistema Gika 360 · Sistema operacional</div>
         </div>
+        {notice && !error && <div className="alert">{notice}</div>}
         {setup && <div className="alert">Primeiro acesso: crie a conta de administrador.</div>}
         {setup && (
           <label className="field">Nome<input value={form.name} onChange={set('name')} required autoComplete="name" /></label>
@@ -51,6 +52,7 @@ export default function Login({ onLogin }) {
         <button className="btn primary" style={{ justifyContent: 'center' }} disabled={busy || !status}>
           {busy ? 'Aguarde…' : setup ? 'Criar administrador' : 'Entrar'}
         </button>
+        <a className="muted small" style={{ textAlign: 'center' }} href="/privacidade" target="_blank" rel="noreferrer">Política de privacidade</a>
       </form>
     </div>
   );

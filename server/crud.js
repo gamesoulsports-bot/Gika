@@ -1,7 +1,7 @@
 import express from 'express';
 import { ENTITIES } from '../shared/schema.js';
 import { db, audit } from './db.js';
-import { requireModule } from './auth.js';
+import { requireModule, canSeeBusiness } from './auth.js';
 import multer from 'multer';
 import * as ss from './spreadsheet.js';
 
@@ -202,7 +202,7 @@ export function list(entityName, query = {}) {
     where.push(`t."${dateField.name}" <= ?`);
     params.push(query.to + (dateField.type === 'datetime' ? 'T23:59' : ''));
   }
-  const limit = Math.min(Number(query.limit) || 1000, 5000);
+  const limit = Math.max(1, Math.min(Math.trunc(Number(query.limit)) || 1000, 5000));
   const sql = `${selectSql(entityName)} ${where.length ? 'WHERE ' + where.join(' AND ') : ''} ORDER BY ${ent.order || 't.id DESC'} LIMIT ${limit}`;
   return db.prepare(sql).all(...params).map((r) => deserialize(entityName, r));
 }
@@ -217,6 +217,14 @@ function studentIdOf(entityName, row) {
 
 // Regras automáticas por entidade, executadas antes de gravar.
 const hooks = {
+  // LGPD: o titular deve receber resposta em até 15 dias (art. 19, II).
+  data_requests(data, before) {
+    if (!before && !data.due_date && /^\d{4}-\d{2}-\d{2}$/.test(data.received_date || '')) {
+      const d = new Date(data.received_date + 'T12:00:00Z');
+      d.setUTCDate(d.getUTCDate() + 15);
+      data.due_date = d.toISOString().slice(0, 10);
+    }
+  },
   leads(data, before) {
     const stage = data.stage ?? before?.stage;
     if (data.stage && data.stage !== before?.stage) {
@@ -299,6 +307,10 @@ export function registerStudentPayment(studentId, user, paidDate = today()) {
 }
 
 const afterHooks = {
+  // Pedido do titular: prazo de resposta de 15 dias (LGPD art. 19, II) se não informado.
+  data_requests(before, after) {
+    if (after && ['concluida', 'negada'].includes(after.status) && !after.closed_date) db.prepare("UPDATE data_requests SET closed_date = date('now','localtime') WHERE id = ?").run(after.id);
+  },
   // Funcionário excluído: some das tarefas/trilhas e o usuário dele perde o vínculo (o acesso é tratado no Painel administrativo).
   employees(before, after) {
     if (before && !after) {
@@ -397,6 +409,9 @@ export function remove(entityName, id, user) {
 }
 
 /** Rotas REST genéricas: /api/data/:entity */
+// Cadastros com dados sensíveis (saúde, avaliações físicas e fotos): consultas e exportações ficam registradas.
+export const SENSITIVE = new Set(['anamneses', 'assessments', 'protocols', 'checkins', 'progress', 'photos']);
+
 export function crudRouter() {
   const r = express.Router();
   // Cada requisição exige a ação certa no módulo: GET visualizar, POST cadastrar, PUT editar, DELETE excluir.
@@ -428,14 +443,46 @@ export function crudRouter() {
     res.setHeader('Content-Disposition', `attachment; filename="${name}-${stamp}.xlsx"`);
     res.send(await ss.toXlsx([{ name: ENTITIES[name]?.plural || name, ...sheet }]));
   };
+  // Empresas: quem tem acesso só a algumas empresas não vê, não cria nem altera registros das outras (vale no servidor).
+  const hasBiz = (name) => ENTITIES[name]?.fields.some((f) => f.name === 'business');
+  const scopeQuery = (req) => {
+    const q = { ...req.query };
+    const allowed = req.user.businesses;
+    if (!allowed || !hasBiz(req.params.entity)) return q;
+    const asked = q.business ? String(q.business).split(',') : allowed;
+    const ok = asked.filter((b) => allowed.includes(b));
+    q.business = ok.length ? ok.join(',') : '__nenhuma__';
+    return q;
+  };
+  const checkRowBiz = (req, row) => {
+    if (row && hasBiz(req.params.entity) && !canSeeBusiness(req.user, row.business)) throw new HttpError(404, 'Registro não encontrado.');
+  };
+  const checkBodyBiz = (req, body) => {
+    if (!req.user.businesses || !hasBiz(req.params.entity)) return;
+    const def = ENTITIES[req.params.entity].fields.find((f) => f.name === 'business')?.default;
+    const b = body.business ?? def;
+    if (!canSeeBusiness(req.user, b)) throw new HttpError(403, 'Você não tem acesso a essa empresa.');
+  };
+  // Dados de saúde e avaliações: cada consulta fica registrada (quem viu, de qual aluno), no máximo 1x a cada 30 min.
+  const seen = new Map();
+  const logSensitive = (req, studentId) => {
+    if (!SENSITIVE.has(req.params.entity) || !studentId) return;
+    const key = `${req.user.id}|${req.params.entity}|${studentId}`;
+    const now = Date.now();
+    if (seen.get(key) > now - 30 * 60000) return;
+    seen.set(key, now);
+    audit({ user: req.user, entity: req.params.entity, studentId: Number(studentId), action: 'view', summary: `Consulta a dados sensíveis: ${ENTITIES[req.params.entity].plural}` });
+  };
   r.get('/:entity/export', exportGuard, async (req, res) => {
-    const { format, ...query } = req.query;
+    const { format, ...query } = scopeQuery(req);
+    if (SENSITIVE.has(req.params.entity)) audit({ user: req.user, entity: req.params.entity, action: 'export', summary: `Exportação de dados sensíveis: ${ENTITIES[req.params.entity].plural}` });
     await sendSheet(res, req.params.entity, ss.exportRows(req.params.entity, query), format);
   });
   r.get('/:entity/template', entityGuard, async (req, res) => {
     await sendSheet(res, req.params.entity, ss.templateRows(req.params.entity), req.query.format);
   });
   r.post('/:entity/import', entityGuard, importUpload.single('file'), async (req, res) => {
+    if (req.user.businesses && hasBiz(req.params.entity)) throw new HttpError(403, 'Importação liberada só para quem tem acesso a todas as empresas.');
     const commit = req.body?.commit === true || req.body?.commit === 'true';
     let fixed = req.body?.fixed || {};
     if (typeof fixed === 'string') {
@@ -447,15 +494,32 @@ export function crudRouter() {
     if (table.length > 5001) throw new HttpError(400, 'Limite de 5.000 linhas por importação.');
     res.json(ss.importTable(req.params.entity, table, req.user, { commit, fixed }));
   });
-  r.get('/:entity', entityGuard, (req, res) => res.json(list(req.params.entity, req.query)));
+  r.get('/:entity', entityGuard, (req, res) => {
+    const rows = list(req.params.entity, scopeQuery(req));
+    if (SENSITIVE.has(req.params.entity)) {
+      const ids = req.query.student_id ? [req.query.student_id] : [...new Set(rows.map((x) => x.student_id).filter(Boolean))].slice(0, 50);
+      for (const sid of ids) logSensitive(req, sid);
+    }
+    res.json(rows);
+  });
   r.get('/:entity/:id', entityGuard, (req, res) => {
     const row = getOne(req.params.entity, idParam(req));
     if (!row) throw new HttpError(404, 'Registro não encontrado.');
+    checkRowBiz(req, row);
+    logSensitive(req, row.student_id);
     res.json(row);
   });
-  r.post('/:entity', entityGuard, (req, res) => res.status(201).json(create(req.params.entity, req.body || {}, req.user)));
-  r.put('/:entity/:id', entityGuard, (req, res) => res.json(update(req.params.entity, idParam(req), req.body || {}, req.user)));
+  r.post('/:entity', entityGuard, (req, res) => {
+    checkBodyBiz(req, req.body || {});
+    res.status(201).json(create(req.params.entity, req.body || {}, req.user));
+  });
+  r.put('/:entity/:id', entityGuard, (req, res) => {
+    checkRowBiz(req, getOne(req.params.entity, idParam(req)));
+    if (req.body && 'business' in req.body) checkBodyBiz(req, req.body);
+    res.json(update(req.params.entity, idParam(req), req.body || {}, req.user));
+  });
   r.delete('/:entity/:id', entityGuard, (req, res) => {
+    checkRowBiz(req, getOne(req.params.entity, idParam(req)));
     remove(req.params.entity, idParam(req), req.user);
     res.status(204).end();
   });

@@ -1,4 +1,6 @@
 import { formAdminRoutes, formPublicRoutes } from './routes/forms.js';
+import securityRoutes from './routes/security.js';
+import { privacyPolicy } from './privacy.js';
 import express from 'express';
 import helmet from 'helmet';
 import cookieParser from 'cookie-parser';
@@ -72,10 +74,12 @@ export function createApp() {
     res.send(buildIcs({ host: req.get('host'), business, calName: 'Ecossistema Gika 360' + (business ? ` — ${business}` : '') }));
   });
   app.use('/api/public/ficha', formPublicRoutes);
+  app.get('/api/public/privacy', (req, res) => res.json(privacyPolicy()));
   app.use('/api', authenticate);
   app.use('/api/protocol-links', formAdminRoutes);
   app.use('/api/me', studentRoutes);
   app.use('/api/admin', adminRoutes);
+  app.use('/api/security', securityRoutes);
   app.use('/api/documents', documentRoutes);
   app.use('/api/calendar', calendarRoutes);
   app.use('/api/agentes', agentRoutes);

@@ -59,6 +59,7 @@ export const MODULES = [
   { key: 'gs_produtos', label: 'Produtos e estoque', path: '/gamesoul-produtos', group: 'gamesoul' },
   { key: 'usuarios', label: 'Painel administrativo', path: '/admin', group: 'sistema', access: 'configuracoes' },
   { key: 'configuracoes', label: 'Configurações', path: '/configuracoes', group: 'sistema' },
+  { key: 'seguranca', label: 'Segurança e LGPD', path: '/seguranca', group: 'sistema' },
 ];
 
 /** Atalhos dentro de cada seção do menu para telas do Escritório já filtradas pela empresa. */
@@ -509,6 +510,59 @@ export const ENTITIES = {
     ],
   },
   // ---------------- Onboarding de colaboradores (por empresa) ----------------
+  privacy_consents: {
+    label: 'Consentimento', plural: 'Consentimentos (LGPD)', module: 'seguranca', title: 'subject_name', order: 'date DESC, id DESC',
+    fields: [
+      { name: 'subject_type', label: 'Titular', type: 'select', options: [['aluno', 'Aluno'], ['lead', 'Lead / interessado'], ['funcionario', 'Funcionário'], ['cliente', 'Cliente (GFIT / Game Soul)'], ['parceiro', 'Parceiro'], ['outro', 'Outro']], required: true, default: 'aluno', list: true, filter: true },
+      { name: 'subject_name', label: 'Nome do titular', type: 'text', required: true, list: true },
+      { name: 'student_id', label: 'Aluno', type: 'ref', ref: 'students' },
+      { name: 'purpose', label: 'Finalidade', type: 'select', options: [['prestacao_servico', 'Prestação do serviço (treino/consultoria)'], ['dados_saude', 'Dados de saúde e avaliação física'], ['imagem', 'Fotos e imagem'], ['marketing', 'Comunicação e marketing'], ['compartilhamento', 'Compartilhamento com terceiros'], ['outra', 'Outra']], required: true, list: true, filter: true },
+      { name: 'legal_basis', label: 'Base legal', type: 'select', options: [['consentimento', 'Consentimento (art. 7º, I / art. 11, I)'], ['contrato', 'Execução de contrato (art. 7º, V)'], ['obrigacao_legal', 'Obrigação legal (art. 7º, II)'], ['legitimo_interesse', 'Legítimo interesse (art. 7º, IX)'], ['tutela_saude', 'Tutela da saúde (art. 11, II, f)']], required: true, default: 'consentimento', list: true },
+      { name: 'granted', label: 'Consentiu', type: 'bool', default: true, list: true },
+      { name: 'date', label: 'Data', type: 'date', required: true, default: 'today', list: true },
+      { name: 'method', label: 'Como foi coletado', type: 'select', options: [['link_aluno', 'Link preenchido pelo aluno'], ['contrato', 'Contrato assinado'], ['presencial', 'Presencial (termo em papel)'], ['whatsapp', 'WhatsApp'], ['email', 'E-mail'], ['sistema', 'Sistema']], list: true },
+      { name: 'policy_version', label: 'Versão da política', type: 'text' },
+      { name: 'evidence', label: 'Evidência (onde está o registro)', type: 'textarea' },
+      { name: 'revoked_at', label: 'Revogado em', type: 'date', list: true },
+    ],
+  },
+  data_requests: {
+    label: 'Solicitação do titular', plural: 'Solicitações dos titulares (LGPD)', module: 'seguranca', title: 'subject_name', order: "CASE t.status WHEN 'aberta' THEN 0 WHEN 'em_andamento' THEN 1 ELSE 2 END, t.due_date, t.id DESC",
+    fields: [
+      { name: 'subject_name', label: 'Nome do titular', type: 'text', required: true, list: true },
+      { name: 'student_id', label: 'Aluno (se for aluno)', type: 'ref', ref: 'students' },
+      { name: 'contact', label: 'Contato', type: 'text' },
+      { name: 'kind', label: 'Pedido', type: 'select', options: [['confirmacao', 'Confirmar se tratamos os dados'], ['acesso', 'Acesso aos dados'], ['correcao', 'Correção'], ['eliminacao', 'Eliminação / anonimização'], ['portabilidade', 'Portabilidade (cópia dos dados)'], ['revogacao', 'Revogar consentimento'], ['informacao', 'Com quem compartilhamos']], required: true, list: true, filter: true },
+      { name: 'received_date', label: 'Recebido em', type: 'date', required: true, default: 'today', list: true },
+      { name: 'due_date', label: 'Responder até (até 15 dias)', type: 'date', list: true },
+      { name: 'channel', label: 'Canal', type: 'select', options: [['whatsapp', 'WhatsApp'], ['email', 'E-mail'], ['presencial', 'Presencial'], ['outro', 'Outro']] },
+      { name: 'status', label: 'Situação', type: 'select', options: [['aberta', 'Aberta'], ['em_andamento', 'Em andamento'], ['concluida', 'Concluída'], ['negada', 'Negada (com justificativa)']], required: true, default: 'aberta', list: true, filter: true },
+      { name: 'details', label: 'O que foi pedido', type: 'textarea' },
+      { name: 'response', label: 'Resposta / o que foi feito', type: 'textarea' },
+      { name: 'retention_note', label: 'Dados mantidos por obrigação legal (e por quê)', type: 'textarea' },
+      { name: 'closed_date', label: 'Concluída em', type: 'date' },
+    ],
+  },
+  security_incidents: {
+    label: 'Incidente de segurança', plural: 'Incidentes de segurança', module: 'seguranca', title: 'title', order: "CASE t.status WHEN 'encerrado' THEN 1 ELSE 0 END, t.detected_at DESC",
+    fields: [
+      { name: 'title', label: 'O que aconteceu', type: 'text', required: true, list: true },
+      { name: 'detected_at', label: 'Detectado em', type: 'datetime', required: true, list: true },
+      { name: 'kind', label: 'Tipo', type: 'select', options: [['vazamento', 'Vazamento de dados'], ['acesso_indevido', 'Acesso indevido'], ['senha', 'Senha exposta / conta invadida'], ['perda', 'Perda ou exclusão de dados'], ['dispositivo', 'Celular / computador perdido ou roubado'], ['golpe', 'Golpe / phishing'], ['indisponibilidade', 'Sistema fora do ar'], ['outro', 'Outro']], required: true, list: true, filter: true },
+      { name: 'severity', label: 'Gravidade', type: 'select', options: [['baixa', 'Baixa'], ['media', 'Média'], ['alta', 'Alta'], ['critica', 'Crítica']], required: true, default: 'media', list: true, filter: true },
+      { name: 'status', label: 'Situação', type: 'select', options: [['aberto', 'Aberto'], ['contido', 'Contido'], ['notificado', 'Notificado'], ['encerrado', 'Encerrado']], required: true, default: 'aberto', list: true, filter: true },
+      { name: 'data_affected', label: 'Dados afetados', type: 'textarea' },
+      { name: 'subjects_affected', label: 'Quantas pessoas afetadas (aprox.)', type: 'number' },
+      { name: 'sensitive_data', label: 'Envolve dados sensíveis (saúde, fotos)', type: 'bool', default: false, list: true },
+      { name: 'containment', label: 'Contenção (o que foi feito na hora)', type: 'textarea' },
+      { name: 'root_cause', label: 'Causa', type: 'textarea' },
+      { name: 'actions', label: 'Ações para não repetir', type: 'textarea' },
+      { name: 'anpd_notified', label: 'ANPD comunicada', type: 'bool', default: false },
+      { name: 'anpd_notified_at', label: 'ANPD comunicada em', type: 'date' },
+      { name: 'subjects_notified', label: 'Titulares avisados', type: 'bool', default: false },
+      { name: 'owner', label: 'Responsável', type: 'text', list: true },
+    ],
+  },
   employees: {
     label: 'Funcionário', plural: 'Funcionários', module: 'onboarding', title: 'name', order: 'name',
     fields: [

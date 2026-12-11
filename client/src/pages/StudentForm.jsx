@@ -12,6 +12,7 @@ export default function StudentForm() {
   const [a, setA] = useState({});
   const [busy, setBusy] = useState(false);
   const [sent, setSent] = useState(false);
+  const [consent, setConsent] = useState(false);
   useEffect(() => {
     api(`/public/ficha/${encodeURIComponent(token)}`)
       .then((r) => { setInfo(r); setA(r.prefill || {}); })
@@ -23,7 +24,7 @@ export default function StudentForm() {
     setError('');
     setBusy(true);
     try {
-      await api(`/public/ficha/${encodeURIComponent(token)}`, { method: 'POST', body: { answers: a } });
+      await api(`/public/ficha/${encodeURIComponent(token)}`, { method: 'POST', body: { answers: a, consent } });
       setSent(true);
       window.scrollTo(0, 0);
     } catch (err) {
@@ -86,7 +87,11 @@ export default function StudentForm() {
               </div>
             ))}
             {error && <div className="alert error">{error}</div>}
-            <button className="btn primary" style={{ padding: '12px 18px', fontSize: 16 }} disabled={busy}>{busy ? 'Enviando…' : info.kind === 'checkin' ? 'Enviar check-in' : 'Enviar ficha'}</button>
+            <label className="sf-consent">
+              <input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} />
+              <span>Concordo que {info.business || 'a treinadora'} use estas informações, incluindo dados de saúde, somente para montar e acompanhar o meu treino, conforme a <a href="/privacidade" target="_blank" rel="noreferrer">Política de privacidade</a>. Posso pedir acesso, correção ou exclusão quando quiser.</span>
+            </label>
+            <button className="btn primary" style={{ padding: '12px 18px', fontSize: 16 }} disabled={busy || !consent}>{busy ? 'Enviando…' : info.kind === 'checkin' ? 'Enviar check-in' : 'Enviar ficha'}</button>
             <div className="small muted">Suas respostas ficam guardadas só para a sua treinadora acompanhar o seu treino (LGPD).</div>
           </form>
         )}

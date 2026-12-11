@@ -8,6 +8,8 @@ import { ToastProvider } from './components/ui.jsx';
 import { TourProvider } from './components/Tour.jsx';
 import Login from './pages/Login.jsx';
 const Invite = lazy(() => import('./pages/Invite.jsx'));
+const PrivacyPolicy = lazy(() => import('./pages/PrivacyPolicy.jsx'));
+const Security = lazy(() => import('./pages/Security.jsx'));
 const SecretaryBubble = lazy(() => import('./components/SecretaryBubble.jsx'));
 const StudentForm = lazy(() => import('./pages/StudentForm.jsx'));
 import { AuthCtx, can } from './auth.js';
@@ -49,6 +51,7 @@ const pages = {
   documentacao: lazy(() => import('./pages/Documents.jsx')),
   usuarios: lazy(() => import('./pages/Admin.jsx')),
   configuracoes: lazy(() => import('./pages/Settings.jsx')),
+  seguranca: Security,
 };
 const StudentProfile = lazy(() => import('./pages/StudentProfile.jsx'));
 const StudentArea = lazy(() => import('./pages/StudentArea.jsx'));
@@ -160,15 +163,34 @@ function Shell({ user, logout }) {
 
 function App() {
   const [user, setUser] = useState(undefined);
+  const [notice, setNotice] = useState('');
   useEffect(() => {
-    setUnauthorizedHandler(() => setUser(null));
+    setUnauthorizedHandler((msg) => { setUser(null); if (msg && /inatividade|encerrad/i.test(msg)) setNotice(msg); });
     api('/auth/me').then(setUser).catch(() => setUser(null));
   }, []);
-  const logout = async () => {
+  const logout = async (why) => {
     await api('/auth/logout', { method: 'POST' }).catch(() => {});
     setUser(null);
+    setNotice(typeof why === 'string' ? why : '');
   };
+  // Encerramento automático por inatividade (o servidor também encerra; isto limpa a tela mesmo com a aba aberta).
+  useEffect(() => {
+    if (!user || user.role === 'aluno') return undefined;
+    const limit = (user.idle_minutes || 30) * 60000;
+    let last = Date.now();
+    const touch = () => { last = Date.now(); };
+    const evs = ['mousemove', 'mousedown', 'keydown', 'touchstart', 'scroll', 'wheel'];
+    evs.forEach((e) => window.addEventListener(e, touch, { passive: true }));
+    const t = setInterval(() => {
+      if (Date.now() - last > limit) logout(`Sua sessão foi encerrada por inatividade (${user.idle_minutes || 30} min sem uso). Entre novamente.`);
+    }, 20000);
+    return () => { clearInterval(t); evs.forEach((e) => window.removeEventListener(e, touch)); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [user?.id, user?.idle_minutes]);
   // Ficha que o aluno preenche pelo link: abre sem login.
+  if (window.location.pathname === '/privacidade') {
+    return <Suspense fallback={<div className="empty">Carregando…</div>}><PrivacyPolicy /></Suspense>;
+  }
   if (window.location.pathname.startsWith('/ficha/')) {
     return <Suspense fallback={<div className="empty">Carregando…</div>}><StudentForm /></Suspense>;
   }
@@ -177,7 +199,7 @@ function App() {
     return <Suspense fallback={<div className="empty">Carregando…</div>}><Invite onLogin={(u) => { window.history.replaceState(null, '', '/'); setUser(u); }} /></Suspense>;
   }
   if (user === undefined) return <div className="empty">Carregando…</div>;
-  if (!user) return <Login onLogin={setUser} />;
+  if (!user) return <Login notice={notice} onLogin={(u) => { setNotice(''); setUser(u); }} />;
   return (
     <AuthCtx.Provider value={{ user, setUser, logout }}>
       <BrowserRouter>
@@ -189,7 +211,7 @@ function App() {
             </Routes>
           </Suspense>
         ) : (
-          <TourProvider><Shell user={user} logout={logout} /></TourProvider>
+          <TourProvider><Shell user={user} logout={() => logout()} /></TourProvider>
         )}
       </BrowserRouter>
     </AuthCtx.Provider>

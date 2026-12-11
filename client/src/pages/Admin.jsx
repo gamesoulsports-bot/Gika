@@ -110,7 +110,7 @@ export function AccessModal({ initial, employee, defaultBusiness = 'grupo', onCl
   const isEdit = !!initial?.id;
   const [f, setF] = useState(() =>
     isEdit
-      ? { ...initial, password: '' }
+      ? { ...initial, password: '', businesses: initial.businesses || [] }
       : {
           name: employee?.name || '', email: employee?.email || '', phone: employee?.phone || '', job_title: employee?.job_title || '', sector: employee?.sector || 'operacional',
           business: employee?.business || defaultBusiness, contract: employee?.contract || 'clt', manager: employee?.manager || '',
@@ -131,7 +131,7 @@ export function AccessModal({ initial, employee, defaultBusiness = 'grupo', onCl
     try {
       if (isEdit) {
         const body = { name: f.name, email: f.email, phone: f.phone, job_title: f.job_title, sector: f.sector || null, employee_id: f.employee_id || null };
-        if (!isAluno && !initial.is_owner) Object.assign(body, { access_level: f.access_level, grants: f.access_level === 'admin' ? {} : f.grants });
+        if (!isAluno && !initial.is_owner) Object.assign(body, { access_level: f.access_level, grants: f.access_level === 'admin' ? {} : f.grants, businesses: f.access_level === 'admin' ? [] : f.businesses || [] });
         if (f.password) body.password = f.password;
         await api(`/admin/users/${initial.id}`, { method: 'PUT', body });
         toast('Acesso atualizado. Se as permissões mudaram, a pessoa precisa entrar de novo.');
@@ -144,7 +144,7 @@ export function AccessModal({ initial, employee, defaultBusiness = 'grupo', onCl
       } else {
         const body = {
           name: f.name, email: f.email, phone: f.phone, job_title: f.job_title, sector: f.sector, access_level: f.access_level,
-          grants: f.access_level === 'admin' ? {} : f.grants, mode: f.mode, password: f.mode === 'senha' ? f.password : undefined, send_email: f.send_email,
+          grants: f.access_level === 'admin' ? {} : f.grants, businesses: f.access_level === 'admin' ? [] : f.businesses || [], mode: f.mode, password: f.mode === 'senha' ? f.password : undefined, send_email: f.send_email,
           employee_id: f.employee_id || undefined, employee: f.employee_id ? undefined : { business: f.business, contract: f.contract, manager: f.manager },
         };
         const r = await api('/admin/users', { method: 'POST', body });
@@ -261,6 +261,24 @@ export function AccessModal({ initial, employee, defaultBusiness = 'grupo', onCl
                 : 'Escolha cada ação em cada módulo. "Administrar" inclui todas as outras e também exportar planilhas do módulo.'}
             </div>
             <PermissionMatrix level={f.access_level} grants={f.grants || {}} onChange={(g) => setF((s) => ({ ...s, grants: g }))} />
+          </section>
+        )}
+        {!isAluno && !initial?.is_owner && (isEdit || f.give_access) && f.access_level !== 'admin' && (
+          <section>
+            <h3 className="adm-h">{isEdit ? 'Empresas que pode ver' : '5. Empresas que pode ver'}</h3>
+            <div className="muted small" style={{ marginBottom: 8 }}>Deixe tudo desmarcado para liberar todas. Marcando uma ou mais, a pessoa só vê e altera os dados dessas empresas (financeiro, documentos, cofre, cadastros) — o servidor bloqueia o resto.</div>
+            <div className="row" style={{ gap: 14, flexWrap: 'wrap' }}>
+              {BUSINESSES.map(([k, l]) => (
+                <label key={k} className="row" style={{ gap: 6 }}>
+                  <input type="checkbox" checked={(f.businesses || []).includes(k)} onChange={(e) => setF((s) => {
+                    const cur = new Set(s.businesses || []);
+                    if (e.target.checked) cur.add(k); else cur.delete(k);
+                    return { ...s, businesses: [...cur] };
+                  })} />
+                  {l}
+                </label>
+              ))}
+            </div>
           </section>
         )}
         {f.access_level === 'admin' && !isAluno && !initial?.is_owner && <div className="alert">Administradores têm acesso total, inclusive a este painel e às Configurações. Use só para quem cuida do sistema.</div>}

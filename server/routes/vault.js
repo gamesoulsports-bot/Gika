@@ -27,15 +27,16 @@ function clean(body, isNew) {
   if (Object.keys(errors).length) throw new HttpError(400, 'Verifique os campos destacados.', errors);
   return out;
 }
-const getRow = (id) => {
+const getRow = (id, user) => {
   const row = db.prepare('SELECT * FROM vault WHERE id = ?').get(Number(id));
-  if (!row) throw new HttpError(404, 'Acesso não encontrado.');
+  if (!row || (user?.businesses && !user.businesses.includes(row.business))) throw new HttpError(404, 'Acesso não encontrado.');
   return row;
 };
 
 r.get('/', (req, res) => {
   const where = [];
   const p = [];
+  if (req.user.businesses) where.push(`business IN (${req.user.businesses.filter((x) => /^[a-z]+$/.test(x)).map((x) => `'${x}'`).join(',') || "''"})`);
   if (req.query.business) {
     where.push('business = ?');
     p.push(req.query.business);
@@ -48,13 +49,15 @@ r.get('/', (req, res) => {
 });
 r.post('/', (req, res) => {
   const data = clean(req.body || {}, true);
+  if (req.user.businesses && !req.user.businesses.includes(data.business)) throw new HttpError(403, 'Você não tem acesso a essa empresa.');
   const id = addVaultEntry({ ...data, secret: req.body?.secret });
   audit({ user: req.user, entity: 'vault', entityId: id, action: 'create', summary: `Acesso "${data.title}" cadastrado no cofre` });
   res.status(201).json(pub(getRow(id)));
 });
 r.put('/:id', (req, res) => {
-  const before = getRow(req.params.id);
+  const before = getRow(req.params.id, req.user);
   const data = clean(req.body || {}, false);
+  if (req.user.businesses && data.business !== undefined && !req.user.businesses.includes(data.business)) throw new HttpError(403, 'Você não tem acesso a essa empresa.');
   if (typeof req.body?.secret === 'string' && req.body.secret !== '') data.secret_enc = encrypt(req.body.secret);
   const cols = Object.keys(data);
   if (cols.length) db.prepare(`UPDATE vault SET ${cols.map((c) => `${c} = ?`).join(', ')}, updated_at = datetime('now') WHERE id = ?`).run(...cols.map((c) => data[c]), before.id);
@@ -62,14 +65,14 @@ r.put('/:id', (req, res) => {
   res.json(pub(getRow(before.id)));
 });
 r.delete('/:id', (req, res) => {
-  const row = getRow(req.params.id);
+  const row = getRow(req.params.id, req.user);
   db.prepare('DELETE FROM vault WHERE id = ?').run(row.id);
   audit({ user: req.user, entity: 'vault', entityId: row.id, action: 'delete', summary: `Acesso "${row.title}" excluído do cofre` });
   res.status(204).end();
 });
 // Revelar a senha fica registrado no histórico.
 r.post('/:id/reveal', (req, res) => {
-  const row = getRow(req.params.id);
+  const row = getRow(req.params.id, req.user);
   let secret;
   try {
     secret = decrypt(row.secret_enc);

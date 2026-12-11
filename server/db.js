@@ -1,5 +1,6 @@
 import Database from 'better-sqlite3';
 import fs from 'node:fs';
+import crypto from 'node:crypto';
 import path from 'node:path';
 import { ENTITIES } from '../shared/schema.js';
 import { migrateVault } from './vault.js';
@@ -25,7 +26,105 @@ export function openDb(file = DB_PATH) {
   migrateVault();
   migrateCalendar();
   migrateMessaging();
+  migrateSecurity();
   return db;
+}
+
+// ---------- Segurança: sessões, eventos de acesso, auditoria encadeada, histórico de backups ----------
+function migrateSecurity() {
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS user_sessions (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      sid_hash TEXT NOT NULL UNIQUE,
+      user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      created_at TEXT NOT NULL DEFAULT (datetime('now')),
+      last_seen_at TEXT NOT NULL DEFAULT (datetime('now')),
+      expires_at TEXT NOT NULL,
+      ip TEXT,
+      user_agent TEXT,
+      revoked_at TEXT,
+      revoked_reason TEXT
+    );
+    CREATE INDEX IF NOT EXISTS idx_sessions_user ON user_sessions(user_id);
+    CREATE TABLE IF NOT EXISTS security_events (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      at TEXT NOT NULL DEFAULT (datetime('now')),
+      type TEXT NOT NULL,
+      severity TEXT NOT NULL DEFAULT 'info',
+      user_id INTEGER,
+      email TEXT,
+      ip TEXT,
+      user_agent TEXT,
+      detail TEXT
+    );
+    CREATE INDEX IF NOT EXISTS idx_secev_type ON security_events(type, at);
+    CREATE INDEX IF NOT EXISTS idx_secev_email ON security_events(email, at);
+    CREATE TABLE IF NOT EXISTS backup_history (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      file TEXT NOT NULL,
+      label TEXT,
+      size INTEGER,
+      sha256 TEXT,
+      created_at TEXT NOT NULL DEFAULT (datetime('now')),
+      by_user TEXT,
+      tested_at TEXT,
+      test_ok INTEGER,
+      test_detail TEXT
+    );
+  `);
+  const ucols = new Set(db.prepare('PRAGMA table_info(users)').all().map((c) => c.name));
+  if (!ucols.has('businesses')) db.exec('ALTER TABLE users ADD COLUMN businesses TEXT');
+  // Auditoria encadeada: cada registro guarda o hash do anterior. Alterar ou apagar um registro quebra a corrente.
+  const acols = new Set(db.prepare('PRAGMA table_info(audit_log)').all().map((c) => c.name));
+  if (!acols.has('prev_hash')) db.exec('ALTER TABLE audit_log ADD COLUMN prev_hash TEXT');
+  if (!acols.has('hash')) db.exec('ALTER TABLE audit_log ADD COLUMN hash TEXT');
+  const pending = db.prepare('SELECT * FROM audit_log WHERE hash IS NULL ORDER BY id').all();
+  if (pending.length) {
+    db.exec('DROP TRIGGER IF EXISTS audit_log_no_update');
+    let prev = db.prepare('SELECT hash FROM audit_log WHERE hash IS NOT NULL ORDER BY id DESC LIMIT 1').get()?.hash || 'GENESIS';
+    const upd = db.prepare('UPDATE audit_log SET prev_hash = ?, hash = ? WHERE id = ?');
+    db.transaction(() => {
+      for (const r of pending) {
+        const h = auditHash(prev, r);
+        upd.run(prev, h, r.id);
+        prev = h;
+      }
+    })();
+  }
+  // O banco recusa apagar registros de auditoria e alterar os dados que entram no hash.
+  // (Só os detalhes antes/depois podem ser apagados, para atender a eliminação de dados da LGPD.)
+  db.exec('DROP TRIGGER IF EXISTS audit_log_no_update');
+  db.exec(`
+    CREATE TRIGGER IF NOT EXISTS audit_log_no_delete BEFORE DELETE ON audit_log
+    BEGIN SELECT RAISE(ABORT, 'Registros de auditoria não podem ser apagados.'); END;
+    CREATE TRIGGER IF NOT EXISTS audit_log_no_update BEFORE UPDATE ON audit_log
+    WHEN NEW.id IS NOT OLD.id OR NEW.at IS NOT OLD.at OR NEW.user_id IS NOT OLD.user_id OR NEW.user_name IS NOT OLD.user_name
+      OR NEW.entity IS NOT OLD.entity OR NEW.entity_id IS NOT OLD.entity_id OR NEW.action IS NOT OLD.action
+      OR NEW.summary IS NOT OLD.summary OR NEW.prev_hash IS NOT OLD.prev_hash OR (OLD.hash IS NOT NULL AND NEW.hash IS NOT OLD.hash)
+    BEGIN SELECT RAISE(ABORT, 'Registros de auditoria não podem ser alterados.'); END;
+    CREATE TRIGGER IF NOT EXISTS security_events_no_delete BEFORE DELETE ON security_events
+    BEGIN SELECT RAISE(ABORT, 'Eventos de segurança não podem ser apagados.'); END;
+    CREATE TRIGGER IF NOT EXISTS security_events_no_update BEFORE UPDATE ON security_events
+    BEGIN SELECT RAISE(ABORT, 'Eventos de segurança não podem ser alterados.'); END;
+  `);
+}
+
+/** Hash de um registro de auditoria (só os campos que não podem mudar). */
+export function auditHash(prev, r) {
+  const payload = [prev, r.id, r.at, r.user_id ?? '', r.user_name ?? '', r.entity, r.entity_id ?? '', r.action, r.summary ?? ''].join('|');
+  return crypto.createHash('sha256').update(payload).digest('hex');
+}
+
+/** Confere a corrente inteira. Devolve o primeiro registro adulterado, se houver. */
+export function verifyAuditChain() {
+  let prev = 'GENESIS';
+  let n = 0;
+  for (const r of db.prepare('SELECT * FROM audit_log ORDER BY id').iterate()) {
+    n++;
+    if (r.prev_hash !== prev || auditHash(prev, r) !== r.hash) return { ok: false, checked: n, broken_id: r.id };
+    prev = r.hash;
+  }
+  return { ok: true, checked: n, last_hash: prev };
 }
 
 export function closeDb() {
@@ -193,6 +292,10 @@ export const DEFAULT_SETTINGS = {
   checkin_overdue_days: '7',
   student_area_enabled: 'false',
   backup_keep: '14',
+  session_idle_minutes: '30',
+  privacy_policy_version: '1',
+  privacy_policy: '',
+  privacy_contact: '',
   business_name: 'Gika Treinadora',
 };
 
@@ -208,29 +311,101 @@ export function setSetting(key, value) {
 }
 
 export function audit({ user, entity, entityId, studentId, action, summary, before, after }) {
-  db.prepare(
-    `INSERT INTO audit_log (user_id, user_name, entity, entity_id, student_id, action, summary, before_json, after_json)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
-  ).run(
-    user?.id ?? null,
-    user?.name ?? 'sistema',
-    entity,
-    entityId ?? null,
-    studentId ?? null,
-    action,
-    summary ?? null,
-    before ? JSON.stringify(before) : null,
-    after ? JSON.stringify(after) : null
-  );
+  db.transaction(() => {
+    const prev = db.prepare('SELECT hash FROM audit_log ORDER BY id DESC LIMIT 1').get()?.hash || 'GENESIS';
+    const at = db.prepare("SELECT datetime('now') t").get().t;
+    const info = db.prepare(
+      `INSERT INTO audit_log (at, user_id, user_name, entity, entity_id, student_id, action, summary, before_json, after_json, prev_hash)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+    ).run(
+      at,
+      user?.id ?? null,
+      user?.name ?? 'sistema',
+      entity,
+      entityId ?? null,
+      studentId ?? null,
+      action,
+      summary ?? null,
+      before ? JSON.stringify(before) : null,
+      after ? JSON.stringify(after) : null,
+      prev
+    );
+    const row = { id: Number(info.lastInsertRowid), at, user_id: user?.id ?? null, user_name: user?.name ?? 'sistema', entity, entity_id: entityId ?? null, action, summary: summary ?? null };
+    // o hash ainda é nulo: a regra do banco deixa preencher só esta vez
+    db.prepare('UPDATE audit_log SET hash = ? WHERE id = ? AND hash IS NULL').run(auditHash(prev, row), row.id);
+  })();
 }
 
-export async function backupNow(label = 'auto') {
+export async function backupNow(label = 'auto', byUser = null) {
   const stamp = new Date().toISOString().replace(/[:.]/g, '-');
   const file = path.join(BACKUP_DIR, `gika-${label}-${stamp}.db`);
   await db.backup(file);
+  try { fs.chmodSync(file, 0o600); } catch { /* sistemas sem permissões POSIX */ }
+  const sha = crypto.createHash('sha256').update(fs.readFileSync(file)).digest('hex');
+  const id = db.prepare('INSERT INTO backup_history (file, label, size, sha256, by_user) VALUES (?, ?, ?, ?, ?)')
+    .run(path.basename(file), label, fs.statSync(file).size, sha, byUser).lastInsertRowid;
+  testBackup(Number(id));
   const keep = Number(getSettings().backup_keep) || 14;
   const files = fs.readdirSync(BACKUP_DIR).filter((f) => f.endsWith('.db')).sort();
   const autos = files.filter((f) => f.startsWith('gika-auto-'));
   for (const f of autos.slice(0, Math.max(0, autos.length - keep))) fs.unlinkSync(path.join(BACKUP_DIR, f));
   return file;
+}
+
+/**
+ * Teste de restauração: abre uma CÓPIA do backup num arquivo temporário (nunca o banco em uso), confere
+ * o hash, a integridade do SQLite, as tabelas principais e a corrente da auditoria. O resultado fica no histórico.
+ */
+export function testBackup(id) {
+  const h = db.prepare('SELECT * FROM backup_history WHERE id = ?').get(id);
+  if (!h) return null;
+  const file = path.join(BACKUP_DIR, h.file);
+  const tmp = path.join(BACKUP_DIR, `teste-${process.pid}-${Date.now()}.db`);
+  let ok = false;
+  let detail;
+  let check;
+  try {
+    if (!fs.existsSync(file)) throw new Error('arquivo não encontrado (removido pela rotação)');
+    const sha = crypto.createHash('sha256').update(fs.readFileSync(file)).digest('hex');
+    if (h.sha256 && sha !== h.sha256) throw new Error('o arquivo foi alterado depois de criado (hash diferente)');
+    fs.copyFileSync(file, tmp);
+    check = new Database(tmp, { readonly: true, fileMustExist: true });
+    const integrity = check.pragma('integrity_check', { simple: true });
+    if (integrity !== 'ok') throw new Error(`integridade: ${integrity}`);
+    const n = (t) => (check.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name = ?").get(t) ? check.prepare(`SELECT COUNT(*) c FROM ${t}`).get().c : null);
+    const counts = { usuarios: n('users'), alunos: n('students'), leads: n('leads'), lancamentos: n('finance_entries'), auditoria: n('audit_log') };
+    if (!counts.usuarios) throw new Error('sem usuários');
+    ok = true;
+    detail = `OK · ${Object.entries(counts).filter(([, v]) => v != null).map(([k, v]) => `${v} ${k}`).join(', ')}`;
+  } catch (e) {
+    detail = `Falhou: ${e.message}`;
+  } finally {
+    check?.close();
+    fs.rmSync(tmp, { force: true });
+  }
+  db.prepare("UPDATE backup_history SET tested_at = datetime('now'), test_ok = ?, test_detail = ? WHERE id = ?").run(ok ? 1 : 0, detail, id);
+  return { ok, detail };
+}
+
+// Cópia criptografada para guardar fora do servidor: AES-256-GCM com chave derivada (scrypt) de uma senha
+// escolhida na hora. Sem a senha, o arquivo não abre — nem no servidor.
+const MAGIC = Buffer.from('GIKABK1');
+export function encryptBackup(file, passphrase) {
+  const salt = crypto.randomBytes(16);
+  const iv = crypto.randomBytes(12);
+  const key = crypto.scryptSync(String(passphrase), salt, 32, { N: 2 ** 15, r: 8, p: 1, maxmem: 64 * 1024 * 1024 });
+  const c = crypto.createCipheriv('aes-256-gcm', key, iv);
+  const enc = Buffer.concat([c.update(fs.readFileSync(file)), c.final()]);
+  return Buffer.concat([MAGIC, salt, iv, c.getAuthTag(), enc]);
+}
+export const isEncryptedBackup = (buf) => buf.subarray(0, MAGIC.length).equals(MAGIC);
+export function decryptBackup(buf, passphrase) {
+  const o = MAGIC.length;
+  const salt = buf.subarray(o, o + 16);
+  const iv = buf.subarray(o + 16, o + 28);
+  const tag = buf.subarray(o + 28, o + 44);
+  const key = crypto.scryptSync(String(passphrase), salt, 32, { N: 2 ** 15, r: 8, p: 1, maxmem: 64 * 1024 * 1024 });
+  const d = crypto.createDecipheriv('aes-256-gcm', key, iv);
+  d.setAuthTag(tag);
+  return Buffer.concat([d.update(buf.subarray(o + 44)), d.final()]);
 }

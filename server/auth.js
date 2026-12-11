@@ -3,7 +3,7 @@ import bcrypt from 'bcryptjs';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
-import { db, DATA_DIR } from './db.js';
+import { db, DATA_DIR, getSettings } from './db.js';
 import { MODULES } from '../shared/schema.js';
 
 // Segredo do JWT: variável de ambiente ou arquivo gerado no primeiro uso (fica fora do repositório).
@@ -59,6 +59,16 @@ export function cleanGrants(input) {
   return out;
 }
 
+/** Empresas que o usuário pode ver (null = todas). Administradores sempre veem todas. */
+export function businessesOf(u) {
+  if (!u || u.role === 'admin') return null;
+  try {
+    const b = u.businesses ? JSON.parse(u.businesses) : null;
+    return Array.isArray(b) && b.length ? b : null;
+  } catch { return null; }
+}
+export const canSeeBusiness = (user, b) => !user?.businesses || !b || user.businesses.includes(b);
+
 export function publicUser(u) {
   if (!u) return null;
   const grants = u.role === 'profissional' ? grantsOf(u) : {};
@@ -76,6 +86,7 @@ export function publicUser(u) {
     employee_id: u.employee_id || null,
     invite_pending: !!u.invite_pending,
     is_owner: !!u.is_owner,
+    businesses: businessesOf(u),
     student_id: u.student_id,
     active: !!u.active,
     last_login_at: u.last_login_at,
@@ -83,14 +94,52 @@ export function publicUser(u) {
   };
 }
 
-export function setSession(res, user) {
-  const token = jwt.sign({ uid: user.id, v: user.token_version }, SECRET, { expiresIn: MAX_AGE_MS / 1000 });
+// ---------- Sessões no servidor ----------
+// Cada login cria uma sessão no banco. O cookie leva só um código assinado; o servidor confere a sessão
+// a cada pedido, então dá para encerrar uma sessão (ou todas) na hora e expirar por inatividade.
+const sha = (t) => crypto.createHash('sha256').update(String(t)).digest('hex');
+const clientIp = (req) => String(req?.ip || '').replace(/^::ffff:/, '').slice(0, 64) || null;
+const clientUa = (req) => String(req?.get?.('user-agent') || '').slice(0, 300) || null;
+export const idleMinutes = () => Math.max(5, Math.min(480, Number(getSettings().session_idle_minutes) || 30));
+
+/** Registra um evento de segurança (login, falha, bloqueio, sessão encerrada...). A tabela não aceita alteração. */
+export function logSecurity(req, type, { user = null, email = null, severity = 'info', detail = null } = {}) {
+  db.prepare('INSERT INTO security_events (type, severity, user_id, email, ip, user_agent, detail) VALUES (?, ?, ?, ?, ?, ?, ?)')
+    .run(type, severity, user?.id ?? null, (email || user?.email || null)?.toLowerCase?.() ?? null, clientIp(req), clientUa(req), detail ? String(detail).slice(0, 1000) : null);
+}
+
+export function setSession(res, user, req) {
+  const sid = crypto.randomBytes(32).toString('base64url');
+  const expires = new Date(Date.now() + MAX_AGE_MS).toISOString().slice(0, 19).replace('T', ' ');
+  // Login a partir de um endereço nunca usado antes por este usuário: fica registrado como alerta leve.
+  const ip = clientIp(req);
+  const known = ip && db.prepare('SELECT 1 FROM user_sessions WHERE user_id = ? AND ip = ? LIMIT 1').get(user.id, ip);
+  const hadAny = db.prepare('SELECT 1 FROM user_sessions WHERE user_id = ? LIMIT 1').get(user.id);
+  db.prepare('INSERT INTO user_sessions (sid_hash, user_id, expires_at, ip, user_agent) VALUES (?, ?, ?, ?, ?)').run(sha(sid), user.id, expires, ip, clientUa(req));
+  logSecurity(req, 'login_ok', { user });
+  if (hadAny && ip && !known) logSecurity(req, 'new_location', { user, severity: 'aviso', detail: `Primeiro acesso deste usuário a partir de ${ip}` });
+  const token = jwt.sign({ uid: user.id, v: user.token_version, sid }, SECRET, { expiresIn: MAX_AGE_MS / 1000 });
   res.cookie(COOKIE, token, {
     httpOnly: true,
     sameSite: 'strict',
     secure: process.env.NODE_ENV === 'production' && process.env.INSECURE_COOKIE !== 'true',
     maxAge: MAX_AGE_MS,
   });
+}
+
+/** Encerra a sessão do cookie atual (logout). */
+export function endSession(req, reason = 'logout') {
+  const token = req.cookies?.[COOKIE];
+  if (!token) return;
+  try {
+    const { sid } = jwt.verify(token, SECRET);
+    if (sid) db.prepare("UPDATE user_sessions SET revoked_at = datetime('now'), revoked_reason = ? WHERE sid_hash = ? AND revoked_at IS NULL").run(reason, sha(sid));
+  } catch { /* cookie inválido: nada a encerrar */ }
+}
+
+/** Encerra todas as sessões de um usuário (bloqueio, troca de senha, remoção). */
+export function revokeUserSessions(userId, reason) {
+  return db.prepare("UPDATE user_sessions SET revoked_at = datetime('now'), revoked_reason = ? WHERE user_id = ? AND revoked_at IS NULL").run(reason, userId).changes;
 }
 
 export function clearSession(res) {
@@ -100,15 +149,31 @@ export function clearSession(res) {
 export function authenticate(req, res, next) {
   const token = req.cookies?.[COOKIE];
   if (!token) return res.status(401).json({ error: 'Sessão expirada. Faça login novamente.' });
+  let message = 'Sessão expirada. Faça login novamente.';
   try {
-    const { uid, v } = jwt.verify(token, SECRET);
+    const { uid, v, sid } = jwt.verify(token, SECRET);
+    if (!sid) throw new Error('sem sessão');
+    const sess = db.prepare('SELECT * FROM user_sessions WHERE sid_hash = ?').get(sha(sid));
+    if (!sess || sess.revoked_at || sess.user_id !== uid) throw new Error('sessão encerrada');
+    const now = Date.now();
+    if (new Date(sess.expires_at.replace(' ', 'T') + 'Z').getTime() < now) throw new Error('expirada');
+    const idleMs = now - new Date(sess.last_seen_at.replace(' ', 'T') + 'Z').getTime();
+    if (idleMs > idleMinutes() * 60000) {
+      db.prepare("UPDATE user_sessions SET revoked_at = datetime('now'), revoked_reason = 'inatividade' WHERE id = ?").run(sess.id);
+      logSecurity(req, 'session_idle', { user: { id: uid }, detail: `Sessão encerrada após ${idleMinutes()} min sem uso` });
+      message = 'Sua sessão foi encerrada por inatividade. Entre novamente.';
+      throw new Error('inatividade');
+    }
     const user = db.prepare('SELECT * FROM users WHERE id = ?').get(uid);
     if (!user || !user.active || user.token_version !== v) throw new Error('invalid');
+    // Atualiza o "visto por último" no máximo 1x por minuto (pedidos automáticos de fundo não contam como uso).
+    if (idleMs > 60000 && req.get('X-Background') !== '1') db.prepare("UPDATE user_sessions SET last_seen_at = datetime('now') WHERE id = ?").run(sess.id);
     req.user = publicUser(user);
+    req.sessionId = sess.id;
     next();
   } catch {
     clearSession(res);
-    res.status(401).json({ error: 'Sessão expirada. Faça login novamente.' });
+    res.status(401).json({ error: message });
   }
 }
 
@@ -146,8 +211,20 @@ export function loginRateLimit(req, res, next) {
   if (a.until > now) {
     return res.status(429).json({ error: 'Muitas tentativas. Aguarde alguns minutos e tente novamente.' });
   }
+  // Bloqueio por conta (vale para qualquer endereço): 8 falhas em 15 minutos travam o e-mail por 15 minutos.
+  const email = String(req.body?.email || '').trim().toLowerCase();
+  if (email) {
+    const fails = db.prepare("SELECT COUNT(*) c FROM security_events WHERE type = 'login_fail' AND email = ? AND at >= datetime('now', '-15 minutes')").get(email).c;
+    if (fails >= 8) {
+      if (!db.prepare("SELECT 1 FROM security_events WHERE type = 'account_locked' AND email = ? AND at >= datetime('now', '-15 minutes')").get(email)) {
+        logSecurity(req, 'account_locked', { email, severity: 'alto', detail: `${fails} senhas erradas em 15 minutos` });
+      }
+      return res.status(429).json({ error: 'Muitas tentativas para esta conta. Aguarde 15 minutos e tente novamente.' });
+    }
+  }
   req.loginAttempt = {
-    fail() {
+    fail(reason = 'senha incorreta') {
+      logSecurity(req, 'login_fail', { email: String(req.body?.email || '').trim().toLowerCase() || null, severity: 'aviso', detail: reason });
       a.count += 1;
       if (a.count >= 5) {
         a.until = now + 10 * 60 * 1000;

@@ -6,6 +6,18 @@ import { BUSINESSES } from '../../shared/schema.js';
 import { copyRecurring } from '../finance-roll.js';
 
 const r = express.Router();
+// Quem só pode ver algumas empresas: cada painel exige uma empresa permitida; visões consolidadas só para quem vê todas.
+r.use((req, res, next) => {
+  const allowed = req.user.businesses;
+  if (!allowed) return next();
+  let b = req.query.business || req.body?.business;
+  if (req.path.startsWith('/gfit')) b = 'gfit';
+  if (req.path.startsWith('/gamesoul')) b = 'gamesoul';
+  if (!b) return res.status(403).json({ error: 'A visão de todas as empresas juntas é só para quem tem acesso a todas. Escolha uma empresa.' });
+  if (!allowed.includes(b)) return res.status(403).json({ error: 'Você não tem acesso a essa empresa.' });
+  if (req.query.consolidado === '1' && !ECOSYSTEM.every((x) => allowed.includes(x))) return res.status(403).json({ error: 'A visão consolidada é só para quem tem acesso a todas as empresas do grupo.' });
+  next();
+});
 const monthOf = (s) => String(s || today()).slice(0, 7);
 const validMonth = (m) => {
   if (!/^\d{4}-\d{2}$/.test(m)) throw new HttpError(400, 'Mês inválido (use AAAA-MM).');

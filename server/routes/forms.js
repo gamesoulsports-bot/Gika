@@ -43,6 +43,19 @@ function linkByToken(token) {
 }
 const isExpired = (l) => l.expires_at < new Date().toISOString();
 
+function recordConsent(l, req, actor) {
+  const st = getSettings();
+  const version = st.privacy_policy_version || '1';
+  const today = new Date().toISOString().slice(0, 10);
+  const evidence = `Aceite no link ${l.kind === 'checkin' ? 'de check-in' : 'da anamnese'} em ${new Date().toISOString()} · IP ${String(req.ip || '').replace(/^::ffff:/, '')} · ${String(req.get('user-agent') || '').slice(0, 160)}`;
+  // Um registro por finalidade, só se ainda não houver consentimento ativo dessa finalidade para o aluno.
+  for (const purpose of ['dados_saude', 'prestacao_servico']) {
+    const has = db.prepare("SELECT 1 FROM privacy_consents WHERE student_id = ? AND purpose = ? AND granted = 1 AND revoked_at IS NULL AND policy_version = ?").get(l.student_id, purpose, version);
+    if (has) continue;
+    create('privacy_consents', { subject_type: 'aluno', subject_name: l.student.full_name, student_id: l.student_id, purpose, legal_basis: purpose === 'dados_saude' ? 'consentimento' : 'contrato', granted: true, date: today, method: 'link_aluno', policy_version: version, evidence }, actor);
+  }
+}
+
 // ---------- Equipe (logada): gerar o link ----------
 export const formAdminRoutes = express.Router();
 formAdminRoutes.post('/', (req, res, next) => {
@@ -109,6 +122,8 @@ formPublicRoutes.post('/:token', (req, res) => {
   if (REUSABLE[l.kind] && l.used_at && Date.now() - new Date(l.used_at.replace(' ', 'T') + 'Z').getTime() < 6 * 3600e3) throw new HttpError(409, 'Você já enviou o check-in agora há pouco. Obrigada!');
   if (isExpired(l)) throw new HttpError(410, 'Este link expirou. Peça um novo link para a sua treinadora.');
   const def = PROTOCOLS[l.kind];
+  // LGPD (art. 11, I): dados de saúde só com consentimento específico e destacado, registrado com data, IP e versão da política.
+  if (req.body?.consent !== true) throw new HttpError(400, 'Para enviar, marque que você concorda com o uso dos seus dados de saúde para o acompanhamento do treino.');
   const input = req.body?.answers && typeof req.body.answers === 'object' ? req.body.answers : {};
   // só aceita as perguntas do protocolo, como texto curto
   const answers = {};
@@ -125,6 +140,7 @@ formPublicRoutes.post('/:token', (req, res) => {
   }
   if (!Object.keys(answers).length) throw new HttpError(400, 'Responda pelo menos uma pergunta antes de enviar.');
   const actor = { id: null, name: `${l.student.full_name} (link do aluno)` };
+  recordConsent(l, req, actor);
   if (l.kind === 'checkin') {
     const num = (v) => { const n = Number(String(v ?? '').replace(',', '.')); return Number.isFinite(n) && String(v ?? '').trim() !== '' ? n : null; };
     const label = (id) => def.sections.flatMap((x) => x.items).find((it) => it.id === id)?.label || id;
