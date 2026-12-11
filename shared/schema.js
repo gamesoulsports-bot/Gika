@@ -64,15 +64,21 @@ export const MODULES = [
 /** Atalhos dentro de cada seção do menu para telas do Escritório já filtradas pela empresa. */
 export const MENU_SHORTCUTS = {
   escritorio: [['comunicacao', 'WhatsApp e e-mail', '/comunicacao']],
-  gika: [['financeiro', 'Financeiro Gika', '/financeiro?empresa=gika'], ['marketing', 'Marketing Gika', '/marketing?empresa=gika'], ['tarefas', 'Checklists Gika', '/tarefas?empresa=gika'], ['onboarding', 'Onboarding Gika', '/onboarding?empresa=gika']],
-  gfit: [['financeiro', 'Financeiro GFIT', '/financeiro?empresa=gfit'], ['marketing', 'Marketing GFIT', '/marketing?empresa=gfit'], ['tarefas', 'Checklists GFIT', '/tarefas?empresa=gfit'], ['onboarding', 'Onboarding GFIT', '/onboarding?empresa=gfit']],
-  gamesoul: [['financeiro', 'Financeiro Game Soul', '/financeiro?empresa=gamesoul'], ['marketing', 'Marketing Game Soul', '/marketing?empresa=gamesoul'], ['tarefas', 'Checklists Game Soul', '/tarefas?empresa=gamesoul'], ['onboarding', 'Onboarding Game Soul', '/onboarding?empresa=gamesoul']],
+  gika: [['onboarding', 'Onboarding Gika', '/onboarding?empresa=gika']],
+  gfit: [['onboarding', 'Onboarding GFIT', '/onboarding?empresa=gfit']],
+  gamesoul: [['onboarding', 'Onboarding Game Soul', '/onboarding?empresa=gamesoul']],
 };
 
 /** Páginas do sistema que uma tarefa de onboarding pode mostrar no tour guiado (setinha). */
 export const SYSTEM_PAGES = [
   ...MODULES.filter((m) => m.menu !== false && m.key !== 'onboarding').map((m) => [m.path, `${MODULE_GROUPS.find((g) => g[0] === m.group)?.[1]} › ${m.label}`]),
   ...Object.entries(MENU_SHORTCUTS).flatMap(([g, list]) => list.filter(([mod]) => mod !== 'onboarding').map(([, label, to]) => [to, `${MODULE_GROUPS.find((x) => x[0] === g)?.[1]} › ${label}`])),
+  // Telas do Escritório filtradas por empresa: saíram do menu, mas continuam valendo para o tour do onboarding.
+  ...[['gika', 'Gika'], ['gfit', 'GFIT'], ['gamesoul', 'Game Soul']].flatMap(([k, n]) => [
+    [`/financeiro?empresa=${k}`, `Escritório 360 › Financeiro (${n})`],
+    [`/marketing?empresa=${k}`, `Escritório 360 › Marketing (${n})`],
+    [`/tarefas?empresa=${k}`, `Escritório 360 › Checklists (${n})`],
+  ]),
 ];
 export const ONBOARDING_STAGES = [['1', '1. Boas-vindas'], ['2', '2. Conhecer o sistema'], ['3', '3. Rotinas e tarefas'], ['4', '4. Autonomia']];
 export const ONBOARDING_STATUS = [['pendente', 'A fazer'], ['andamento', 'Em andamento'], ['aguardando', 'Aguardando confirmação'], ['concluida', 'Concluída']];
