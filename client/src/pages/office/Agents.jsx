@@ -369,7 +369,7 @@ export default function Agents() {
             <div>
               <div className="ao-kicker">Agentes de IA · Gika, GFIT, Game Soul e Grupo</div>
               <h1>{hello}, {user.name.split(' ')[0]} 👋</h1>
-              <div className="ao-sub">Cada sala tem a equipe que organiza as pendências e um agente de IA para conversar. Abra uma sala pelos botões abaixo para ver a fila e conversar com a IA, ou clique num personagem no escritório 3D.</div>
+              <div className="ao-sub">Abra uma sala para ver a fila e conversar com a IA, ou clique num personagem no escritório.</div>
             </div>
             <div className="ao-stats">
               <div><strong>{working}<small>/{od.agents.length}</small></strong><span>com pendências</span></div>
@@ -396,7 +396,7 @@ export default function Agents() {
         </div>
       </div>
 
-      <Office3D embedded aiButton={user.role === 'admin' ? { on: !!ad.status.configured, onClick: () => setKeyModal(true) } : null} focusRoom={sala && !panelMin ? sala : null} onChat={(k) => openRoom(k)} onCloseRoom={() => sala && openRoom(null)}
+      <Office3D embedded aiButton={null} focusRoom={sala && !panelMin ? sala : null} onChat={(k) => openRoom(k)} onCloseRoom={() => sala && openRoom(null)}
         roomPanel={current && !panelMin ? (
           <RoomPanel key={current.r[0]} room={current.r} people={current.people} aiAgent={current.aiAgent} ai={ad}
             focus={focus} setFocus={setFocus} onClose={() => openRoom(null)} onMin={() => setPanelMin(true)} onChanged={ai.reload}

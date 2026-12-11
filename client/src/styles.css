@@ -892,3 +892,12 @@ table.table { width: 100%; border-collapse: collapse; }
 .debt-plan { margin-top: 8px; padding: 8px 10px; border-radius: 8px; background: var(--brand-soft, #fff8d6); font-size: 13px; white-space: pre-wrap; }
 .debt-card > .spread { flex-wrap: nowrap; }
 .ai-links { display: flex; gap: 8px; flex-wrap: wrap; }
+/* Agentes de IA: topo mais compacto */
+.ao-hero { padding: 16px 20px; gap: 10px 20px; }
+.ao-hero h1 { font-size: 22px; margin: 2px 0 2px; }
+.ao-stats > div { padding: 7px 12px; min-width: 80px; }
+.ao-stats strong { font-size: 19px; }
+.ao-stats span { font-size: 10.5px; }
+.o3.embedded { height: calc(100vh - 90px); min-height: 560px; max-height: 900px; }
+.ao-stats { margin-right: 40px; }
+.o3-speed button { min-width: 30px; font-size: 15px; }

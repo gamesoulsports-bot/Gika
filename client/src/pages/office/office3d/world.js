@@ -320,6 +320,10 @@ export class OfficeWorld {
     this.controls.maxDistance = this.dist0 / 0.7;
     this.controls.screenSpacePanning = false;
     this.controls.zoomToCursor = true;
+    // A rodinha do mouse rola a página; para aproximar, use Ctrl + rodinha (ou o gesto de pinça) ou os botões + e −.
+    this.controls.enableZoom = false;
+    this.onWheelGate = (e) => { this.controls.enableZoom = !!(e.ctrlKey || e.metaKey); };
+    el.addEventListener('wheel', this.onWheelGate, { capture: true, passive: true });
     this.controls.update();
 
     this.scene.add(new THREE.HemisphereLight('#fffaf0', '#c9b99a', 1.25));
@@ -1034,6 +1038,11 @@ export class OfficeWorld {
     const t = Math.tan(THREE.MathUtils.degToRad(this.camera.fov) / 2);
     return (Math.max(needH, needW) / 2 / t) * 1.04;
   }
+  zoomBy(f) {
+    const z = Math.min(3.2, Math.max(0.7, this.zoom() * f));
+    this.setZoom(z);
+    this.clampPan();
+  }
   zoom() {
     return this.dist0 / Math.max(0.01, this.camera.position.distanceTo(this.controls.target));
   }
@@ -1098,6 +1107,7 @@ export class OfficeWorld {
     this.running = false;
     cancelAnimationFrame(this.raf);
     this.ro.disconnect();
+    this.el.removeEventListener('wheel', this.onWheelGate, { capture: true });
     const dom = this.renderer.domElement;
     dom.removeEventListener('pointerdown', this.onDown);
     dom.removeEventListener('pointerup', this.onUp);

@@ -441,6 +441,10 @@ export default function Office3D({ embedded = false, roomPanel = null, onChat, o
           {aiButton && <button className={`o3-btn ${aiButton.on ? '' : 'o3-ai-off'}`} onClick={aiButton.onClick} title={aiButton.on ? 'Configurar a IA' : 'Ligar a IA dos agentes'}>{aiButton.on ? '⚙ IA ligada' : '⚡ Ligar a IA'}</button>}
           <button className="o3-btn" onClick={() => { setBoard(true); setSel(null); onCloseRoom?.(); }}>📋 Quadro</button>
           <button className="o3-btn" onClick={() => world.current?.startMeeting()}>🤝 Reunião agora</button>
+          <div className="o3-speed" role="group" aria-label="Zoom">
+            <button onClick={() => world.current?.zoomBy(1 / 1.25)} title="Afastar">−</button>
+            <button onClick={() => world.current?.zoomBy(1.25)} title="Aproximar">＋</button>
+          </div>
           <button className="o3-btn" onClick={() => { setSel(null); world.current?.focusAll(); }} title="Ver o escritório inteiro">🎯</button>
           <button className="o3-btn" onClick={full} title="Tela cheia">⛶</button>
         </div>
@@ -466,7 +470,7 @@ export default function Office3D({ embedded = false, roomPanel = null, onChat, o
         ))}
       </div>
 
-      {!sel && !board && !roomPanel && ready && <div className="o3-hint">🖱️ Arraste para girar · botão direito move · rodinha aproxima · 🎯 volta reto</div>}
+      {!sel && !board && !roomPanel && ready && <div className="o3-hint">🖱️ Arraste para girar · botão direito move · ＋/− ou Ctrl + rodinha aproximam · 🎯 volta reto</div>}
 
       {roomPanel && <div className="o3-room">{roomPanel}</div>}
       {!roomPanel && c && tasks && (
