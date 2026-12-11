@@ -1,4 +1,3 @@
-import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { BUSINESSES, optionLabel } from '@shared/schema.js';
 import { api, br, brDateTime, data } from '../../api.js';
@@ -25,13 +24,12 @@ function Shortcuts() {
 export default function Ceo() {
   const nav = useNavigate();
   const [business, setBusiness] = useBusiness();
-  const [all, setAll] = useState(false);
-  const biz = all ? null : business;
-  const state = useLoad(() => api(`/office/overview${biz ? `?business=${biz}` : ''}`), [biz]);
+  const biz = business || 'grupo';
+  const state = useLoad(() => api(`/office/overview?business=${biz}`), [biz]);
   return (
     <div>
-      <PageHead title="CEO 360" sub={biz ? 'Visão executiva da empresa selecionada. Use "Consolidado" para ver o ecossistema todo.' : 'Visão consolidada de todo o ecossistema: Gika Treinadora, GFIT Trainer e Game Soul Sports.'} />
-      <BusinessTabs value={all ? null : business} onChange={(v) => { setAll(false); setBusiness(v); }} extra={{ label: 'Consolidado', active: all, onClick: () => setAll(true) }} />
+      <PageHead title="CEO 360" sub={biz === 'grupo' ? 'Grupo / Ecossistema: Gika Treinadora, GFIT Trainer e Game Soul Sports somadas, mais as contas do grupo. O Pessoal fica separado.' : 'Visão executiva da empresa selecionada.'} />
+      <BusinessTabs value={biz} onChange={setBusiness} />
       <Shortcuts />
       <Loading state={state}>
         {(d) => (
@@ -54,7 +52,7 @@ export default function Ceo() {
             {d.finance && (
               <div className="grid g2">
                 <div className="card">
-                  <h2>{biz ? 'Resultado da empresa — mês atual' : 'Resultado por empresa — mês atual'}</h2>
+                  <h2>{biz === 'grupo' ? 'Resultado por empresa — mês atual' : 'Resultado da empresa — mês atual'}</h2>
                   <div className="table-wrap"><table className="table">
                     <thead><tr><th>Empresa</th><th className="right">Receitas</th><th className="right">Despesas</th><th className="right">Resultado</th></tr></thead>
                     <tbody>

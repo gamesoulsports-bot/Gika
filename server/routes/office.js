@@ -144,11 +144,13 @@ r.get('/overview', requireModule('ceo'), (req, res) => {
   const month = monthOf(t);
   const u = req.user;
   const biz = BUSINESSES.some(([k]) => k === req.query.business) ? req.query.business : null;
-  const bw = biz ? 'AND business = ?' : '';
-  const bp = biz ? [biz] : [];
-  const show = (k) => !biz || biz === k;
+  // Grupo / Ecossistema (ou sem empresa) = Gika + GFIT + Game Soul + grupo. O Pessoal fica separado.
+  const list = !biz || biz === 'grupo' ? ECOSYSTEM : [biz];
+  const bw = `AND business IN (${list.map(() => '?').join(',')})`;
+  const bp = list;
+  const show = (k) => list.includes(k);
   const out = { today: t, month, business: biz };
-  if (canAccess(u, 'financeiro')) out.finance = financeSummary(month, biz);
+  if (canAccess(u, 'financeiro')) out.finance = financeSummary(month, list);
   if (canAccess(u, 'tarefas')) {
     const tasks = db.prepare(`SELECT id, business, title, due_date, priority, responsible FROM tasks WHERE status = 'pendente' ${bw} ORDER BY due_date IS NULL, due_date`).all(...bp);
     out.tasks = { pending: tasks.length, overdue: tasks.filter((x) => x.due_date && x.due_date < t), next: tasks.filter((x) => !x.due_date || x.due_date >= t).slice(0, 8) };
