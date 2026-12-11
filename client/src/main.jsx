@@ -8,6 +8,7 @@ import { ToastProvider } from './components/ui.jsx';
 import { TourProvider } from './components/Tour.jsx';
 import Login from './pages/Login.jsx';
 const Invite = lazy(() => import('./pages/Invite.jsx'));
+const SecretaryBubble = lazy(() => import('./components/SecretaryBubble.jsx'));
 const StudentForm = lazy(() => import('./pages/StudentForm.jsx'));
 import { AuthCtx, can } from './auth.js';
 import './styles.css';
@@ -152,6 +153,7 @@ function Shell({ user, logout }) {
           </Suspense>
         </div>
       </div>
+      <Suspense fallback={null}><SecretaryBubble user={user} /></Suspense>
     </div>
   );
 }

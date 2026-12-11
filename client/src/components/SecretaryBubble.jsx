@@ -1,0 +1,75 @@
+// Botão flutuante (como o do WhatsApp) que abre a conversa com a Secretária Pessoal
+// em qualquer página do sistema. A conversa continua aberta ao trocar de página.
+import { useEffect, useState } from 'react';
+import { useLocation, useNavigate } from 'react-router-dom';
+import { api } from '../api.js';
+import { can } from '../auth.js';
+import { KeyModal, RoomChat } from './AgentChat.jsx';
+
+const HIDDEN_ON = ['/agentes', '/escritorio-3d'];
+
+export default function SecretaryBubble({ user }) {
+  const loc = useLocation();
+  const nav = useNavigate();
+  const [open, setOpen] = useState(false);
+  const [started, setStarted] = useState(false); // só monta o chat depois do primeiro clique
+  const [ai, setAi] = useState(null);
+  const [error, setError] = useState('');
+  const [keyModal, setKeyModal] = useState(false);
+  const allowed = user && user.role !== 'aluno' && can(user, 'agentes');
+
+  const load = () => api('/agentes').then((d) => { setAi(d); setError(''); }).catch((e) => setError(e.message));
+  useEffect(() => { if (allowed && started) load(); }, [allowed, started]);
+  useEffect(() => {
+    if (!open) return undefined;
+    const k = (e) => { if (e.key === 'Escape') setOpen(false); };
+    window.addEventListener('keydown', k);
+    return () => window.removeEventListener('keydown', k);
+  }, [open]);
+
+  if (!allowed || HIDDEN_ON.some((p) => loc.pathname.startsWith(p))) return null;
+  const agent = ai?.agents?.find((a) => a.key === 'secretaria');
+  const toggle = () => { setStarted(true); setOpen((o) => !o); };
+
+  return (
+    <>
+      {started && (
+        <section className={`sec-panel ${open ? 'open' : ''}`} aria-label="Secretária Pessoal" aria-hidden={!open}>
+          <header className="sec-head">
+            <span className="sec-avatar" aria-hidden="true">🗂️</span>
+            <div className="grow">
+              <strong>Secretária Pessoal</strong>
+              <span>{ai?.status?.configured ? 'Passe as demandas por texto ou áudio 🎤' : 'IA desligada'}</span>
+            </div>
+            <button className="sec-hbtn" title="Ver tarefas" onClick={() => { nav('/tarefas'); setOpen(false); }}>📋</button>
+            <button className="sec-hbtn" title="Ver agenda" onClick={() => { nav('/agenda'); setOpen(false); }}>📅</button>
+            <button className="sec-hbtn" title="Minimizar" aria-label="Minimizar" onClick={() => setOpen(false)}>—</button>
+          </header>
+          <div className="sec-body">
+            {error ? <div className="alert error" style={{ margin: 12 }}>{error}</div>
+              : !ai ? <div className="muted" style={{ padding: 16 }}>Carregando…</div>
+              : !agent ? <div className="muted" style={{ padding: 16 }}>Seu usuário não tem acesso à Secretária. Fale com a administradora.</div>
+              : (
+                <>
+                  {!ai.status.configured && (
+                    <div className="sec-off">
+                      <div>A IA ainda não está ligada, então a Secretária não consegue responder.</div>
+                      {user.role === 'admin'
+                        ? <button className="btn primary sm" onClick={() => setKeyModal(true)}>⚡ Ligar a IA</button>
+                        : <div className="small muted">Peça para a administradora ligar a IA.</div>}
+                    </div>
+                  )}
+                  <RoomChat agent={agent} ai={ai} onChanged={load} />
+                </>
+              )}
+          </div>
+        </section>
+      )}
+      <button className={`sec-bubble ${open ? 'open' : ''}`} onClick={toggle} title={open ? 'Fechar a Secretária' : 'Falar com a Secretária'} aria-label={open ? 'Fechar a Secretária' : 'Falar com a Secretária'} aria-expanded={open}>
+        {open ? '✕' : <span aria-hidden="true">🗂️</span>}
+        {!open && <span className="sec-bubble-tip">Secretária</span>}
+      </button>
+      {keyModal && ai && <KeyModal status={ai.status} onClose={() => setKeyModal(false)} onSaved={() => { setKeyModal(false); load(); }} />}
+    </>
+  );
+}
