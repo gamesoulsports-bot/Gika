@@ -96,7 +96,8 @@ r.post('/students/:id/anonymize', requireRole('admin'), (req, res) => {
   if ((req.body || {}).confirm !== 'ANONIMIZAR') throw new HttpError(400, 'Confirmação inválida.');
   db.transaction(() => {
     db.prepare(
-      `UPDATE students SET full_name = ?, birth_date = NULL, phone = NULL, email = NULL, technical_notes = NULL, status = 'arquivado',
+      `UPDATE students SET full_name = ?, birth_date = NULL, phone = NULL, email = NULL, technical_notes = NULL,
+       partner_name = NULL, partner_birth_date = NULL, partner_phone = NULL, partner_email = NULL, status = 'arquivado',
        inactive_since = COALESCE(inactive_since, ?), updated_at = datetime('now') WHERE id = ?`
     ).run(`Aluno anonimizado #${sid}`, today(), sid);
     if (s.lead_id) db.prepare(`UPDATE leads SET name = ?, phone = NULL, email = NULL, instagram = NULL, notes = NULL WHERE id = ?`).run(`Lead anonimizado #${s.lead_id}`, s.lead_id);

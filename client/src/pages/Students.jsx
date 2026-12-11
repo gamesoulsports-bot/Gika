@@ -62,7 +62,7 @@ export default function Students() {
           if (q.trim()) {
             const k = q.trim().toLowerCase();
             const digits = k.replace(/\D/g, '');
-            rows = rows.filter((r) => r.full_name.toLowerCase().includes(k) || (digits.length >= 3 && String(r.phone || '').replace(/\D/g, '').includes(digits)) || String(r.program_id_label || '').toLowerCase().includes(k));
+            rows = rows.filter((r) => r.full_name.toLowerCase().includes(k) || String(r.partner_name || '').toLowerCase().includes(k) || (digits.length >= 3 && String(r.phone || '').replace(/\D/g, '').includes(digits)) || String(r.program_id_label || '').toLowerCase().includes(k));
           }
           const [sk, sd] = sort;
           rows = [...rows].sort((a, b) => {
