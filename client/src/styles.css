@@ -958,3 +958,7 @@ table.table { width: 100%; border-collapse: collapse; }
 @media (max-width: 640px) { .toast { right: 12px; bottom: 88px; } }
 .ag-deleted { margin-top: 8px; border: 1px solid var(--border); border-radius: 8px; background: #fff7f7; padding: 6px 8px; display: grid; gap: 4px; }
 .ag-deleted-row { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 13px; }
+.sf-training { border: 1px solid var(--border); border-left: 4px solid var(--brand-2, #e8c547); border-radius: 10px; padding: 10px 12px; background: #fffdf3; display: grid; gap: 2px; }
+.sf-sec { grid-template-columns: minmax(0, 1fr); }
+.sf-box input, .sf-box textarea, .sf-box select { max-width: 100%; box-sizing: border-box; }
+.sf-box .seg { flex-wrap: wrap; max-width: 100%; }

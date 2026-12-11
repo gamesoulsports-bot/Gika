@@ -39,8 +39,17 @@ export default function StudentForm() {
         <img src={gikaLogo} alt="Gika Personal Trainer" className="sf-logo" />
         {sent || info?.done ? (
           <div className="stack" style={{ gap: 8, textAlign: 'center' }}>
-            <h1>Ficha enviada! 🎉</h1>
-            <p>Obrigada{info?.first_name ? `, ${info.first_name}` : ''}! Suas respostas já chegaram. Agora é só enviar as fotos pelo WhatsApp, e você recebe o seu protocolo de treino em até 7 dias.</p>
+            {info?.kind === 'checkin' ? (
+              <>
+                <h1>Check-in enviado! 💪</h1>
+                <p>Obrigada{info?.first_name ? `, ${info.first_name}` : ''}! Vou analisar e te retorno com os ajustes do treino. Guarde este link: é o mesmo para os próximos check-ins.</p>
+              </>
+            ) : (
+              <>
+                <h1>Ficha enviada! 🎉</h1>
+                <p>Obrigada{info?.first_name ? `, ${info.first_name}` : ''}! Suas respostas já chegaram. Agora é só enviar as fotos pelo WhatsApp, e você recebe o seu protocolo de treino em até 7 dias.</p>
+              </>
+            )}
           </div>
         ) : error && !info ? (
           <div className="alert error">{error}</div>
@@ -52,6 +61,19 @@ export default function StudentForm() {
               <h1 style={{ margin: '0 0 4px' }}>{def.title}</h1>
               <p className="muted" style={{ margin: 0 }}>Oi, {info.first_name}! {def.intro}</p>
             </div>
+            {info.training && (
+              <div className="sf-training">
+                <div className="small muted">Seu treino atual</div>
+                {info.training.plan ? (
+                  <>
+                    <strong>{info.training.plan.name}</strong>
+                    {(info.training.plan.phase || info.training.plan.objective) && <div className="small">{[info.training.plan.phase, info.training.plan.objective].filter(Boolean).join(' · ')}</div>}
+                    {info.training.plan.review_date && <div className="small muted">Troca do treino prevista para {info.training.plan.review_date.split('-').reverse().join('/')}</div>}
+                  </>
+                ) : <span className="small">Seu treino ainda está sendo preparado.</span>}
+                <div className="small muted" style={{ marginTop: 4 }}>Check-in a cada {info.training.every} dias{info.last_sent ? ` · último enviado em ${info.last_sent.slice(0, 10).split('-').reverse().join('/')}` : ''}.</div>
+              </div>
+            )}
             {def.sections.map((sec) => (
               <div key={sec.title} className="pt-sec sf-sec">
                 <h3>{sec.title}</h3>
@@ -64,7 +86,7 @@ export default function StudentForm() {
               </div>
             ))}
             {error && <div className="alert error">{error}</div>}
-            <button className="btn primary" style={{ padding: '12px 18px', fontSize: 16 }} disabled={busy}>{busy ? 'Enviando…' : 'Enviar ficha'}</button>
+            <button className="btn primary" style={{ padding: '12px 18px', fontSize: 16 }} disabled={busy}>{busy ? 'Enviando…' : info.kind === 'checkin' ? 'Enviar check-in' : 'Enviar ficha'}</button>
             <div className="small muted">Suas respostas ficam guardadas só para a sua treinadora acompanhar o seu treino (LGPD).</div>
           </form>
         )}

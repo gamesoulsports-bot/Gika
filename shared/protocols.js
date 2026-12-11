@@ -14,6 +14,42 @@ const YN = (id, label) => ({ id, label, type: 'yesno' });
 const POST = (id, label) => ({ id, label, type: 'choice', options: ['Não', 'Levemente', 'Sim'], obs: true });
 
 export const PROTOCOLS = {
+  checkin: {
+    title: 'Check-in do treino',
+    short: 'Check-in',
+    intro: 'Conte como foram os seus treinos desde o último check-in. Leva 2 minutos.',
+    studentOnly: true,
+    sections: [
+      {
+        title: 'Treinos',
+        items: [
+          { id: 'sessions_done', label: 'Quantos treinos você fez nesse período?', type: 'number' },
+          { id: 'sessions_planned', label: 'Quantos treinos estavam planejados?', type: 'number' },
+          { id: 'effort', label: 'De 0 a 10, qual foi o esforço dos treinos?', type: 'choice', options: ['0', '1', '2', '3', '4', '5', '6', '7', '8', '9', '10'] },
+          { id: 'cargas', label: 'Conseguiu aumentar as cargas ou as repetições?', type: 'choice', options: ['Sim', 'Em alguns exercícios', 'Não'] },
+          { id: 'treino_dificil', label: 'Algum exercício ou treino foi difícil demais ou fácil demais? Qual?', type: 'textarea' },
+          { id: 'aerobico', label: 'Fez o aeróbico combinado?', type: 'choice', options: ['Sim', 'Em parte', 'Não'] },
+        ],
+      },
+      {
+        title: 'Corpo e rotina',
+        items: [
+          { id: 'dor', label: 'Sentiu alguma dor ou desconforto?', type: 'choice', options: ['Não', 'Levemente', 'Sim'], obs: true },
+          { id: 'sono', label: 'Como foi o seu sono?', type: 'choice', options: ['Bom', 'Regular', 'Ruim'] },
+          { id: 'alimentacao', label: 'Como foi a alimentação?', type: 'choice', options: ['Boa', 'Regular', 'Ruim'] },
+          { id: 'energia', label: 'Como está a sua energia e disposição?', type: 'choice', options: ['Alta', 'Normal', 'Baixa'] },
+          { id: 'peso', label: 'Peso atual (opcional, em kg)', type: 'text' },
+        ],
+      },
+      {
+        title: 'Recado para a treinadora',
+        items: [
+          { id: 'feedback', label: 'Como você se sentiu nos treinos? O que está gostando?', type: 'textarea' },
+          { id: 'difficulties', label: 'O que está difícil? (horário, motivação, local, equipamento…)', type: 'textarea' },
+        ],
+      },
+    ],
+  },
   anamnese: {
     title: 'Ficha de anamnese',
     short: 'Anamnese',
@@ -162,7 +198,7 @@ export const PROTOCOLS = {
   },
 };
 
-export const PROTOCOL_KINDS = Object.entries(PROTOCOLS).map(([k, p]) => [k, p.short]);
+export const PROTOCOL_KINDS = Object.entries(PROTOCOLS).filter(([, p]) => !p.studentOnly).map(([k, p]) => [k, p.short]);
 
 /** Texto pronto de uma resposta, para a tela, o Word e o PDF. */
 export function answerText(item, v, obs) {

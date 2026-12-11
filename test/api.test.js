@@ -395,6 +395,28 @@ test('Secretária Pessoal: agenda compromisso e salva anotação', async () => {
   await admin('PUT', '/agentes/key', { key: '' });
 });
 
+test('Check-in: aluno usa o mesmo link várias vezes e cada envio vira check-in', async () => {
+  const st = (await admin('POST', '/data/students', { full_name: 'Aluna Checkin', status: 'ativo', category: 'presencial' })).body;
+  const link = await admin('POST', '/protocol-links', { student_id: st.id, kind: 'checkin' });
+  assert.equal(link.status, 201);
+  const token = link.body.path.split('/ficha/')[1];
+  const info = await fetch(base + `/public/ficha/${token}`).then((r) => r.json());
+  assert.equal(info.kind, 'checkin');
+  assert.ok(info.training);
+  const post = (body) => fetch(base + `/public/ficha/${token}`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'gika' }, body: JSON.stringify({ answers: body }) });
+  const r1 = await post({ sessions_done: '3', sessions_planned: '4', effort: '8', sono: 'Ruim', feedback: 'Gostei', difficulties: 'Horário' });
+  assert.equal(r1.status, 201);
+  const c = (await admin('GET', `/data/checkins?student_id=${st.id}`)).body[0];
+  assert.equal(c.sessions_done, 3);
+  assert.equal(c.effort, 8);
+  assert.equal(c.status, 'pendente');
+  assert.ok(c.feedback.includes('Gostei') && c.feedback.includes('sono'));
+  // mesmo link: segundo envio logo em seguida é bloqueado (evita duplicar), mas o link continua aberto
+  assert.equal((await post({ feedback: 'de novo' })).status, 409);
+  const again = await fetch(base + `/public/ficha/${token}`).then((r) => r.json());
+  assert.equal(again.done, undefined);
+});
+
 test('Secretária: apaga quando pedido, só cadastros permitidos, e dá para desfazer', async () => {
   const agents = await import('../server/agents.js');
   const t = (await admin('POST', '/data/tasks', { title: 'Tarefa para apagar', business: 'pessoal', status: 'pendente' })).body;

@@ -185,7 +185,7 @@ r.get('/consulting-board', requireModule('consultoria'), (req, res) => {
   const t = today();
   const rows = db
     .prepare(
-      `SELECT c.*, s.full_name, s.phone, s.status student_status, p.name program_name, tp.name plan_name,
+      `SELECT c.*, s.full_name, s.phone, s.email, s.status student_status, p.name program_name, tp.name plan_name,
         (SELECT MAX(date) FROM checkins k WHERE k.student_id = c.student_id) last_checkin,
         (SELECT COUNT(*) FROM checkins k WHERE k.student_id = c.student_id AND k.status = 'pendente') checkins_pending,
         (SELECT MAX(date) FROM assessments a WHERE a.student_id = c.student_id AND a.status = 'realizada') last_assessment,

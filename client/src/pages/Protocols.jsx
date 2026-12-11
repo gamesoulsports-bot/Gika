@@ -134,35 +134,53 @@ function ProtocolView({ row, student, onClose, onEdit }) {
 }
 
 
-function StudentLinkModal({ s, onClose }) {
+const LINK_TEXT = {
+  anamnese: {
+    title: 'Link da anamnese',
+    subject: 'Ficha de anamnese',
+    msg: (first, url) => `Oi, ${first}! Para eu montar o seu treino, preencha a sua ficha de anamnese por este link (leva poucos minutos): ${url}`,
+    where: <>as respostas entram sozinhas aqui na ficha, em <strong>Anamnese e avaliações</strong></>,
+    rule: 'O link é só deste aluno, vale 30 dias e pode ser enviado uma vez. Gerar um novo link cancela o anterior.',
+  },
+  checkin: {
+    title: 'Link do check-in',
+    subject: 'Check-in do treino',
+    msg: (first, url) => `Oi, ${first}! Este é o seu link de check-in do treino. Sempre que for dia de check-in, abra e conte como foram os treinos (leva 2 minutos). Guarde este link, ele é o mesmo para todos os check-ins: ${url}`,
+    where: <>cada envio vira um check-in <strong>Aguardando análise</strong> na Consultoria Online</>,
+    rule: 'O link é só deste aluno e serve para todos os check-ins durante 1 ano. Gerar um novo link cancela o anterior.',
+  },
+};
+
+export function StudentLinkModal({ s, kind = 'anamnese', onClose }) {
   const toast = useToast();
   const [url, setUrl] = useState('');
   const [err, setErr] = useState('');
+  const T = LINK_TEXT[kind];
   useEffect(() => {
-    api('/protocol-links', { method: 'POST', body: { student_id: s.id, kind: 'anamnese' } })
+    api('/protocol-links', { method: 'POST', body: { student_id: s.id, kind } })
       .then((r) => setUrl(window.location.origin + r.path))
       .catch((e) => setErr(e.message));
-  }, [s.id]);
+  }, [s.id, kind]);
   const first = String(s.full_name || '').split(' ')[0];
-  const msg = `Oi, ${first}! Para eu montar o seu treino, preencha a sua ficha de anamnese por este link (leva poucos minutos): ${url}`;
+  const msg = T.msg(first, url);
   const d = String(s.phone || '').replace(/\D/g, '');
   const wa = d ? `https://wa.me/${d.length <= 11 ? '55' + d : d}?text=${encodeURIComponent(msg)}` : `https://wa.me/?text=${encodeURIComponent(msg)}`;
-  const mail = `mailto:${s.email || ''}?subject=${encodeURIComponent('Ficha de anamnese')}&body=${encodeURIComponent(msg)}`;
+  const mail = `mailto:${s.email || ''}?subject=${encodeURIComponent(T.subject)}&body=${encodeURIComponent(msg)}`;
   async function copy() {
     try { await navigator.clipboard.writeText(url); toast('Link copiado.'); } catch { toast('Selecione o link e copie.', 'error'); }
   }
   return (
-    <Modal title={`Link da anamnese — ${s.full_name}`} onClose={onClose} footer={<button className="btn" onClick={onClose}>Fechar</button>}>
+    <Modal title={`${T.title} — ${s.full_name}`} onClose={onClose} footer={<button className="btn" onClick={onClose}>Fechar</button>}>
       {err ? <div className="alert error">{err}</div> : !url ? <div className="muted">Gerando o link…</div> : (
         <div className="stack" style={{ gap: 12 }}>
-          <div className="small">Envie este link para o aluno. Ele abre no celular, sem login, e as respostas entram sozinhas aqui na ficha, em <strong>Anamnese e avaliações</strong>.</div>
+          <div className="small">Envie este link para o aluno. Ele abre no celular, sem login, e {T.where}.</div>
           <input readOnly value={url} onFocus={(e) => e.target.select()} />
           <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
             <button className="btn primary" onClick={copy}>Copiar link</button>
             <a className="btn" href={wa} target="_blank" rel="noreferrer">Enviar pelo WhatsApp</a>
             <a className="btn" href={mail}>Enviar por e-mail</a>
           </div>
-          <div className="small muted">O link é só deste aluno, vale 30 dias e pode ser enviado uma vez. Gerar um novo link cancela o anterior.</div>
+          <div className="small muted">{T.rule}</div>
         </div>
       )}
     </Modal>

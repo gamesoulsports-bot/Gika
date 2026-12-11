@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { CONSULTING_STEPS } from '@shared/schema.js';
 import { api, data, br } from '../api.js';
 import { EntityForm, EntityTable, Kpi, Loading, Modal, PageHead, Tabs, useLoad, useToast } from '../components/ui.jsx';
+import { StudentLinkModal } from './Protocols.jsx';
 
 function ReviewCheckins({ studentId, onClose, onDone }) {
   const toast = useToast();
@@ -78,7 +79,7 @@ function StepBar({ c, onSet }) {
   );
 }
 
-function StudentCard({ c, compact, onSet, onCheckin, onReview, onEdit }) {
+function StudentCard({ c, compact, onSet, onCheckin, onReview, onEdit, onLink }) {
   const [what, where] = NEXT[c.step] || ['', ''];
   const wa = waLink(c.phone);
   const late = c.alerts.some(isLate);
@@ -99,6 +100,7 @@ function StudentCard({ c, compact, onSet, onCheckin, onReview, onEdit }) {
         </div>
         <div className="row" style={{ gap: 4 }}>
           {wa && !compact && <a className="btn sm ghost" href={wa} target="_blank" rel="noreferrer" title="Conversar no WhatsApp">WhatsApp</a>}
+          <button className="btn sm ghost" title="Link do check-in para enviar ao aluno" onClick={() => onLink(c)}>🔗</button>
           <button className="btn sm ghost" onClick={() => onEdit(c)}>Editar</button>
         </div>
       </div>
@@ -143,7 +145,7 @@ function NextAction({ c, onCheckin, onReview, onEdit }) {
   return <Link className="btn sm" to={`/alunos/${c.student_id}`}>Abrir aluno</Link>;
 }
 
-function StudentRow({ c, onSet, onCheckin, onReview, onEdit }) {
+function StudentRow({ c, onSet, onCheckin, onReview, onEdit, onLink }) {
   const [what] = NEXT[c.step] || [''];
   const late = c.alerts.some(isLate);
   return (
@@ -166,6 +168,7 @@ function StudentRow({ c, onSet, onCheckin, onReview, onEdit }) {
           {c.step < CONSULTING_STEPS.length
             ? <button className="btn sm primary" onClick={() => onSet(c, c.step + 1)} title={`Avançar para: ${CONSULTING_STEPS[c.step]}`}>✓ Concluir etapa</button>
             : <button className="btn sm primary" onClick={() => onSet(c, 9)} title="Volta para os check-ins semanais">↻ Novo ciclo</button>}
+          <button className="icon-btn" title="Link do check-in para enviar ao aluno" onClick={() => onLink(c)}>🔗</button>
           <button className="icon-btn" title="Editar" onClick={() => onEdit(c)}>✎</button>
         </div>
       </td>
@@ -179,6 +182,7 @@ function Board() {
   const [checkinFor, setCheckinFor] = useState(null);
   const [reviewFor, setReviewFor] = useState(null);
   const [edit, setEdit] = useState(null);
+  const [linkFor, setLinkFor] = useState(null);
   const [filter, setFilter] = useState('atencao');
   const [q, setQ] = useState('');
   const [view, setView] = useState(() => localStorage.getItem('consult_view') || 'lista');
@@ -192,7 +196,7 @@ function Board() {
       toast(e.message, 'error');
     }
   }
-  const cardProps = { onSet: setStep, onCheckin: setCheckinFor, onReview: setReviewFor, onEdit: setEdit };
+  const cardProps = { onSet: setStep, onCheckin: setCheckinFor, onReview: setReviewFor, onEdit: setEdit, onLink: setLinkFor };
   return (
     <>
     <Loading state={state}>
@@ -258,6 +262,7 @@ function Board() {
       }}
     </Loading>
       {checkinFor && <EntityForm entity="checkins" fixed={{ student_id: checkinFor }} onClose={() => setCheckinFor(null)} onSaved={() => { setCheckinFor(null); state.reload(); }} />}
+      {linkFor && <StudentLinkModal s={{ id: linkFor.student_id, full_name: linkFor.full_name, phone: linkFor.phone, email: linkFor.email }} kind="checkin" onClose={() => setLinkFor(null)} />}
       {reviewFor && <ReviewCheckins studentId={reviewFor} onClose={() => setReviewFor(null)} onDone={state.reload} />}
       {edit && <EntityForm entity="consulting" initial={edit} fixed={{ student_id: edit.student_id }} onClose={() => setEdit(null)} onSaved={() => { setEdit(null); state.reload(); }} />}
     </>
