@@ -593,17 +593,18 @@ function Debts() {
       {(rows) => {
         const open = rows.filter((d) => d.status !== 'quitada');
         const done = rows.filter((d) => d.status === 'quitada');
-        const total = round2(open.reduce((a, d) => a + (d.total || 0), 0));
-        const pago = round2(open.reduce((a, d) => a + (d.paid_amount || 0), 0));
-        const falta = round2(total - pago);
+        // Já pago e total contam também as dívidas quitadas; "falta" só as em aberto.
+        const total = round2(rows.reduce((a, d) => a + (d.total || 0), 0));
+        const pago = round2(rows.reduce((a, d) => a + Math.min(d.paid_amount || 0, d.total || 0), 0));
+        const falta = round2(open.reduce((a, d) => a + Math.max(0, (d.total || 0) - (d.paid_amount || 0)), 0));
         const mensal = round2(open.reduce((a, d) => a + (d.monthly || 0), 0));
         const list = showDone ? done : open;
         return (
           <div className="stack" style={{ gap: 16 }}>
             <div className="kpi-row">
               <Kpi label="Falta pagar" value={money(falta)} tone={falta > 0 ? 'danger' : ''} sub={`${open.length} dívida(s) em aberto`} />
-              <Kpi label="Já pago" value={money(pago)} sub={total ? `${Math.round((pago / total) * 100)}% do total` : '—'} />
-              <Kpi label="Total das dívidas" value={money(total)} />
+              <Kpi label="Já pago" value={money(pago)} tone={pago > 0 ? 'ok' : ''} sub={total ? `${Math.round((pago / total) * 100)}% do total${done.length ? ` · ${done.length} quitada(s)` : ''}` : '—'} />
+              <Kpi label="Total das dívidas" value={money(total)} sub="em aberto + quitadas" />
               <Kpi label="Pagando por mês" value={money(mensal)} sub={mensal && falta ? `~${Math.ceil(falta / mensal)} mês(es) para quitar tudo` : 'defina em cada dívida'} />
             </div>
             <div className="card">
