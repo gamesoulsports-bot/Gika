@@ -595,6 +595,7 @@ export const ENTITIES = {
       { name: 'paid', label: 'Pago / recebido', type: 'bool', list: true, filter: true },
       { name: 'paid_date', label: 'Data do pagamento', type: 'date' },
       { name: 'student_id', label: 'Aluno (mensalidade)', type: 'ref', ref: 'students' },
+      { name: 'debt_id', label: 'Pagamento da dívida (Pessoal)', type: 'ref', ref: 'debts' },
       { name: 'recurring', label: 'Repete todo mês (vira sozinho para o mês seguinte)', type: 'bool', default: true },
       { name: 'notes', label: 'Observações', type: 'textarea' },
     ],

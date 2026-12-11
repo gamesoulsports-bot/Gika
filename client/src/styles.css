@@ -901,3 +901,7 @@ table.table { width: 100%; border-collapse: collapse; }
 .o3.embedded { height: calc(100vh - 90px); min-height: 560px; max-height: 900px; }
 .ao-stats { margin-right: 40px; }
 .o3-speed button { min-width: 30px; font-size: 15px; }
+.debt-pays { margin-top: 8px; font-size: 13px; border-top: 1px dashed var(--border); padding-top: 8px; }
+.debt-pays summary { cursor: pointer; color: var(--ok); }
+.debt-pays ul { list-style: none; margin: 6px 0 0; padding: 0; }
+.debt-pays li { display: flex; justify-content: space-between; padding: 3px 0; border-bottom: 1px solid var(--border); }

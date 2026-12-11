@@ -499,7 +499,15 @@ function Debts() {
   const [editing, setEditing] = useState(null);
   const [showDone, setShowDone] = useState(false);
   const [importing, setImporting] = useState(false);
-  const state = useLoad(() => data.list('debts', { business: 'pessoal', limit: 500 }), []);
+  const state = useLoad(() => Promise.all([
+    data.list('debts', { business: 'pessoal', limit: 500 }),
+    data.list('finance_entries', { business: 'pessoal', kind: 'despesa', limit: 5000 }),
+  ]).then(([debts, entries]) => {
+    // Pagamentos de cada dívida: ligados pelo campo da dívida ou, nos antigos, pela descrição "Pagamento: …".
+    const pays = entries.filter((e) => e.kind === 'despesa' && e.paid && (e.debt_id || /^Pagamento: /.test(e.description || '')));
+    const of = (d) => pays.filter((e) => e.debt_id === d.id || (!e.debt_id && e.description === `Pagamento: ${d.title}`)).sort((a, b) => (b.paid_date || b.due_date).localeCompare(a.paid_date || a.due_date));
+    return debts.map((d) => ({ ...d, payments: of(d) }));
+  }), []);
   const canEdit = can(user, 'financeiro', 'editar');
   const pay = async (d) => {
     const left = round2((d.total || 0) - (d.paid_amount || 0));
@@ -510,7 +518,7 @@ function Debts() {
     try {
       const paidAmount = round2((d.paid_amount || 0) + val);
       await data.update('debts', d.id, { paid_amount: paidAmount, status: paidAmount >= (d.total || 0) ? 'quitada' : d.status });
-      await data.create('finance_entries', { business: 'pessoal', kind: 'despesa', description: `Pagamento: ${d.title}`, category: 'outros', amount: val, due_date: todayStr(), paid: true, paid_date: todayStr(), recurring: false });
+      await data.create('finance_entries', { business: 'pessoal', kind: 'despesa', debt_id: d.id, description: `Pagamento: ${d.title}`, category: 'outros', amount: val, due_date: todayStr(), paid: true, paid_date: todayStr(), recurring: false });
       toast(paidAmount >= (d.total || 0) ? `🎉 "${d.title}" quitada!` : `Pagamento de ${money(val)} registrado.`);
       state.reload();
     } catch (e) { toast(e.message, 'error'); }
@@ -573,6 +581,19 @@ function Debts() {
                         <div style={{ margin: '8px 0 4px' }}><Progress value={pct} /></div>
                         <div className="small muted">Pago {money(d.paid_amount || 0)} de {money(d.total || 0)} ({pct}%)</div>
                         {d.plan && <div className="debt-plan"><strong>Plano de ação:</strong> {d.plan}</div>}
+                        {(d.payments.length > 0 || (d.paid_amount || 0) > 0) && (() => {
+                          const logged = round2(d.payments.reduce((a, e) => a + (e.amount || 0), 0));
+                          const before = round2((d.paid_amount || 0) - logged);
+                          return (
+                            <details className="debt-pays" open={d.payments.length > 0 && d.payments.length <= 3}>
+                              <summary>✓ Já pago: <strong>{money(d.paid_amount || 0)}</strong>{d.payments.length ? ` · ${d.payments.length} pagamento(s)` : ''}</summary>
+                              <ul>
+                                {d.payments.map((e) => <li key={e.id}><span>{br(e.paid_date || e.due_date)}</span><strong className="money-pos">{money(e.amount)}</strong></li>)}
+                                {before > 0 && <li className="muted"><span>Pago antes de cadastrar a dívida</span><strong>{money(before)}</strong></li>}
+                              </ul>
+                            </details>
+                          );
+                        })()}
                         <div className="row" style={{ gap: 6, marginTop: 10, justifyContent: 'flex-end' }}>
                           {d.status !== 'quitada' && canEdit && <button className="btn sm primary" onClick={() => pay(d)}>＋ Pagamento</button>}
                           {canEdit && <button className="btn sm" onClick={() => setEditing(d)}>✎ Editar</button>}
@@ -583,6 +604,19 @@ function Debts() {
                 </div>
               )}
             </div>
+            {(() => {
+              const all = rows.flatMap((d) => d.payments.map((e) => ({ ...e, debt: d.title }))).sort((a, b) => (b.paid_date || b.due_date).localeCompare(a.paid_date || a.due_date));
+              if (!all.length) return null;
+              return (
+                <div className="card">
+                  <div className="spread"><h2 style={{ margin: 0 }}>O que já foi pago</h2><strong className="money-pos">{money(all.reduce((a, e) => a + (e.amount || 0), 0))}</strong></div>
+                  <div className="table-wrap" style={{ marginTop: 10 }}><table className="table">
+                    <thead><tr><th>Data</th><th>Dívida</th><th className="right">Valor pago</th></tr></thead>
+                    <tbody>{all.map((e) => <tr key={e.id}><td>{br(e.paid_date || e.due_date)}</td><td>{e.debt}</td><td className="right money-pos" style={{ whiteSpace: 'nowrap' }}>{money(e.amount)}</td></tr>)}</tbody>
+                  </table></div>
+                </div>
+              );
+            })()}
             {importing && <ImportDebts onClose={() => setImporting(false)} onDone={() => { setImporting(false); state.reload(); }} />}
             {editing && <EntityForm entity="debts" initial={editing} fixed={{ business: 'pessoal' }} title={editing.id ? 'Editar dívida' : 'Nova dívida / empréstimo'} onClose={() => setEditing(null)} onSaved={() => { setEditing(null); state.reload(); }} onDeleted={() => { setEditing(null); state.reload(); }} />}
           </div>
