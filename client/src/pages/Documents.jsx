@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { BUSINESSES, DOC_CATEGORIES, optionLabel } from '@shared/schema.js';
 import { api, qs, br } from '../api.js';
-import { EntityTable, Loading, Modal, PageHead, RefSelect, Tabs, useLoad, useToast } from '../components/ui.jsx';
+import { EntityTable, Loading, Modal, PageHead, RefSelect, Tabs, TrashIcon, useLoad, useToast } from '../components/ui.jsx';
 import { BizTag, BusinessTabs, useBusiness } from '../components/office.jsx';
 import { useAuth } from '../auth.js';
 
@@ -165,11 +165,13 @@ export function DocumentsPanel({ studentId, business }) {
                     <td className="small">{d.original_name}<div className="muted">{size(d.size)}</div></td>
                     <td className="small">{br(d.created_at)}<div className="muted">{d.uploaded_by_name}</div></td>
                     <td className="actions">
-                      <div className="row-actions">
-                        {canView(d) && <button className="btn sm" onClick={() => setViewing(d)}>Abrir</button>}
-                        <a className="btn sm" href={`/api/documents/${d.id}/file`}>Baixar</a>
-                        <button className="btn sm" onClick={() => setModal(d)}>Editar</button>
-                        <button className="btn sm danger" onClick={() => del(d)}>Excluir</button>
+                      <div className="row-actions icon-actions">
+                        {canView(d)
+                          ? <button className="btn sm icon-btn" onClick={() => setViewing(d)} title="Abrir" aria-label="Abrir">👁</button>
+                          : <span className="icon-btn-gap" />}
+                        <a className="btn sm icon-btn" href={`/api/documents/${d.id}/file`} title="Baixar" aria-label="Baixar">⬇</a>
+                        <button className="btn sm icon-btn" onClick={() => setModal(d)} title="Editar" aria-label="Editar">✎</button>
+                        <button className="btn sm icon-btn danger" onClick={() => del(d)} title="Excluir" aria-label="Excluir"><TrashIcon size={14} /></button>
                       </div>
                     </td>
                   </tr>

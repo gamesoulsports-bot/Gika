@@ -883,3 +883,6 @@ table.table { width: 100%; border-collapse: collapse; }
 .fp-acts li.alta { font-weight: 600; }
 .fp-table td, .fp-table th { white-space: nowrap; }
 .edit-btn { padding: 2px 7px; font-size: 12px; line-height: 1.2; }
+.icon-actions { gap: 6px; flex-wrap: nowrap; justify-content: flex-end; }
+.icon-actions .icon-btn { width: 34px; height: 32px; padding: 0; display: inline-flex; align-items: center; justify-content: center; font-size: 15px; line-height: 1; }
+.icon-actions .icon-btn-gap { width: 34px; flex-shrink: 0; }
