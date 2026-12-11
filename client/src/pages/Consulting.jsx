@@ -131,6 +131,48 @@ function StudentCard({ c, compact, onSet, onCheckin, onReview, onEdit }) {
   );
 }
 
+function NextAction({ c, onCheckin, onReview, onEdit }) {
+  const [, where] = NEXT[c.step] || ['', ''];
+  const wa = waLink(c.phone);
+  if (where === 'whats' && wa) return <a className="btn sm" href={wa} target="_blank" rel="noreferrer">WhatsApp</a>;
+  if (where === 'treinos') return <Link className="btn sm" to="/treinamentos">Treinamentos</Link>;
+  if (where === 'checkin') return c.checkins_pending > 0
+    ? <button className="btn sm" onClick={() => onReview(c.student_id)}>Analisar ({c.checkins_pending})</button>
+    : <button className="btn sm" onClick={() => onCheckin(c.student_id)}>Registrar check-in</button>;
+  if (where === 'editar') return <button className="btn sm" onClick={() => onEdit(c)}>Planejamento</button>;
+  return <Link className="btn sm" to={`/alunos/${c.student_id}`}>Abrir aluno</Link>;
+}
+
+function StudentRow({ c, onSet, onCheckin, onReview, onEdit }) {
+  const [what] = NEXT[c.step] || [''];
+  const late = c.alerts.some(isLate);
+  return (
+    <tr className={late ? 'cs-row-late' : ''}>
+      <td>
+        <Link to={`/alunos/${c.student_id}`} className="cs-name">{c.full_name}</Link>
+        <div className="small muted">{c.program_name || <button className="linkish" onClick={() => onEdit(c)}>definir programa</button>}</div>
+      </td>
+      <td style={{ minWidth: 190 }}>
+        <div className="small"><strong>{c.step}/{CONSULTING_STEPS.length}</strong> · {CONSULTING_STEPS[c.step - 1]}</div>
+        <StepBar c={c} onSet={onSet} />
+      </td>
+      <td>
+        <div className="small">{what}</div>
+        {c.alerts.length > 0 && <div className="cs-alerts">{c.alerts.map((a) => <span key={a} className={`badge ${isLate(a) ? 'danger' : 'warn'}`}>{a}</span>)}</div>}
+      </td>
+      <td className="actions">
+        <div className="row" style={{ gap: 6, justifyContent: 'flex-end', flexWrap: 'nowrap' }}>
+          <NextAction c={c} onCheckin={onCheckin} onReview={onReview} onEdit={onEdit} />
+          {c.step < CONSULTING_STEPS.length
+            ? <button className="btn sm primary" onClick={() => onSet(c, c.step + 1)} title={`Avançar para: ${CONSULTING_STEPS[c.step]}`}>✓ Concluir etapa</button>
+            : <button className="btn sm primary" onClick={() => onSet(c, 9)} title="Volta para os check-ins semanais">↻ Novo ciclo</button>}
+          <button className="icon-btn" title="Editar" onClick={() => onEdit(c)}>✎</button>
+        </div>
+      </td>
+    </tr>
+  );
+}
+
 function Board() {
   const toast = useToast();
   const state = useLoad(() => api('/consulting-board'), []);
@@ -169,21 +211,19 @@ function Board() {
                 return (
           <div className="stack">
             <div className="kpi-row">
-              <Kpi label="Alunos na consultoria" value={rows.length} sub={`${PHASES.map(([k, l, a, b]) => `${rows.filter((r) => r.step >= a && r.step <= b).length} ${l.split(' ')[0].toLowerCase()}`).join(' · ')}`} onClick={() => setFilter('todos')} />
+              <Kpi label="Alunos na consultoria" value={rows.length} onClick={() => setFilter('todos')} />
               <Kpi label="Precisam de atenção" value={att.length} tone={att.length ? 'warn' : ''} onClick={() => setFilter('atencao')} />
-              <Kpi label="Check-ins para analisar" value={toReview} tone={toReview ? 'warn' : ''} />
-              <Kpi label="Check-ins atrasados" value={lateCk} tone={lateCk ? 'danger' : ''} />
-              <Kpi label="Reavaliações (7 dias)" value={reav} />
-              <Kpi label="Contratos terminando" value={ending} tone={ending ? 'warn' : ''} />
+              <Kpi label="Check-ins para analisar" value={toReview} tone={lateCk ? 'danger' : toReview ? 'warn' : ''} sub={lateCk ? `${lateCk} aluno(s) com check-in atrasado` : null} />
+              <Kpi label="Reavaliação ou renovação" value={reav + ending} sub={reav + ending ? `${reav} reavaliação(ões) em 7 dias · ${ending} contrato(s) terminando` : null} onClick={() => setFilter('renovacao')} />
             </div>
             <div className="cs-toolbar">
               <input className="cs-search" placeholder="Buscar aluno…" value={q} onChange={(e) => setQ(e.target.value)} />
-              <div className="row" style={{ gap: 6 }}>
-                <button className={`chip ${filter === 'atencao' ? 'on' : ''}`} onClick={() => setFilter('atencao')}>Precisam de atenção ({att.length})</button>
-                <button className={`chip ${filter === 'todos' ? 'on' : ''}`} onClick={() => setFilter('todos')}>Todos ({rows.length})</button>
-                {PHASES.map(([k, l, a, b]) => <button key={k} className={`chip ${filter === k ? 'on' : ''}`} onClick={() => setFilter(k)}>{l} ({rows.filter((r) => r.step >= a && r.step <= b).length})</button>)}
-              </div>
-              <div className="seg">
+              <select className="st-select" value={filter} onChange={(e) => setFilter(e.target.value)} title="Mostrar">
+                <option value="atencao">Precisam de atenção ({att.length})</option>
+                <option value="todos">Todos ({rows.length})</option>
+                {PHASES.map(([k, l, a, b]) => <option key={k} value={k}>{l} ({rows.filter((r) => r.step >= a && r.step <= b).length})</option>)}
+              </select>
+              <div className="seg" style={{ marginLeft: 'auto' }}>
                 <button className={view === 'lista' ? 'on' : ''} onClick={() => changeView('lista')}>Lista</button>
                 <button className={view === 'quadro' ? 'on' : ''} onClick={() => changeView('quadro')}>Quadro</button>
               </div>
@@ -203,7 +243,16 @@ function Board() {
                     );
                   })}
                 </div>
-              ) : <div className="grid g2">{list.map((c) => <StudentCard key={c.id} c={c} {...cardProps} />)}</div>}
+              ) : (
+                <div className="card flush">
+                  <div className="table-wrap">
+                    <table className="table cs-table">
+                      <thead><tr><th>Aluno</th><th>Etapa</th><th>Próximo passo</th><th /></tr></thead>
+                      <tbody>{list.map((c) => <StudentRow key={c.id} c={c} {...cardProps} />)}</tbody>
+                    </table>
+                  </div>
+                </div>
+              )}
           </div>
         );
       }}
