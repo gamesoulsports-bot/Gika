@@ -76,10 +76,15 @@ function KeyModal({ status, onClose, onSaved }) {
       </>
     }>
       <div className="stack" style={{ gap: 10 }}>
-        <div className="small">Os agentes usam o Claude, da Anthropic. Para ligar:</div>
+        <div className="small">Os agentes usam o Claude, da Anthropic. A conta e os créditos ficam no site da Anthropic:</div>
+        <div className="ai-links">
+          <a className="btn" href="https://console.anthropic.com/settings/billing" target="_blank" rel="noreferrer">💳 Comprar créditos ↗</a>
+          <a className="btn" href="https://console.anthropic.com/settings/keys" target="_blank" rel="noreferrer">🔑 Criar / ver chaves ↗</a>
+          <a className="btn" href="https://console.anthropic.com/usage" target="_blank" rel="noreferrer">📊 Ver consumo ↗</a>
+        </div>
         <ol className="small" style={{ margin: 0, paddingLeft: 18 }}>
-          <li>Crie uma conta em <a href="https://console.anthropic.com" target="_blank" rel="noreferrer">console.anthropic.com</a> e adicione créditos (o uso é cobrado por pergunta).</li>
-          <li>Em <strong>API Keys</strong>, crie uma chave e cole abaixo.</li>
+          <li>Entre na sua conta da Anthropic (ou crie uma) e, em <strong>Comprar créditos</strong>, adicione saldo. O uso é cobrado por pergunta.</li>
+          <li>Em <strong>Criar / ver chaves</strong>, crie uma chave e cole abaixo. Se já ligou antes, não precisa colar de novo: só coloque créditos.</li>
         </ol>
         {status.source === 'env' ? <div className="alert">A chave já está configurada no servidor (variável de ambiente).</div> : (
           <label>Chave da API<input type="password" autoComplete="off" value={key} placeholder={status.configured ? '•••••••• (já configurada — cole uma nova para trocar)' : 'sk-ant-…'} onChange={(e) => setKey(e.target.value)} /></label>
@@ -387,6 +392,7 @@ export default function Agents() {
           <span className="grow" />
           <button className="btn sm" onClick={() => { office.reload(); ai.reload(); }}>↻ Atualizar</button>
           {user.role === 'admin' && <button className="btn sm" onClick={() => setKeyModal(true)}>{ad.status.configured ? '⚙ Configurar IA' : '⚡ Ligar a IA'}</button>}
+          {user.role === 'admin' && <a className="btn sm" href="https://console.anthropic.com/settings/billing" target="_blank" rel="noreferrer">💳 Créditos da IA ↗</a>}
         </div>
       </div>
 

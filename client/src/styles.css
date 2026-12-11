@@ -891,3 +891,4 @@ table.table { width: 100%; border-collapse: collapse; }
 .debt-card.done { opacity: 0.75; }
 .debt-plan { margin-top: 8px; padding: 8px 10px; border-radius: 8px; background: var(--brand-soft, #fff8d6); font-size: 13px; white-space: pre-wrap; }
 .debt-card > .spread { flex-wrap: nowrap; }
+.ai-links { display: flex; gap: 8px; flex-wrap: wrap; }

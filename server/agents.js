@@ -527,6 +527,7 @@ export async function runAgent({ agent, user, chatId, text, ctx, onStep }) {
     if (e instanceof Anthropic.AuthenticationError) throw new HttpError(400, 'A chave da IA é inválida ou foi revogada. Peça ao administrador para configurá-la de novo.');
     if (e instanceof Anthropic.RateLimitError) throw new HttpError(429, 'Muitas perguntas em pouco tempo. Aguarde um minuto e tente de novo.');
     if (e instanceof Anthropic.PermissionDeniedError) throw new HttpError(400, 'A conta da IA não tem permissão ou créditos para este uso. Verifique o plano no console da Anthropic.');
+    if (e instanceof Anthropic.APIError && /credit balance/i.test(e.message || '')) throw new HttpError(402, 'Os créditos da IA acabaram. Em Agentes de IA, clique em "💳 Créditos da IA" para colocar saldo na conta da Anthropic.');
     if (e instanceof Anthropic.APIError) throw new HttpError(502, `A IA não respondeu agora (erro ${e.status ?? 'de conexão'}). Tente de novo em instantes.`);
     throw e;
   }
