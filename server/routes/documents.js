@@ -3,6 +3,7 @@ import multer from 'multer';
 import path from 'node:path';
 import fs from 'node:fs';
 import crypto from 'node:crypto';
+import mammoth from 'mammoth';
 import { db, audit, UPLOAD_DIR } from '../db.js';
 import { HttpError } from '../crud.js';
 import { requireModule } from '../auth.js';
@@ -114,6 +115,24 @@ r.get('/:id/file', (req, res) => {
   res.setHeader('Content-Disposition', `inline; filename*=UTF-8''${encodeURIComponent(d.original_name)}`);
   res.setHeader('Cache-Control', 'private, max-age=300');
   res.sendFile(file);
+});
+
+// Word (.docx): converte para HTML para ver dentro do sistema. O HTML é exibido num iframe
+// isolado (sandbox, sem scripts) no navegador.
+const DOCX = /wordprocessingml\.document$/;
+export const isDocx = (d) => DOCX.test(d.mime || '') || /\.docx$/i.test(d.original_name || '');
+r.get('/:id/preview', async (req, res, next) => {
+  try {
+    const d = load(req);
+    if (!isDocx(d)) throw new HttpError(400, 'Este tipo de arquivo não tem visualização.');
+    audit({ user: req.user, entity: 'documents', entityId: d.id, studentId: d.student_id, action: 'view', summary: `Documento aberto: ${d.title}` });
+    const { value } = await mammoth.convertToHtml({ path: path.join(UPLOAD_DIR, d.stored_name) });
+    res.setHeader('Cache-Control', 'private, max-age=300');
+    res.json({ html: value });
+  } catch (e) {
+    if (e instanceof HttpError) return next(e);
+    next(new HttpError(422, 'Não foi possível abrir este arquivo do Word. Use o botão Baixar.'));
+  }
 });
 
 r.delete('/:id', (req, res) => {

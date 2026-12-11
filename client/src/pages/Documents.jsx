@@ -60,14 +60,27 @@ function UploadModal({ studentId, business, initial, onClose, onDone }) {
 }
 
 const VIEWABLE = /^(application\/pdf|image\/(png|jpe?g|webp)|text\/(plain|csv)|video\/(mp4|quicktime))$/;
-export const canView = (d) => VIEWABLE.test(d.mime || '');
+const isDocx = (d) => /wordprocessingml\.document$/.test(d.mime || '') || /\.docx$/i.test(d.original_name || '');
+export const canView = (d) => VIEWABLE.test(d.mime || '') || isDocx(d);
+
+// Estilo da página do Word dentro do visualizador.
+const DOC_CSS = `body{font-family:Calibri,Arial,sans-serif;font-size:15px;line-height:1.55;color:#111;max-width:820px;margin:0 auto;padding:40px 48px;background:#fff}
+h1,h2,h3{line-height:1.25;margin:1.2em 0 .5em}table{border-collapse:collapse;width:100%;margin:12px 0}td,th{border:1px solid #ccc;padding:6px 8px;vertical-align:top}
+img{max-width:100%;height:auto}p{margin:.5em 0}a{color:#7a5d00}`;
 
 /** Abre o documento dentro do sistema (PDF, imagem, texto ou vídeo). */
 function Viewer({ doc, onClose }) {
   const src = `/api/documents/${doc.id}/file?inline=1`;
   const m = doc.mime || '';
+  const docx = isDocx(doc);
   const [text, setText] = useState(null);
+  const [html, setHtml] = useState(null);
   useEffect(() => {
+    if (docx) {
+      fetch(`/api/documents/${doc.id}/preview`, { credentials: 'same-origin' })
+        .then(async (r) => { const j = await r.json(); if (!r.ok) throw new Error(j.error); setHtml(j.html || '<p><em>Documento vazio.</em></p>'); })
+        .catch((e) => setHtml({ error: e.message || 'Não foi possível abrir o arquivo.' }));
+    }
     if (m.startsWith('text/')) fetch(src, { credentials: 'same-origin' }).then((r) => r.text()).then(setText).catch(() => setText('Não foi possível abrir o arquivo.'));
     const k = (e) => e.key === 'Escape' && onClose();
     window.addEventListener('keydown', k);
@@ -82,7 +95,7 @@ function Viewer({ doc, onClose }) {
             <div className="small muted">{doc.original_name} · {size(doc.size)}</div>
           </div>
           <div className="row" style={{ flexShrink: 0 }}>
-            <a className="btn sm" href={src} target="_blank" rel="noreferrer">Abrir em nova aba</a>
+            {!docx && <a className="btn sm" href={src} target="_blank" rel="noreferrer">Abrir em nova aba</a>}
             <a className="btn sm" href={`/api/documents/${doc.id}/file`}>Baixar</a>
             <button className="btn sm primary" onClick={onClose} aria-label="Fechar">✕ Fechar</button>
           </div>
@@ -92,6 +105,9 @@ function Viewer({ doc, onClose }) {
           {m.startsWith('image/') && <img src={src} alt={doc.title} />}
           {m.startsWith('video/') && <video src={src} controls />}
           {m.startsWith('text/') && <pre className="viewer-text">{text ?? 'Carregando…'}</pre>}
+          {docx && (html == null ? <div className="viewer-text">Abrindo o documento…</div>
+            : html.error ? <div className="viewer-text">{html.error}</div>
+            : <iframe title={doc.title} sandbox="" srcDoc={`<!doctype html><html><head><meta charset="utf-8"><style>${DOC_CSS}</style></head><body>${html}</body></html>`} />)}
         </div>
       </div>
     </div>
