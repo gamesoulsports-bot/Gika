@@ -1039,9 +1039,10 @@ export class OfficeWorld {
     return (Math.max(needH, needW) / 2 / t) * 1.04;
   }
   zoomBy(f) {
-    const z = Math.min(3.2, Math.max(0.7, this.zoom() * f));
-    this.setZoom(z);
-    this.clampPan();
+    // Anima até o novo zoom mantendo o centro atual (não briga com outras animações de câmera).
+    const base = this.focusTarget ? this.focusZoom : this.zoom();
+    this.focusZoom = Math.min(3.2, Math.max(0.7, base * f));
+    if (!this.focusTarget) this.focusTarget = this.controls.target.clone();
   }
   zoom() {
     return this.dist0 / Math.max(0.01, this.camera.position.distanceTo(this.controls.target));
