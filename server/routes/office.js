@@ -106,8 +106,10 @@ r.get('/finance', requireModule('financeiro'), (req, res) => {
 r.get('/finance/year', requireModule('financeiro'), (req, res) => {
   const year = /^\d{4}$/.test(String(req.query.year)) ? String(req.query.year) : today().slice(0, 4);
   const business = BUSINESSES.some(([k]) => k === req.query.business) ? req.query.business : null;
-  const bw = business ? 'AND business = ?' : '';
-  const bp = business ? [business] : [];
+  // Grupo / Ecossistema consolidado: soma o próprio grupo + Gika + GFIT + Game Soul.
+  const list = business === 'grupo' && req.query.consolidado === '1' ? ECOSYSTEM : business ? [business] : null;
+  const bw = list ? `AND business IN (${list.map(() => '?').join(',')})` : '';
+  const bp = list || [];
   const rows = db
     .prepare(
       `SELECT substr(due_date,6,2) m, business, kind, category, SUM(amount) total, SUM(CASE WHEN paid=1 THEN amount ELSE 0 END) paid
@@ -118,7 +120,7 @@ r.get('/finance/year', requireModule('financeiro'), (req, res) => {
   const pick = (f) => months.map((m) => round(rows.filter((x) => x.m === m && f(x)).reduce((a, x) => a + x.total, 0)));
   const receitas = pick((x) => x.kind === 'receita');
   const despesas = pick((x) => x.kind === 'despesa');
-  const byBusiness = BUSINESSES.filter(([k]) => !business || k === business).map(([k, label]) => {
+  const byBusiness = BUSINESSES.filter(([k]) => !list || list.includes(k)).map(([k, label]) => {
     const rec = pick((x) => x.business === k && x.kind === 'receita');
     const des = pick((x) => x.business === k && x.kind === 'despesa');
     return { business: k, label, receitas: rec, despesas: des, resultado: rec.map((v, i) => round(v - des[i])) };

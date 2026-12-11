@@ -168,6 +168,9 @@ test('financeiro consolida por empresa e gera recorrentes', async () => {
   assert.equal(c.byBusiness.find((b) => b.business === 'gfit').pagar, 300);
   assert.ok(!c.byBusiness.some((b) => b.business === 'pessoal'));
   assert.equal((await admin('GET', '/office/finance?month=2026-01&business=grupo')).body.totals.despesas, 200);
+  const y = (await admin('GET', '/office/finance/year?year=2026&business=grupo&consolidado=1')).body;
+  assert.equal(y.despesas[0], 500);
+  assert.equal(y.receitas[0], 5000);
   assert.equal((await admin('POST', '/office/finance/recurring', { month: '2026-02' })).body.created, 1);
   assert.equal((await admin('POST', '/office/finance/recurring', { month: '2026-02' })).body.created, 0);
   const ov = (await admin('GET', '/office/overview')).body;

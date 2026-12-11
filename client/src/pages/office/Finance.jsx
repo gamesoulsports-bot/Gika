@@ -7,7 +7,10 @@ import { BarChart, DoughnutChart } from '../../components/Charts.jsx';
 import { BizTag, BusinessTabs, NotesBoard, Progress, money, useBusiness } from '../../components/office.jsx';
 
 const round2 = (v) => Math.round((v || 0) * 100) / 100;
-import { ENTITIES, optionLabel } from '@shared/schema.js';
+import { BUSINESSES, ENTITIES, optionLabel } from '@shared/schema.js';
+
+// Empresas somadas no Grupo / Ecossistema (o Pessoal fica de fora).
+const ECOSYSTEM = ['grupo', 'gika', 'gfit', 'gamesoul'];
 
 const CATS = ENTITIES.finance_entries.fields.find((f) => f.name === 'category').options;
 const lastDay = (m) => {
@@ -173,7 +176,8 @@ function Summary({ month, business, rk }) {
 
 /** Visão do ano: mês a mês, por empresa e despesas por categoria. */
 function Annual({ year, business, rk }) {
-  const state = useLoad(() => api(`/office/finance/year?year=${year}${business ? `&business=${business}` : ''}`), [year, business, rk]);
+  const consol = business === 'grupo';
+  const state = useLoad(() => api(`/office/finance/year?year=${year}${business ? `&business=${business}` : ''}${consol ? '&consolidado=1' : ''}`), [year, business, rk]);
   return (
     <Loading state={state}>
       {(d) => {
@@ -207,7 +211,7 @@ function Annual({ year, business, rk }) {
                   <Row label="Receitas" values={d.receitas} strong />
                   <Row label="Despesas" values={d.despesas} strong />
                   <Row label="Resultado" values={d.resultado} cls={res} strong />
-                  {!business && d.byBusiness.map((b) => <Row key={b.business} label={`Resultado ${b.label}`} values={b.resultado} cls={res} />)}
+                  {(!business || consol) && d.byBusiness.map((b) => <Row key={b.business} label={`Resultado ${b.label}`} values={b.resultado} cls={res} />)}
                 </tbody>
               </table></div>
             </div>
@@ -246,7 +250,12 @@ function Ledger({ month, business, rk, onChanged }) {
   const blank = { kind: 'despesa', description: '', amount: '', due_date: `${month}-${todayStr().slice(0, 7) === month ? todayStr().slice(8) : '01'}`, category: 'outros', recurring: false };
   const [quick, setQuick] = useState(blank);
   const query = { ...(business ? { business } : {}), from: `${month}-01`, to: lastDay(month) };
-  const state = useLoad(() => data.list('finance_entries', { ...query, limit: 2000 }), [month, business, rk, lrk]);
+  // No Grupo / Ecossistema aparecem os lançamentos de todas as empresas (Gika, GFIT, Game Soul) + os do grupo.
+  const consol = business === 'grupo';
+  const [biz, setBiz] = useState('');
+  const state = useLoad(() => (consol
+    ? Promise.all(ECOSYSTEM.map((b) => data.list('finance_entries', { ...query, business: b, limit: 2000 }))).then((ls) => ls.flat())
+    : data.list('finance_entries', { ...query, limit: 2000 })), [month, business, rk, lrk]);
   const reload = () => { setLrk((x) => x + 1); setSel(new Set()); onChanged?.(); };
   const fail = (e) => toast(e.message, 'error');
   const today = todayStr();
@@ -294,6 +303,7 @@ function Ledger({ month, business, rk, onChanged }) {
         {(all) => {
           const term = q.trim().toLowerCase();
           const rows = all
+            .filter((r) => !consol || !biz || r.business === biz)
             .filter((r) => (show === 'receitas' ? r.kind === 'receita' : show === 'despesas' ? r.kind === 'despesa' : show === 'aberto' ? !r.paid : show === 'pagos' ? !!r.paid : true))
             .filter((r) => !cat || r.category === cat)
             .filter((r) => !term || `${r.description} ${r.notes || ''} ${r.student_id_label || ''}`.toLowerCase().includes(term))
@@ -314,6 +324,7 @@ function Ledger({ month, business, rk, onChanged }) {
                   {[['todos', 'Todos'], ['receitas', 'Receitas'], ['despesas', 'Despesas'], ['aberto', `Em aberto${open.length ? ` (${all.filter((r) => !r.paid).length})` : ''}`], ['pagos', 'Pagos']].map(([k, l]) => (
                     <button key={k} className={`chip${show === k ? ' on' : ''}`} onClick={() => setShow(k)}>{l}</button>
                   ))}
+                  {consol && <select value={biz} onChange={(e) => setBiz(e.target.value)} style={{ width: 'auto' }}><option value="">Todas as empresas</option>{BUSINESSES.filter(([k]) => ECOSYSTEM.includes(k)).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>}
                   <select value={cat} onChange={(e) => setCat(e.target.value)} style={{ width: 'auto' }}><option value="">Todas as categorias</option>{CATS.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>
                 </div>
                 <div className="row" style={{ gap: 6 }}>
@@ -361,7 +372,7 @@ function Ledger({ month, business, rk, onChanged }) {
                                 {optionLabel(CATS, r.category) || 'Sem categoria'}
                                 {r.recurring ? ' · 🔁 todo mês' : ''}
                                 {r.student_id_label ? ` · aluno: ${r.student_id_label}` : ''}
-                                {!business && <> · <BizTag value={r.business} /></>}
+                                {(!business || consol) && <> · <BizTag value={r.business} /></>}
                               </div>
                             </td>
                             <td className={`right ${rec ? 'money-pos' : 'money-neg'}`} style={{ whiteSpace: 'nowrap', fontWeight: 600 }}>{rec ? '+' : '−'} {money(r.amount)}</td>
@@ -389,7 +400,7 @@ function Ledger({ month, business, rk, onChanged }) {
           );
         }}
       </Loading>
-      {editing && <EntityForm entity="finance_entries" initial={editing} fixed={business ? { business } : {}} onClose={() => setEditing(null)} onSaved={() => { setEditing(null); reload(); }} onDeleted={() => { setEditing(null); reload(); }} />}
+      {editing && <EntityForm entity="finance_entries" initial={editing} fixed={business && !consol ? { business } : {}} onClose={() => setEditing(null)} onSaved={() => { setEditing(null); reload(); }} onDeleted={() => { setEditing(null); reload(); }} />}
     </div>
   );
 }
