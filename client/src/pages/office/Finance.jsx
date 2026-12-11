@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { can, useAuth } from '../../auth.js';
 import { api, br, data, todayStr } from '../../api.js';
-import { EntityForm, EntityTable, Kpi, Loading, PageHead, Tabs, TrashIcon, useLoad, useToast } from '../../components/ui.jsx';
+import { EntityForm, EntityTable, Kpi, Loading, Modal, PageHead, Tabs, TrashIcon, useLoad, useToast } from '../../components/ui.jsx';
 import { SheetTools } from '../../components/SheetTools.jsx';
 import { BarChart, DoughnutChart } from '../../components/Charts.jsx';
 import { BizTag, BusinessTabs, NotesBoard, Progress, money, useBusiness } from '../../components/office.jsx';
@@ -427,6 +427,69 @@ function Plans() {
   );
 }
 
+/** Transfere despesas em aberto do Pessoal para Dívidas (agrupa as de mesma descrição). */
+function ImportDebts({ onClose, onDone }) {
+  const toast = useToast();
+  const [busy, setBusy] = useState(false);
+  const [sel, setSel] = useState({});
+  const state = useLoad(() => data.list('finance_entries', { business: 'pessoal', kind: 'despesa', limit: 5000 }), []);
+  return (
+    <Loading state={state}>
+      {(rows) => {
+        const open = rows.filter((r) => r.kind === 'despesa' && !r.paid);
+        const groups = Object.values(open.reduce((a, r) => {
+          const k = (r.description || '').trim().toLowerCase();
+          (a[k] = a[k] || { key: k, title: (r.description || '').trim(), items: [] }).items.push(r);
+          return a;
+        }, {})).map((g) => ({ ...g, total: round2(g.items.reduce((a, r) => a + (r.amount || 0), 0)), dates: g.items.map((r) => r.due_date).sort() }))
+          .sort((a, b) => b.total - a.total);
+        const chosen = groups.filter((g) => sel[g.key]);
+        const all = groups.length && chosen.length === groups.length;
+        const go = async () => {
+          if (!chosen.length) return;
+          if (!window.confirm(`Transferir ${chosen.length} despesa(s) para Dívidas?\n\nCada uma vira uma dívida sem data limite, e os lançamentos em aberto saem das despesas (para não contar duas vezes).`)) return;
+          setBusy(true);
+          try {
+            for (const g of chosen) {
+              const notes = `Transferida das despesas do Pessoal. ${g.items.length > 1 ? `${g.items.length} lançamentos, de ${br(g.dates[0])} a ${br(g.dates[g.dates.length - 1])}.` : `Vencimento original: ${br(g.dates[0])}.`}${g.items.map((r) => r.notes).filter(Boolean).length ? `\n${g.items.map((r) => r.notes).filter(Boolean).join('\n')}` : ''}`;
+              await data.create('debts', { business: 'pessoal', title: g.title || 'Dívida', kind: 'outros', total: g.total, paid_amount: 0, priority: 'media', status: 'aberta', notes });
+              for (const r of g.items) await data.remove('finance_entries', r.id);
+            }
+            toast(`${chosen.length} dívida(s) criada(s) a partir das despesas.`);
+            onDone();
+          } catch (e) { toast(e.message, 'error'); setBusy(false); }
+        };
+        return (
+          <Modal title="Trazer das despesas do Pessoal" onClose={onClose} wide footer={<>
+            <button className="btn" onClick={onClose}>Cancelar</button>
+            <button className="btn primary" disabled={!chosen.length || busy} onClick={go}>{busy ? 'Transferindo…' : `Transferir ${chosen.length || ''} para Dívidas`}</button>
+          </>}>
+            <p className="muted small" style={{ marginTop: 0 }}>Aparecem as despesas do Pessoal que ainda estão <strong>em aberto</strong> (não pagas). As de mesma descrição viram uma dívida só, com o valor somado. As já pagas ficam nos lançamentos.</p>
+            {!groups.length ? <div className="empty">Nenhuma despesa em aberto no Pessoal.</div> : (
+              <div className="table-wrap"><table className="table">
+                <thead><tr>
+                  <th style={{ width: 32 }}><input type="checkbox" checked={!!all} onChange={() => setSel(all ? {} : Object.fromEntries(groups.map((g) => [g.key, true])))} /></th>
+                  <th>Despesa</th><th>Lançamentos</th><th className="right">Valor</th>
+                </tr></thead>
+                <tbody>
+                  {groups.map((g) => (
+                    <tr key={g.key} onClick={() => setSel({ ...sel, [g.key]: !sel[g.key] })} style={{ cursor: 'pointer' }}>
+                      <td><input type="checkbox" checked={!!sel[g.key]} readOnly /></td>
+                      <td><strong>{g.title || '(sem descrição)'}</strong><div className="small muted">{optionLabel(CATS, g.items[0].category) || 'Sem categoria'}</div></td>
+                      <td className="small">{g.items.length > 1 ? `${g.items.length}× · ${br(g.dates[0])} a ${br(g.dates[g.dates.length - 1])}` : br(g.dates[0])}</td>
+                      <td className="right money-neg" style={{ whiteSpace: 'nowrap' }}>{money(g.total)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table></div>
+            )}
+          </Modal>
+        );
+      }}
+    </Loading>
+  );
+}
+
 /** Pessoal: dívidas e empréstimos, com plano de ação e sem data limite obrigatória. */
 const DEBT_KIND = Object.fromEntries(ENTITIES.debts.fields.find((f) => f.name === 'kind').options);
 const PRIO = { alta: ['Alta', 'danger'], media: ['Média', 'warn'], baixa: ['Baixa', ''] };
@@ -435,6 +498,7 @@ function Debts() {
   const toast = useToast();
   const [editing, setEditing] = useState(null);
   const [showDone, setShowDone] = useState(false);
+  const [importing, setImporting] = useState(false);
   const state = useLoad(() => data.list('debts', { business: 'pessoal', limit: 500 }), []);
   const canEdit = can(user, 'financeiro', 'editar');
   const pay = async (d) => {
@@ -477,6 +541,7 @@ function Debts() {
                     <button className={!showDone ? 'on' : ''} onClick={() => setShowDone(false)}>Em aberto ({open.length})</button>
                     <button className={showDone ? 'on' : ''} onClick={() => setShowDone(true)}>Quitadas ({done.length})</button>
                   </div>
+                  {can(user, 'financeiro', 'cadastrar') && can(user, 'financeiro', 'excluir') && <button className="btn" onClick={() => setImporting(true)}>⇄ Trazer das despesas</button>}
                   {can(user, 'financeiro', 'cadastrar') && <button className="btn primary" onClick={() => setEditing({ business: 'pessoal', status: 'aberta', priority: 'media', kind: 'emprestimo', paid_amount: 0 })}>＋ Nova dívida</button>}
                 </div>
               </div>
@@ -518,6 +583,7 @@ function Debts() {
                 </div>
               )}
             </div>
+            {importing && <ImportDebts onClose={() => setImporting(false)} onDone={() => { setImporting(false); state.reload(); }} />}
             {editing && <EntityForm entity="debts" initial={editing} fixed={{ business: 'pessoal' }} title={editing.id ? 'Editar dívida' : 'Nova dívida / empréstimo'} onClose={() => setEditing(null)} onSaved={() => { setEditing(null); state.reload(); }} onDeleted={() => { setEditing(null); state.reload(); }} />}
           </div>
         );
