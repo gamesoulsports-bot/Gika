@@ -895,6 +895,12 @@ test('LGPD: solicitação do titular com prazo, política pública e incidentes'
   const pol = await client()('GET', '/public/privacy');
   assert.equal(pol.status, 200);
   assert.match(pol.body.text, /LGPD|Lei Geral/);
+  assert.equal(pol.body.version, '2');
+  for (const t of ['BASE LEGAL', 'art. 11, I', 'TRANSFERÊNCIA INTERNACIONAL', 'Marco Civil', 'CRIANÇAS E ADOLESCENTES', 'ENCARREGADO', 'COOKIES']) assert.ok(pol.body.text.includes(t), t);
+  await admin('PUT', '/security/settings', { privacy_company: 'Empresa Teste LTDA', privacy_doc: '00.000.000/0001-00' });
+  const pol2 = (await client()('GET', '/public/privacy')).body;
+  assert.ok(pol2.text.includes('Empresa Teste LTDA') && pol2.text.includes('00.000.000/0001-00'));
+  assert.equal(pol2.version, '2');
   const req = (await admin('POST', '/data/data_requests', { subject_name: 'Fulano', kind: 'acesso', received_date: '2027-02-01', status: 'aberta' })).body;
   assert.equal(req.due_date, '2027-02-16');
   const inc = await admin('POST', '/data/security_incidents', { title: 'Notebook perdido', detected_at: '2027-02-02T10:00', kind: 'perda', severity: 'alta', status: 'aberto' });

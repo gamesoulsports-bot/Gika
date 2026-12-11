@@ -27,6 +27,10 @@ export function openDb(file = DB_PATH) {
   migrateCalendar();
   migrateMessaging();
   migrateSecurity();
+  // Política de privacidade completa (dez/2026): quem usa o texto padrão passa para a versão 2.
+  const pv = db.prepare("SELECT value FROM settings WHERE key = 'privacy_policy_version'").get()?.value || '1';
+  const custom = db.prepare("SELECT value FROM settings WHERE key = 'privacy_policy'").get()?.value || '';
+  if (pv === '1' && !custom.trim()) setSetting('privacy_policy_version', '2');
   return db;
 }
 
@@ -296,6 +300,10 @@ export const DEFAULT_SETTINGS = {
   privacy_policy_version: '1',
   privacy_policy: '',
   privacy_contact: '',
+  privacy_company: '',
+  privacy_doc: '',
+  privacy_address: '',
+  privacy_policy_updated: '',
   business_name: 'Gika Treinadora',
 };
 

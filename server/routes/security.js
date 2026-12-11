@@ -186,7 +186,7 @@ r.post('/backups/:id/download', (req, res) => {
 // Configurações de segurança e política de privacidade
 r.get('/settings', (req, res) => {
   const s = getSettings();
-  res.json({ session_idle_minutes: Number(s.session_idle_minutes) || 30, backup_keep: Number(s.backup_keep) || 14, privacy_contact: s.privacy_contact || '', privacy_policy: s.privacy_policy || '', privacy_policy_version: s.privacy_policy_version || '1', default_policy: privacyPolicy().text });
+  res.json({ session_idle_minutes: Number(s.session_idle_minutes) || 30, backup_keep: Number(s.backup_keep) || 14, privacy_contact: s.privacy_contact || '', privacy_company: s.privacy_company || '', privacy_doc: s.privacy_doc || '', privacy_address: s.privacy_address || '', privacy_policy: s.privacy_policy || '', privacy_policy_version: s.privacy_policy_version || '1', default_policy: privacyPolicy().text });
 });
 r.put('/settings', (req, res) => {
   const b = req.body || {};
@@ -202,11 +202,15 @@ r.put('/settings', (req, res) => {
     setSetting('backup_keep', n); changed.push(`guardar ${n} backups`);
   }
   if (b.privacy_contact !== undefined) { setSetting('privacy_contact', String(b.privacy_contact).slice(0, 300)); changed.push('contato do encarregado'); }
+  for (const [k, l] of [['privacy_company', 'razão social'], ['privacy_doc', 'CNPJ/CPF'], ['privacy_address', 'endereço']]) {
+    if (b[k] !== undefined && String(b[k]).slice(0, 300) !== (getSettings()[k] || '')) { setSetting(k, String(b[k]).slice(0, 300)); changed.push(l); }
+  }
   if (b.privacy_policy !== undefined) {
     const text = String(b.privacy_policy).slice(0, 30000);
     if (text !== (getSettings().privacy_policy || '')) {
       setSetting('privacy_policy', text);
       setSetting('privacy_policy_version', String((Number(getSettings().privacy_policy_version) || 1) + 1));
+      setSetting('privacy_policy_updated', new Date().toISOString().slice(0, 10));
       changed.push('política de privacidade (nova versão)');
     }
   }

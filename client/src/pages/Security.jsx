@@ -490,7 +490,7 @@ function Config() {
   return (
     <Loading state={state}>
       {(s) => {
-        const v = f || { session_idle_minutes: s.session_idle_minutes, backup_keep: s.backup_keep, privacy_contact: s.privacy_contact, privacy_policy: s.privacy_policy || s.default_policy };
+        const v = f || { session_idle_minutes: s.session_idle_minutes, backup_keep: s.backup_keep, privacy_contact: s.privacy_contact, privacy_company: s.privacy_company, privacy_doc: s.privacy_doc, privacy_address: s.privacy_address, privacy_policy: s.privacy_policy || s.default_policy };
         const set = (k) => (e) => setF({ ...v, [k]: e.target.value });
         return (
           <div className="stack">
@@ -499,6 +499,9 @@ function Config() {
               <div className="grid g2">
                 <label className="field"><span>Encerrar sessão sem uso após (minutos)</span><input type="number" min={5} max={480} value={v.session_idle_minutes} onChange={set('session_idle_minutes')} /><small className="muted">Recomendado: 30. Vale para todos, inclusive você.</small></label>
                 <label className="field"><span>Quantos backups automáticos guardar</span><input type="number" min={3} max={90} value={v.backup_keep} onChange={set('backup_keep')} /></label>
+                <label className="field"><span>Razão social ou nome completo do responsável</span><input value={v.privacy_company} onChange={set('privacy_company')} placeholder="Aparece na política de privacidade" /></label>
+                <label className="field"><span>CNPJ ou CPF</span><input value={v.privacy_doc} onChange={set('privacy_doc')} /></label>
+                <label className="field"><span>Endereço</span><input value={v.privacy_address} onChange={set('privacy_address')} placeholder="Rua, número, cidade/UF" /></label>
                 <label className="field"><span>Encarregado de dados (DPO) — nome e contato</span><input value={v.privacy_contact} onChange={set('privacy_contact')} placeholder="Ex.: Gisele — privacidade@… / (11) 9…" /></label>
               </div>
             </div>

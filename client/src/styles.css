@@ -995,3 +995,4 @@ table.table { width: 100%; border-collapse: collapse; }
 .sec-plan { margin: 0; padding-left: 18px; line-height: 1.65; }
 .sec-lgpd-info { background: #fffbea; border-color: #f3e7a8; line-height: 1.55; }
 @media (max-width: 700px) { .sec-hero { flex-wrap: wrap; } }
+.privacy-h { display: block; margin-top: 4px; font-size: 15.5px; }
