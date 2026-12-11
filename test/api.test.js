@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 
+process.env.RATE_LIMIT = 'off';
 process.env.DATA_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'gika-test-'));
 const { openDb, closeDb } = await import('../server/db.js');
 const { seed } = await import('../server/seed.js');
@@ -899,4 +900,42 @@ test('LGPD: solicitação do titular com prazo, política pública e incidentes'
   const inc = await admin('POST', '/data/security_incidents', { title: 'Notebook perdido', detected_at: '2027-02-02T10:00', kind: 'perda', severity: 'alta', status: 'aberto' });
   assert.equal(inc.status, 201);
   assert.equal((await admin('GET', '/security/overview')).body.checks.find((c) => c.key === 'incidents')?.ok, false);
+});
+
+test('Publicação: headers de segurança, limite de requisições, armadilha anti-robô e webhook assinado', async () => {
+  const res = await fetch(base + '/health');
+  const h = (n) => res.headers.get(n) || '';
+  assert.match(h('content-security-policy'), /default-src 'self'/);
+  assert.match(h('content-security-policy'), /object-src 'none'/);
+  assert.match(h('content-security-policy'), /frame-ancestors 'self'/);
+  assert.match(h('strict-transport-security'), /max-age=63072000/);
+  assert.equal(h('x-content-type-options'), 'nosniff');
+  assert.match(h('permissions-policy'), /camera=\(\)/);
+  assert.equal(h('cache-control'), 'no-store');
+  assert.equal(h('x-powered-by'), '');
+  assert.match(h('x-robots-tag'), /noindex/);
+  // Webhook sem assinatura é recusado.
+  const wh = await fetch(base + '/whatsapp/webhook', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ entry: [] }) });
+  assert.equal(wh.status, 401);
+  // Corpo grande demais em rota pública.
+  const big = await fetch(base + '/auth/login', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'gika' }, body: JSON.stringify({ email: 'a@b.com', password: 'x'.repeat(200_000) }) });
+  assert.equal(big.status, 413);
+  // Limite de requisições: o formulário público para de aceitar após 8 envios.
+  process.env.RATE_LIMIT = 'on';
+  try {
+    const codes = [];
+    for (let i = 0; i < 10; i++) codes.push((await client()('POST', '/public/ficha/token-inexistente', { answers: {}, consent: true })).status);
+    assert.ok(codes.slice(0, 8).every((c) => c === 404));
+    assert.equal(codes[9], 429);
+  } finally {
+    process.env.RATE_LIMIT = 'off';
+  }
+  // Armadilha: robô que preenche o campo invisível recebe "ok" mas nada é gravado.
+  const st = (await admin('POST', '/data/students', { full_name: 'Aluna Robo', category: 'presencial', status: 'ativo' })).body;
+  const link = (await admin('POST', '/protocol-links', { student_id: st.id, kind: 'anamnese' })).body;
+  const token = link.path.split('/ficha/')[1];
+  const bot = await client()('POST', `/public/ficha/${token}`, { answers: { nome: 'x' }, consent: true, website: 'http://spam' });
+  assert.equal(bot.status, 201);
+  const prot = (await admin('GET', `/data/protocols?student_id=${st.id}`)).body;
+  assert.equal((prot.rows || prot).length, 0);
 });

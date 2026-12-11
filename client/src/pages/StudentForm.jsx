@@ -13,6 +13,7 @@ export default function StudentForm() {
   const [busy, setBusy] = useState(false);
   const [sent, setSent] = useState(false);
   const [consent, setConsent] = useState(false);
+  const [hp, setHp] = useState('');
   useEffect(() => {
     api(`/public/ficha/${encodeURIComponent(token)}`)
       .then((r) => { setInfo(r); setA(r.prefill || {}); })
@@ -24,7 +25,7 @@ export default function StudentForm() {
     setError('');
     setBusy(true);
     try {
-      await api(`/public/ficha/${encodeURIComponent(token)}`, { method: 'POST', body: { answers: a, consent } });
+      await api(`/public/ficha/${encodeURIComponent(token)}`, { method: 'POST', body: { answers: a, consent, website: hp } });
       setSent(true);
       window.scrollTo(0, 0);
     } catch (err) {
@@ -87,6 +88,8 @@ export default function StudentForm() {
               </div>
             ))}
             {error && <div className="alert error">{error}</div>}
+            {/* armadilha para robôs: invisível para pessoas */}
+            <input type="text" name="website" tabIndex={-1} autoComplete="off" aria-hidden="true" value={hp} onChange={(e) => setHp(e.target.value)} style={{ position: 'absolute', left: '-9999px', width: 1, height: 1, opacity: 0 }} />
             <label className="sf-consent">
               <input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} />
               <span>Concordo que {info.business || 'a treinadora'} use estas informações, incluindo dados de saúde, somente para montar e acompanhar o meu treino, conforme a <a href="/privacidade" target="_blank" rel="noreferrer">Política de privacidade</a>. Posso pedir acesso, correção ou exclusão quando quiser.</span>

@@ -121,6 +121,8 @@ formPublicRoutes.post('/:token', (req, res) => {
   if (l.used_at && !REUSABLE[l.kind]) throw new HttpError(409, 'Esta ficha já foi enviada. Obrigado!');
   if (REUSABLE[l.kind] && l.used_at && Date.now() - new Date(l.used_at.replace(' ', 'T') + 'Z').getTime() < 6 * 3600e3) throw new HttpError(409, 'Você já enviou o check-in agora há pouco. Obrigada!');
   if (isExpired(l)) throw new HttpError(410, 'Este link expirou. Peça um novo link para a sua treinadora.');
+  // Campo invisível para pessoas: se vier preenchido, é robô. Responde como sucesso e não grava nada.
+  if (req.body?.website) return res.status(201).json({ ok: true });
   const def = PROTOCOLS[l.kind];
   // LGPD (art. 11, I): dados de saúde só com consentimento específico e destacado, registrado com data, IP e versão da política.
   if (req.body?.consent !== true) throw new HttpError(400, 'Para enviar, marque que você concorda com o uso dos seus dados de saúde para o acompanhamento do treino.');

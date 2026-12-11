@@ -153,7 +153,7 @@ export function IntegrationsSetup({ status, onSaved, isAdmin }) {
         </ol>
         <label>ID do número de telefone<input value={w.phoneId} onChange={(x) => setW({ ...w, phoneId: x.target.value })} placeholder="ex.: 109876543210987" /></label>
         <label>Token de acesso permanente<input type="password" autoComplete="off" value={w.token} onChange={(x) => setW({ ...w, token: x.target.value })} placeholder={status.whatsapp.connected ? '•••••• (salvo — cole outro para trocar)' : 'EAAG…'} /></label>
-        <label>Chave secreta do app (recomendado)<input type="password" autoComplete="off" value={w.appSecret} onChange={(x) => setW({ ...w, appSecret: x.target.value })} placeholder={status.whatsapp.hasAppSecret ? '•••••• (salva)' : 'Configurações do app → Básico → Chave secreta'} /></label>
+        <label>Chave secreta do app (obrigatória para receber mensagens)<input type="password" autoComplete="off" value={w.appSecret} onChange={(x) => setW({ ...w, appSecret: x.target.value })} placeholder={status.whatsapp.hasAppSecret ? '•••••• (salva)' : 'Configurações do app → Básico → Chave secreta'} /></label>
         <label>Número exibido (opcional)<input value={w.displayPhone} onChange={(x) => setW({ ...w, displayPhone: x.target.value })} placeholder="(11) 99999-9999" /></label>
         <label className="row" style={{ gap: 8, alignItems: 'center', fontWeight: 400 }}>
           <input type="checkbox" style={{ width: 'auto' }} checked={w.autoLead} onChange={(x) => setW({ ...w, autoLead: x.target.checked })} />
@@ -166,6 +166,7 @@ export function IntegrationsSetup({ status, onSaved, isAdmin }) {
         {status.whatsapp.verifyToken && (
           <div className="stack" style={{ gap: 4 }}>
             <div className="small"><strong>Webhook</strong> (para receber mensagens)</div>
+            {!status.whatsapp.hasAppSecret && <div className="alert danger small">Falta a <strong>chave secreta do app</strong>. Sem ela o sistema recusa as mensagens recebidas, porque não consegue provar que vieram da Meta.</div>}
             <div className="row"><input readOnly value={status.webhookUrl} style={{ flex: 1 }} /><button className="btn sm" onClick={() => copy(status.webhookUrl)}>Copiar URL</button></div>
             <div className="row"><input readOnly value={status.whatsapp.verifyToken} style={{ flex: 1 }} /><button className="btn sm" onClick={() => copy(status.whatsapp.verifyToken)}>Copiar código</button></div>
           </div>

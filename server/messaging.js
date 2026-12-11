@@ -174,7 +174,7 @@ export function verifyWebhook(query) {
 }
 export function validSignature(rawBody, header) {
   const { whatsapp: w } = readConfig();
-  if (!w.appSecret) return !!w.token; // sem "chave secreta do app" configurada, aceita (recomendado configurar)
+  if (!w.appSecret) return false; // sem a "chave secreta do app" não há como provar que veio da Meta: recusa
   if (!rawBody || !header?.startsWith('sha256=')) return false;
   const expected = crypto.createHmac('sha256', w.appSecret).update(rawBody).digest('hex');
   const got = header.slice(7);

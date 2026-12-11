@@ -32,7 +32,8 @@ export function validate(entityName, body, { partial = false, includeSystem = fa
     const present = Object.prototype.hasOwnProperty.call(body, f.name);
     if (partial && !present) continue;
     let v = body[f.name];
-    if (typeof v === 'string') v = v.trim();
+    // remove caracteres de controle invisíveis (mantém quebra de linha e tabulação)
+    if (typeof v === 'string') v = v.replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, '').trim();
     if (v === '' || v === undefined) v = null;
 
     if (v === null && !present && !partial && f.default !== undefined) {
