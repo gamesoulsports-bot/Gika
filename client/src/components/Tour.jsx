@@ -249,6 +249,7 @@ function TourCard({ style, step, index, total, onBack, onNext, onClose, searchin
 /** Páginas apresentadas no tour de cada empresa: [endereço, título, explicação, botão/aba para apontar]. */
 export const COMPANY_TOURS = {
   grupo: [
+    ['/cultura?empresa=grupo', 'Cultura & Pessoas', 'Propósito, valores e o jeito de trabalhar do grupo. Sua primeira tarefa começa aqui: leia com calma e anote as dúvidas.'],
     ['/', 'CEO 360', 'Visão geral do grupo: contas em atraso, tarefas do dia, compromissos e o resultado de cada empresa. Comece o dia por aqui.'],
     ['/agenda', 'Agenda', 'Todos os compromissos: aulas, avaliações, reuniões e lembretes. Confira a agenda do dia logo cedo.'],
     ['/tarefas?empresa=grupo', 'Checklists', 'Rotinas diárias, semanais e mensais. Marque cada item conforme fizer — os diários reiniciam sozinhos no dia seguinte.'],
@@ -258,7 +259,9 @@ export const COMPANY_TOURS = {
     ['/documentacao', 'Documentação e Links', 'Contratos, modelos e links importantes de todas as empresas.'],
   ],
   gika: [
+    ['/cultura?empresa=gika', 'Cultura & Pessoas', 'Propósito, valores e o jeito de trabalhar da Gika Treinadora. Sua primeira tarefa começa aqui: leia com calma e anote as dúvidas.'],
     ['/gika', 'Dashboard Gika', 'Primeira tela do dia na Gika: mensalidades vencidas, treinos vencendo e alunos que precisam de atenção.'],
+    ['/agenda', 'Agenda', 'Aulas, avaliações, check-ins e compromissos. Confira a agenda do dia logo cedo e confirme as aulas presenciais.'],
     ['/crm', 'CRM e Comercial', 'Funil de vendas: cada contato interessado vira um lead. Arraste o cartão para a etapa certa e sempre registre a próxima ação.', 'Novo lead'],
     ['/alunos', 'Alunos', 'Cadastro e ficha completa de cada aluno: dados, avaliações, treinos, evolução e pagamentos.', 'Novo aluno'],
     ['/programas', 'Programas e Serviços', 'Os programas vendidos, com valores e o que está incluído em cada um.'],
@@ -266,10 +269,11 @@ export const COMPANY_TOURS = {
     ['/consultoria', 'Consultoria Online', 'Etapa de cada aluno online: onboarding, anamnese, avaliação, treino e check-ins semanais.'],
     ['/comunicacao', 'Comunicação', 'WhatsApp, e-mail e os modelos de mensagem (boas-vindas, check-in, renovação).'],
     ['/financeiro?empresa=gika', 'Financeiro Gika', 'Mensalidades e contas da Gika. Cobre as vencidas e dê baixa nas pagas.'],
-    ['/tarefas?empresa=gika', 'Checklists', 'Rotina diária e semanal da Gika. Marque cada item conforme fizer.'],
+    ['/tarefas?empresa=gika', 'Checklists Gika', 'Rotina diária e semanal da Gika. Marque cada item conforme fizer.'],
     ['/indicadores', 'Indicadores e Relatórios', 'Números da operação: alunos, conversão, receita e relatórios em PDF.'],
   ],
   gfit: [
+    ['/cultura?empresa=gfit', 'Cultura & Pessoas', 'Propósito, valores e o jeito de trabalhar do GFIT Trainer. Sua primeira tarefa começa aqui: leia com calma e anote as dúvidas.'],
     ['/gfit', 'Painel GFIT', 'Visão do GFIT Trainer: assinantes, MRR, testes grátis em andamento e cancelamentos.'],
     ['/gfit-comercial', 'Comercial (funil)', 'Funil dos treinadores interessados. Arraste o cartão conforme a negociação avança.', 'Novo lead'],
     ['/gfit-assinantes', 'Assinantes', 'Todos os treinadores assinantes, com plano, situação e vencimento.', 'Novo assinante'],
@@ -279,6 +283,7 @@ export const COMPANY_TOURS = {
     ['/tarefas?empresa=gfit', 'Checklists GFIT', 'Rotina diária e semanal do GFIT. Marque cada item conforme fizer.'],
   ],
   gamesoul: [
+    ['/cultura?empresa=gamesoul', 'Cultura & Pessoas', 'Propósito, valores e o jeito de trabalhar da Game Soul Sports. Sua primeira tarefa começa aqui: leia com calma e anote as dúvidas.'],
     ['/gamesoul', 'Painel Game Soul', 'Visão da loja: vendas, pedidos a despachar e produtos com estoque baixo.'],
     ['/gamesoul-pedidos', 'Pedidos', 'Todo pedido de qualquer canal é registrado aqui. Atualize a situação: pago → enviado → entregue.', 'Novo pedido'],
     ['/gamesoul-produtos', 'Produtos e estoque', 'Produtos, preços e estoque. O estoque precisa bater com o físico.'],

@@ -64,7 +64,7 @@ export const MODULES = [
 /** Atalhos dentro de cada seção do menu para telas do Escritório já filtradas pela empresa. */
 export const MENU_SHORTCUTS = {
   escritorio: [['comunicacao', 'WhatsApp e e-mail', '/comunicacao']],
-  gika: [['financeiro', 'Financeiro Gika', '/financeiro?empresa=gika'], ['marketing', 'Marketing Gika', '/marketing?empresa=gika'], ['onboarding', 'Onboarding Gika', '/onboarding?empresa=gika']],
+  gika: [['financeiro', 'Financeiro Gika', '/financeiro?empresa=gika'], ['marketing', 'Marketing Gika', '/marketing?empresa=gika'], ['tarefas', 'Checklists Gika', '/tarefas?empresa=gika'], ['onboarding', 'Onboarding Gika', '/onboarding?empresa=gika']],
   gfit: [['financeiro', 'Financeiro GFIT', '/financeiro?empresa=gfit'], ['marketing', 'Marketing GFIT', '/marketing?empresa=gfit'], ['tarefas', 'Checklists GFIT', '/tarefas?empresa=gfit'], ['onboarding', 'Onboarding GFIT', '/onboarding?empresa=gfit']],
   gamesoul: [['financeiro', 'Financeiro Game Soul', '/financeiro?empresa=gamesoul'], ['marketing', 'Marketing Game Soul', '/marketing?empresa=gamesoul'], ['tarefas', 'Checklists Game Soul', '/tarefas?empresa=gamesoul'], ['onboarding', 'Onboarding Game Soul', '/onboarding?empresa=gamesoul']],
 };
