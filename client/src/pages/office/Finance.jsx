@@ -427,6 +427,105 @@ function Plans() {
   );
 }
 
+/** Pessoal: dívidas e empréstimos, com plano de ação e sem data limite obrigatória. */
+const DEBT_KIND = Object.fromEntries(ENTITIES.debts.fields.find((f) => f.name === 'kind').options);
+const PRIO = { alta: ['Alta', 'danger'], media: ['Média', 'warn'], baixa: ['Baixa', ''] };
+function Debts() {
+  const { user } = useAuth();
+  const toast = useToast();
+  const [editing, setEditing] = useState(null);
+  const [showDone, setShowDone] = useState(false);
+  const state = useLoad(() => data.list('debts', { business: 'pessoal', limit: 500 }), []);
+  const canEdit = can(user, 'financeiro', 'editar');
+  const pay = async (d) => {
+    const left = round2((d.total || 0) - (d.paid_amount || 0));
+    const v = window.prompt(`Quanto você pagou de "${d.title}"? (falta ${money(left)})`, d.monthly ? String(Math.min(d.monthly, left)).replace('.', ',') : '');
+    if (v == null) return;
+    const val = round2(Number(String(v).replace(/\./g, '').replace(',', '.')));
+    if (!(val > 0)) return toast('Informe um valor maior que zero.', 'error');
+    try {
+      const paidAmount = round2((d.paid_amount || 0) + val);
+      await data.update('debts', d.id, { paid_amount: paidAmount, status: paidAmount >= (d.total || 0) ? 'quitada' : d.status });
+      await data.create('finance_entries', { business: 'pessoal', kind: 'despesa', description: `Pagamento: ${d.title}`, category: 'outros', amount: val, due_date: todayStr(), paid: true, paid_date: todayStr(), recurring: false });
+      toast(paidAmount >= (d.total || 0) ? `🎉 "${d.title}" quitada!` : `Pagamento de ${money(val)} registrado.`);
+      state.reload();
+    } catch (e) { toast(e.message, 'error'); }
+  };
+  return (
+    <Loading state={state}>
+      {(rows) => {
+        const open = rows.filter((d) => d.status !== 'quitada');
+        const done = rows.filter((d) => d.status === 'quitada');
+        const total = round2(open.reduce((a, d) => a + (d.total || 0), 0));
+        const pago = round2(open.reduce((a, d) => a + (d.paid_amount || 0), 0));
+        const falta = round2(total - pago);
+        const mensal = round2(open.reduce((a, d) => a + (d.monthly || 0), 0));
+        const list = showDone ? done : open;
+        return (
+          <div className="stack" style={{ gap: 16 }}>
+            <div className="kpi-row">
+              <Kpi label="Falta pagar" value={money(falta)} tone={falta > 0 ? 'danger' : ''} sub={`${open.length} dívida(s) em aberto`} />
+              <Kpi label="Já pago" value={money(pago)} sub={total ? `${Math.round((pago / total) * 100)}% do total` : '—'} />
+              <Kpi label="Total das dívidas" value={money(total)} />
+              <Kpi label="Pagando por mês" value={money(mensal)} sub={mensal && falta ? `~${Math.ceil(falta / mensal)} mês(es) para quitar tudo` : 'defina em cada dívida'} />
+            </div>
+            <div className="card">
+              <div className="spread" style={{ flexWrap: 'wrap', gap: 8 }}>
+                <h2 style={{ margin: 0 }}>Dívidas e empréstimos</h2>
+                <div className="row" style={{ gap: 8 }}>
+                  <div className="seg">
+                    <button className={!showDone ? 'on' : ''} onClick={() => setShowDone(false)}>Em aberto ({open.length})</button>
+                    <button className={showDone ? 'on' : ''} onClick={() => setShowDone(true)}>Quitadas ({done.length})</button>
+                  </div>
+                  {can(user, 'financeiro', 'cadastrar') && <button className="btn primary" onClick={() => setEditing({ business: 'pessoal', status: 'aberta', priority: 'media', kind: 'emprestimo', paid_amount: 0 })}>＋ Nova dívida</button>}
+                </div>
+              </div>
+              <p className="muted small" style={{ margin: '6px 0 12px' }}>Anote o que deve, para quem e como pretende pagar. A data para quitar é opcional. Em <strong>＋ Pagamento</strong>, o valor é descontado da dívida e entra como despesa paga nos lançamentos do Pessoal.</p>
+              {!list.length ? <div className="empty">{showDone ? 'Nenhuma dívida quitada ainda.' : 'Nenhuma dívida em aberto. 🎉'}</div> : (
+                <div className="debt-list">
+                  {list.map((d) => {
+                    const left = round2((d.total || 0) - (d.paid_amount || 0));
+                    const pct = d.total ? Math.round(((d.paid_amount || 0) / d.total) * 100) : 0;
+                    const months = d.monthly && left > 0 ? Math.ceil(left / d.monthly) : null;
+                    const late = d.target_date && d.status !== 'quitada' && d.target_date < todayStr();
+                    return (
+                      <div key={d.id} className={`debt-card ${d.status === 'quitada' ? 'done' : ''}`}>
+                        <div className="spread" style={{ alignItems: 'flex-start', gap: 10 }}>
+                          <div style={{ minWidth: 0 }}>
+                            <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
+                              <strong>{d.title}</strong>
+                              <span className="badge">{DEBT_KIND[d.kind] || 'Outros'}</span>
+                              {d.status !== 'quitada' && PRIO[d.priority] && <span className={`badge ${PRIO[d.priority][1]}`}>Prioridade {PRIO[d.priority][0].toLowerCase()}</span>}
+                              {d.status === 'quitada' && <span className="badge ok">✓ Quitada</span>}
+                            </div>
+                            <div className="small muted">{d.creditor ? `Com: ${d.creditor} · ` : ''}{d.target_date ? <span className={late ? 'money-neg' : ''}>Quitar até {br(d.target_date)}{late ? ' (passou da data)' : ''}</span> : 'Sem data limite'}{months ? ` · no ritmo de ${money(d.monthly)}/mês: ~${months} mês(es)` : ''}</div>
+                          </div>
+                          <div style={{ textAlign: 'right', flexShrink: 0 }}>
+                            <div className="small muted">falta</div>
+                            <strong className={left > 0 ? 'money-neg' : 'money-pos'} style={{ fontSize: 18 }}>{money(Math.max(0, left))}</strong>
+                          </div>
+                        </div>
+                        <div style={{ margin: '8px 0 4px' }}><Progress value={pct} /></div>
+                        <div className="small muted">Pago {money(d.paid_amount || 0)} de {money(d.total || 0)} ({pct}%)</div>
+                        {d.plan && <div className="debt-plan"><strong>Plano de ação:</strong> {d.plan}</div>}
+                        <div className="row" style={{ gap: 6, marginTop: 10, justifyContent: 'flex-end' }}>
+                          {d.status !== 'quitada' && canEdit && <button className="btn sm primary" onClick={() => pay(d)}>＋ Pagamento</button>}
+                          {canEdit && <button className="btn sm" onClick={() => setEditing(d)}>✎ Editar</button>}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+            {editing && <EntityForm entity="debts" initial={editing} fixed={{ business: 'pessoal' }} title={editing.id ? 'Editar dívida' : 'Nova dívida / empréstimo'} onClose={() => setEditing(null)} onSaved={() => { setEditing(null); state.reload(); }} onDeleted={() => { setEditing(null); state.reload(); }} />}
+          </div>
+        );
+      }}
+    </Loading>
+  );
+}
+
 export default function Finance() {
   const { user } = useAuth();
   const [business, setBusiness] = useBusiness();
@@ -453,11 +552,12 @@ export default function Finance() {
         )}
       </PageHead>
       <BusinessTabs value={business} onChange={setBusiness} />
-      <Tabs tabs={[['resumo', 'Resumo do mês'], ['lancamentos', 'Lançamentos'], ['anual', 'Visão do ano'], ...(can(user, 'programas') && business === 'gika' ? [['planos', 'Planos e preços']] : []), ['anotacoes', 'Anotações']]} value={tab} onChange={setTab} />
+      <Tabs tabs={[['resumo', 'Resumo do mês'], ['lancamentos', 'Lançamentos'], ['anual', 'Visão do ano'], ...(can(user, 'programas') && business === 'gika' ? [['planos', 'Planos e preços']] : []), ...(business === 'pessoal' ? [['dividas', 'Dívidas e empréstimos']] : []), ['anotacoes', 'Anotações']]} value={tab} onChange={setTab} />
       {tab === 'planos' && business === 'gika' && <Plans />}
       {tab === 'resumo' && <Summary month={month} business={business} rk={rk} />}
       {tab === 'anual' && <Annual year={year} business={business} rk={rk} />}
       {tab === 'lancamentos' && <Ledger month={month} business={business} rk={rk} />}
+      {tab === 'dividas' && business === 'pessoal' && <Debts />}
       {tab === 'anotacoes' && <NotesBoard business={business} areas={['financeiro']} title="Anotações financeiras" />}
     </div>
   );

@@ -599,6 +599,23 @@ export const ENTITIES = {
       { name: 'notes', label: 'Observações', type: 'textarea' },
     ],
   },
+  debts: {
+    label: 'Dívida / empréstimo', plural: 'Dívidas e empréstimos', module: 'financeiro', title: 'title', order: "CASE status WHEN 'aberta' THEN 0 ELSE 1 END, CASE priority WHEN 'alta' THEN 0 WHEN 'media' THEN 1 ELSE 2 END, target_date IS NULL, target_date",
+    fields: [
+      BUSINESS('pessoal'),
+      { name: 'title', label: 'O que é', type: 'text', required: true, list: true },
+      { name: 'creditor', label: 'Com quem (credor)', type: 'text', list: true },
+      { name: 'kind', label: 'Tipo', type: 'select', options: [['emprestimo', 'Empréstimo'], ['cartao', 'Cartão de crédito'], ['financiamento', 'Financiamento'], ['pessoa', 'Pessoa / família'], ['conta', 'Conta atrasada'], ['outros', 'Outros']], default: 'emprestimo', list: true, filter: true },
+      { name: 'total', label: 'Valor total da dívida (R$)', type: 'number', required: true, min: 0, list: true },
+      { name: 'paid_amount', label: 'Já pago (R$)', type: 'number', min: 0, default: 0, list: true },
+      { name: 'monthly', label: 'Quanto consigo pagar por mês (R$)', type: 'number', min: 0 },
+      { name: 'target_date', label: 'Quero quitar até (opcional, sem data limite se vazio)', type: 'date', list: true },
+      { name: 'priority', label: 'Prioridade', type: 'select', options: [['alta', 'Alta'], ['media', 'Média'], ['baixa', 'Baixa']], default: 'media', list: true },
+      { name: 'status', label: 'Situação', type: 'select', options: [['aberta', 'Em aberto'], ['quitada', 'Quitada']], default: 'aberta', required: true, list: true, filter: true },
+      { name: 'plan', label: 'Plano de ação (como vou pagar)', type: 'textarea' },
+      { name: 'notes', label: 'Observações', type: 'textarea' },
+    ],
+  },
   goals: {
     label: 'Meta', plural: 'Metas e planejamento', module: 'estrategia', title: 'title', order: "CASE horizon WHEN 'semana' THEN 0 WHEN 'mes' THEN 1 WHEN 'trimestre' THEN 2 WHEN 'semestre' THEN 3 ELSE 4 END, due_date",
     fields: [

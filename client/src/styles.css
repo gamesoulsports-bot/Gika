@@ -886,3 +886,8 @@ table.table { width: 100%; border-collapse: collapse; }
 .icon-actions { gap: 6px; flex-wrap: nowrap; justify-content: flex-end; }
 .icon-actions .icon-btn { width: 34px; height: 32px; padding: 0; display: inline-flex; align-items: center; justify-content: center; font-size: 15px; line-height: 1; }
 .icon-actions .icon-btn-gap { width: 34px; flex-shrink: 0; }
+.debt-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 12px; }
+.debt-card { border: 1px solid var(--border); border-radius: 12px; padding: 14px; background: var(--surface); }
+.debt-card.done { opacity: 0.75; }
+.debt-plan { margin-top: 8px; padding: 8px 10px; border-radius: 8px; background: var(--brand-soft, #fff8d6); font-size: 13px; white-space: pre-wrap; }
+.debt-card > .spread { flex-wrap: nowrap; }
