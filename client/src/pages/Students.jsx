@@ -12,6 +12,7 @@ const waLink = (phone) => {
   return d.length >= 8 ? `https://wa.me/${d.length <= 11 ? '55' + d : d}` : null;
 };
 const STATUS_TONE = { ativo: 'ok', pausado: 'warn', cancelado: 'danger', inativo: '', arquivado: '' };
+const FLAG_LABEL = { atrasado: 'Pagamento atrasado', vencendo: 'Contrato vencendo', sem_programa: 'Sem programa', sem_telefone: 'Sem telefone' };
 const STATUS_CHIPS = [['ativo', 'Ativos'], ['pausado', 'Pausados'], ['cancelado', 'Cancelados'], ['inativo', 'Inativos'], ['todos', 'Todos'], ['arquivado', 'Arquivados']];
 
 const COLS = [
@@ -76,7 +77,7 @@ export default function Students() {
           return (
             <div className="stack">
               <div className="kpi-row">
-                <Kpi label="Alunos ativos" value={ativos.length} sub={CATEGORIES.map(([k, l]) => `${ativos.filter((r) => r.category === k).length} ${l.split(' ')[0].toLowerCase()}`).join(' · ')} onClick={() => { setStatus('ativo'); setCat(''); setFlag(''); }} />
+                <Kpi label="Alunos ativos" value={ativos.length} sub={CATEGORIES.map(([k, l]) => [ativos.filter((r) => r.category === k).length, l.split(' ')[0].toLowerCase()]).filter(([n]) => n).map(([n, l]) => `${n} ${l}`).join(' · ')} onClick={() => { setStatus('ativo'); setCat(''); setFlag(''); }} />
                 <Kpi label="Mensalidades (ativos)" value={money(mrr)} sub={ativos.length ? `média ${money(mrr / ativos.length)}` : null} />
                 <Kpi label="Pagamento atrasado" value={late.length} tone={late.length ? 'danger' : ''} sub={late.length ? money(late.reduce((s, r) => s + (Number(r.monthly_fee) || 0), 0)) : 'tudo em dia'} onClick={() => { setStatus('ativo'); setFlag('atrasado'); }} />
                 <Kpi label="Contratos vencendo (30 dias)" value={ending.length} tone={ending.length ? 'warn' : ''} onClick={() => { setStatus('ativo'); setFlag('vencendo'); }} />
@@ -86,25 +87,26 @@ export default function Students() {
               <div className="card flush">
                 <div className="st-toolbar">
                   <input className="st-search" placeholder="Buscar por nome, telefone ou programa…" value={q} onChange={(e) => setQ(e.target.value)} />
+                  <select className="st-select" value={status} onChange={(e) => setStatus(e.target.value)} title="Situação">
+                    {STATUS_CHIPS.map(([k, l]) => <option key={k} value={k}>{l} ({countStatus(k)})</option>)}
+                  </select>
+                  <select className="st-select" value={cat} onChange={(e) => setCat(e.target.value)} title="Tipo">
+                    <option value="">Todos os tipos</option>
+                    {CATEGORIES.map(([k, l]) => <option key={k} value={k}>{l} ({base.filter((r) => r.category === k).length})</option>)}
+                  </select>
                   <div className="row" style={{ gap: 6, marginLeft: 'auto' }}>
                     <SheetTools entity="students" query={status === 'todos' ? { exclude_status: 'arquivado' } : { status }} onImported={() => setRk((x) => x + 1)} />
                     <button className="btn primary" onClick={() => setCreating(true)}>+ Novo aluno</button>
                   </div>
                 </div>
-                <div className="st-filters">
-                  <div className="row" style={{ gap: 6 }}>
-                    {STATUS_CHIPS.map(([k, l]) => <button key={k} className={`chip ${status === k ? 'on' : ''}`} onClick={() => setStatus(k)}>{l} ({countStatus(k)})</button>)}
+                {flag && (
+                  <div className="st-filters">
+                    <span className="chip on" style={{ cursor: 'default', alignSelf: 'flex-start', width: 'fit-content' }}>
+                      Mostrando só: {FLAG_LABEL[flag]} ({base.filter(flags[flag]).length})
+                      <button className="btn sm ghost" style={{ marginLeft: 6, padding: '0 4px' }} title="Tirar filtro" onClick={() => setFlag('')}>✕</button>
+                    </span>
                   </div>
-                  <div className="row" style={{ gap: 6 }}>
-                    <span className="muted small">Tipo:</span>
-                    <button className={`chip ${!cat ? 'on' : ''}`} onClick={() => setCat('')}>Todos</button>
-                    {CATEGORIES.map(([k, l]) => <button key={k} className={`chip ${cat === k ? 'on' : ''}`} onClick={() => setCat(cat === k ? '' : k)}>{l} ({base.filter((r) => r.category === k).length})</button>)}
-                    <span className="muted small" style={{ marginLeft: 8 }}>Ver só:</span>
-                    {[['atrasado', 'Pagamento atrasado'], ['vencendo', 'Contrato vencendo'], ['sem_programa', 'Sem programa'], ['sem_telefone', 'Sem telefone']].map(([k, l]) => (
-                      <button key={k} className={`chip ${flag === k ? 'on' : ''}`} onClick={() => setFlag(flag === k ? '' : k)}>{l} ({base.filter(flags[k]).length})</button>
-                    ))}
-                  </div>
-                </div>
+                )}
                 <div className="table-wrap">
                   <table className="table st-table">
                     <thead>
