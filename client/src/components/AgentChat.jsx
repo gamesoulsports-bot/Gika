@@ -6,7 +6,7 @@ import { api, brDateTime } from '../api.js';
 import { Modal, useToast } from './ui.jsx';
 import { DraftCard, useMsgStatus } from './Messaging.jsx';
 
-export const TOOL_LABEL = { listar_registros: 'consultando cadastros', resumir_registros: 'calculando totais', criar_tarefa: 'criando tarefa', agendar_compromisso: 'agendando', criar_anotacao: 'salvando anotação', criar_registro: 'registrando', atualizar_registro: 'atualizando', preparar_mensagem: 'escrevendo mensagem', ver_agenda: 'consultando a agenda e o Google Agenda' };
+export const TOOL_LABEL = { listar_registros: 'consultando cadastros', resumir_registros: 'calculando totais', criar_tarefa: 'criando tarefa', agendar_compromisso: 'agendando', criar_anotacao: 'salvando anotação', criar_registro: 'registrando', atualizar_registro: 'atualizando', preparar_mensagem: 'escrevendo mensagem', ver_agenda: 'consultando a agenda e o Google Agenda', excluir_registro: 'excluindo' };
 
 // Markdown simples e seguro (sem HTML): títulos, listas, negrito.
 function inline(text) {
@@ -112,6 +112,29 @@ function speak(text, onEnd) {
 }
 
 /** Conversa com o agente de IA da sala. */
+// Itens que o agente apagou nesta resposta, com botão para desfazer cada um.
+function DeletedCard({ items, onRestored }) {
+  const [back, setBack] = useState({});
+  const undo = async (it) => {
+    try {
+      await api(`/agentes/lixeira/${it.trash_id}/desfazer`, { method: 'POST' });
+      setBack((b) => ({ ...b, [it.trash_id]: true }));
+      toast(`Restaurado: ${it.kind} "${it.title}".`);
+      onRestored?.();
+    } catch (e) { toast(e.message, 'error'); }
+  };
+  return (
+    <div className="ag-deleted">
+      {items.map((it) => (
+        <div key={it.trash_id} className="ag-deleted-row">
+          <span>{back[it.trash_id] ? '↩' : '🗑'} <span className="muted small">{it.kind}:</span> <span style={back[it.trash_id] ? undefined : { textDecoration: 'line-through' }}>{it.title}</span></span>
+          {back[it.trash_id] ? <span className="muted small">restaurado</span> : <button className="btn sm" onClick={() => undo(it)}>↩ Desfazer</button>}
+        </div>
+      ))}
+    </div>
+  );
+}
+
 export function RoomChat({ agent, ai, onChanged }) {
   const toast = useToast();
   const nav = useNavigate();
@@ -194,9 +217,10 @@ export function RoomChat({ agent, ai, onChanged }) {
           setChatId(d.chatId);
           setMsgs((m) => {
             if ((byVoice || voiceReply) && d.text) { const idx = m.length; if (speak(d.text, () => setSpeaking((x) => (x === idx ? null : x)))) setSpeaking(idx); }
-            return [...m, { role: 'assistant', text: d.text, tools: [...tools], drafts: d.drafts }];
+            return [...m, { role: 'assistant', text: d.text, tools: [...tools], drafts: d.drafts, deleted: d.deleted }];
           });
           if (d.created?.length) toast(`Criado: ${d.created.map((c) => `${c.kind} "${c.title}"`).join(', ')}.`);
+          if (d.deleted?.length) toast(`Excluído: ${d.deleted.map((c) => `${c.kind} "${c.title}"`).join(', ')}. Dá para desfazer na conversa.`);
         }
         if (ev === 'error') throw new Error(d.message);
       });
@@ -234,6 +258,7 @@ export function RoomChat({ agent, ai, onChanged }) {
             {m.role === 'assistant' ? <Rich text={m.text} /> : <div className="pre">{m.text}</div>}
             {m.role === 'assistant' && <button className={`msg-say ${speaking === i ? 'on' : ''}`} onClick={() => say(i, m.text)} title={speaking === i ? 'Parar' : 'Ouvir a resposta'}>{speaking === i ? '⏹ Parar' : '🔊 Ouvir'}</button>}
             {m.drafts?.map((dr, j) => <DraftCard key={j} draft={dr} connected={ms.data} />)}
+            {m.deleted?.length > 0 && <DeletedCard items={m.deleted} onRestored={onChanged} />}
             {m.tools?.length > 0 && <div className="small muted" style={{ marginTop: 6 }}>Consultou: {m.tools.map((t) => TOOL_LABEL[t] || t).join(', ')}</div>}
             {m.role === 'assistant' && (m.tools?.includes('criar_tarefa') || m.tools?.includes('agendar_compromisso')) && (
               <div className="row" style={{ marginTop: 6 }}>

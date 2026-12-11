@@ -110,6 +110,15 @@ function migrate() {
     );
     CREATE INDEX IF NOT EXISTS idx_agent_messages_chat ON agent_messages(chat_id);
     CREATE INDEX IF NOT EXISTS idx_agent_chats_user ON agent_chats(user_id, agent);
+    CREATE TABLE IF NOT EXISTS agent_trash (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      user_id INTEGER NOT NULL,
+      entity TEXT NOT NULL,
+      row_json TEXT NOT NULL,
+      title TEXT,
+      restored_at TEXT,
+      created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
   `);
   // Usuários: dados do funcionário, nível de acesso, permissões por ação e convite pendente.
   {

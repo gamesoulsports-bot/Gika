@@ -1,6 +1,7 @@
 import express from 'express';
 import { db } from '../db.js';
-import { HttpError, list, create, update } from '../crud.js';
+import { HttpError, list, create, update, remove } from '../crud.js';
+import { audit } from '../db.js';
 import { requireModule, requireRole } from '../auth.js';
 import { AGENTS, agentByKey, aiStatus, setApiKey, runAgent, chatView } from '../agents.js';
 import { ENTITIES } from '../../shared/schema.js';
@@ -70,10 +71,21 @@ r.post('/:agent/ask', async (req, res) => {
     list: (name, q) => list(name, q),
     create: (name, body) => create(name, body, req.user),
     update: (name, id, body) => update(name, id, body, req.user),
+    deleted: [],
+    // Antes de apagar, guarda a linha original na lixeira do agente para dar para desfazer.
+    remove: (name, id) => {
+      const row = db.prepare(`SELECT * FROM ${name} WHERE id = ?`).get(Number(id));
+      if (!row) throw new HttpError(404, 'Registro não encontrado.');
+      const ent = ENTITIES[name];
+      const title = String(row[ent.title] ?? row.title ?? row.name ?? row.description ?? `#${id}`).slice(0, 120);
+      remove(name, Number(id), req.user);
+      const trashId = db.prepare('INSERT INTO agent_trash (user_id, entity, row_json, title) VALUES (?, ?, ?, ?)').run(req.user.id, name, JSON.stringify(row), title).lastInsertRowid;
+      return { trash_id: Number(trashId), id: Number(id), entity: name, kind: ent.label, title };
+    },
   };
   try {
     const out = await runAgent({ agent, user: req.user, chatId, text, ctx, onStep: (tool) => send('step', { tool }) });
-    send('done', { chatId, text: out.text, created: out.created, drafts: out.drafts });
+    send('done', { chatId, text: out.text, created: out.created, drafts: out.drafts, deleted: out.deleted });
   } catch (e) {
     send('error', { chatId, message: e.status ? e.message : 'Erro inesperado ao falar com o agente.' });
     if (!e.status) console.error('Agente', e);
@@ -84,6 +96,29 @@ r.post('/:agent/ask', async (req, res) => {
     if (!db.prepare('SELECT 1 FROM agent_messages WHERE chat_id = ?').get(chatId)) db.prepare('DELETE FROM agent_chats WHERE id = ?').run(chatId);
     res.end();
   }
+});
+
+// Desfazer uma exclusão feita pelo agente: recoloca a linha original (mesmo id).
+r.post('/lixeira/:id/desfazer', (req, res) => {
+  const t = db.prepare('SELECT * FROM agent_trash WHERE id = ? AND user_id = ?').get(Number(req.params.id), req.user.id);
+  if (!t) throw new HttpError(404, 'Item não encontrado na lixeira.');
+  if (t.restored_at) throw new HttpError(409, 'Esse item já foi restaurado.');
+  const ent = ENTITIES[t.entity];
+  if (!ent || !canAccess(req.user, ent.module, 'cadastrar')) throw new HttpError(403, 'Sem permissão para restaurar esse item.');
+  const row = JSON.parse(t.row_json);
+  const cols = new Set(db.prepare(`PRAGMA table_info(${t.entity})`).all().map((c) => c.name));
+  const keys = Object.keys(row).filter((k) => cols.has(k));
+  if (db.prepare(`SELECT 1 FROM ${t.entity} WHERE id = ?`).get(row.id)) throw new HttpError(409, 'Já existe um registro com esse número.');
+  // Referências que não existem mais (ex.: aluno apagado) voltam vazias.
+  for (const f of ent.fields) {
+    if (f.type === 'ref' && row[f.name] != null && !db.prepare(`SELECT 1 FROM ${f.ref} WHERE id = ?`).get(row[f.name])) row[f.name] = null;
+  }
+  db.transaction(() => {
+    db.prepare(`INSERT INTO ${t.entity} (${keys.map((k) => `"${k}"`).join(',')}) VALUES (${keys.map(() => '?').join(',')})`).run(...keys.map((k) => row[k]));
+    db.prepare("UPDATE agent_trash SET restored_at = datetime('now') WHERE id = ?").run(t.id);
+  })();
+  audit({ user: req.user, entity: t.entity, entityId: row.id, action: 'create', summary: `${ent.label} restaurado(a) (exclusão feita pelo agente desfeita)` });
+  res.json({ ok: true, entity: t.entity, id: row.id, title: t.title });
 });
 
 export default r;

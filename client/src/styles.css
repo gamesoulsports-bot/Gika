@@ -956,3 +956,5 @@ table.table { width: 100%; border-collapse: collapse; }
 @media print { .sec-bubble, .sec-panel { display: none !important; } }
 .toast { right: 96px; }
 @media (max-width: 640px) { .toast { right: 12px; bottom: 88px; } }
+.ag-deleted { margin-top: 8px; border: 1px solid var(--border); border-radius: 8px; background: #fff7f7; padding: 6px 8px; display: grid; gap: 4px; }
+.ag-deleted-row { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 13px; }

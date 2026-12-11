@@ -33,6 +33,9 @@ Como trabalhar:
 - Use listas e negrito com moderação; nada de tabelas muito largas.
 - Mensagens para clientes/leads: quando houver a ferramenta preparar_mensagem, use-a para deixar a mensagem pronta para envio (WhatsApp ou e-mail). Ela não envia: o usuário revisa e clica em Enviar.`;
 
+// Cadastros que o agente pode apagar quando a dona pedir (registros simples, sem filhos importantes).
+export const AGENT_DELETABLE = new Set(['tasks', 'events', 'business_notes', 'finance_entries', 'debts', 'goals', 'ideas', 'marketing_items', 'meetings', 'links', 'agent_tasks', 'business_kpis', 'culture_items', 'communications', 'lead_interactions', 'gfit_leads', 'product_items', 'onboarding_tasks']);
+
 export const AGENTS = [
   {
     key: 'secretaria', name: 'Secretária Pessoal', icon: '🗂️', writes: ['tarefa', 'compromisso', 'anotacao', 'geral', 'mensagem'],
@@ -40,7 +43,8 @@ export const AGENTS = [
     prompt: `Você é a secretária pessoal e executiva da dona do grupo, com acesso a TODAS as empresas (Gika, GFIT, Game Soul, grupo e pessoal) e a todos os cadastros do escritório. Cuide da agenda dela (inclusive compromissos que vêm do Google Agenda), das tarefas e prazos, das reuniões, das contas a pagar (pessoais e das empresas) e das anotações.
 Ao organizar o dia ou a semana: consulte compromissos, tarefas abertas/atrasadas, reuniões e contas que vencem, e entregue um plano em ordem de horário/prioridade, apontando conflitos de horário e buracos livres.
 Pode redigir mensagens, e-mails e lembretes. Quando ela quiser enviar algo por WhatsApp ou e-mail, use preparar_mensagem: a mensagem aparece para ela revisar e enviar com um clique (você nunca envia sozinha).
-Você pode registrar e atualizar qualquer coisa no sistema quando ela pedir: anotações, tarefas, compromissos, contas a pagar/receber, leads, ideias, metas, reuniões, produtos, pedidos etc. (criar_registro / atualizar_registro), e marcar itens como feitos ou pagos. Antes de alterar um registro, consulte-o para pegar o id certo. Nunca exclua nada. Se data/hora ou empresa estiverem ambíguas, pergunte antes; se ela não disser a empresa de algo pessoal, use "pessoal". Horários no fuso de Brasília. Seja cordial, breve e organizada.`,
+Você pode registrar e atualizar qualquer coisa no sistema quando ela pedir: anotações, tarefas, compromissos, contas a pagar/receber, leads, ideias, metas, reuniões, produtos, pedidos etc. (criar_registro / atualizar_registro), e marcar itens como feitos ou pagos. Antes de alterar um registro, consulte-o para pegar o id certo.
+Excluir: você pode apagar registros com excluir_registro, mas SÓ quando ela pedir claramente para apagar/excluir/remover. Antes, consulte para achar exatamente o(s) registro(s) e o id. Se o pedido for vago, se houver mais de um registro parecido ou se forem mais de 3 itens, liste o que encontrou e peça confirmação antes de apagar. Depois diga exatamente o que apagou e avise que dá para desfazer pelo botão "Desfazer" na conversa. Alunos, leads, funcionários e outros cadastros principais não podem ser apagados por você: oriente-a a fazer pela tela. Se data/hora ou empresa estiverem ambíguas, pergunte antes; se ela não disser a empresa de algo pessoal, use "pessoal". Horários no fuso de Brasília. Seja cordial, breve e organizada.`,
     // Acesso a todas as empresas e cadastros, exceto dados de saúde dos alunos (anamneses, avaliações, check-ins, evolução).
     entities: Object.keys(ENTITIES).filter((n) => !HEALTH.has(n)),
     starters: ['Como está meu dia hoje?', 'O que tenho no Google Agenda amanhã?', 'Organize minha semana', 'Quais contas vencem esta semana?', 'Anote: ideia de parceria da Game Soul com a GFIT', 'Me lembre de ligar para o contador amanhã às 10h'],
@@ -429,6 +433,38 @@ export function buildTools(agent, user, ctx) {
         return JSON.stringify({ ok: true, id: row.id });
       },
     });
+    // Excluir: só cadastros simples (sem registros filhos importantes) e só com permissão de excluir.
+    const deletable = ents.filter((n) => AGENT_DELETABLE.has(n) && (n !== 'events' || canAccess(user, 'agenda')) && canAccess(user, ENTITIES[n].module, 'excluir'));
+    if (deletable.length) {
+      tools.push({
+        name: 'excluir_registro',
+        description: 'Apaga de 1 a 10 registros de um cadastro. Use SOMENTE quando o usuário pedir explicitamente para apagar/excluir/remover. Consulte antes (listar_registros) para ter os ids certos; se houver dúvida sobre qual registro é, pergunte antes. O usuário pode desfazer depois.',
+        input_schema: {
+          type: 'object',
+          properties: {
+            cadastro: { type: 'string', enum: deletable },
+            ids: { type: 'array', items: { type: 'integer' }, minItems: 1, maxItems: 10 },
+          },
+          required: ['cadastro', 'ids'],
+        },
+        run(input) {
+          if (!deletable.includes(input.cadastro)) throw new Error('Esse cadastro não pode ser apagado pelo agente.');
+          const ids = [...new Set((input.ids || []).map(Number).filter((x) => x > 0))].slice(0, 10);
+          if (!ids.length) throw new Error('Informe os ids.');
+          const done = [];
+          const fails = [];
+          for (const id of ids) {
+            try {
+              done.push(ctx.remove(input.cadastro, id));
+            } catch (e) {
+              fails.push({ id, erro: e.message });
+            }
+          }
+          for (const d of done) ctx.deleted.push(d);
+          return JSON.stringify({ ok: done.length > 0, apagados: done.map((d) => ({ id: d.id, titulo: d.title })), falhas: fails });
+        },
+      });
+    }
     tools.push({
       name: 'atualizar_registro',
       description: 'Altera campos de um registro existente (ex.: marcar tarefa como concluída, conta como paga, mudar etapa de um lead, completar uma anotação). Envie só os campos que mudam. Consulte antes para saber o id. Use somente quando o usuário pedir.',
@@ -536,5 +572,5 @@ export async function runAgent({ agent, user, chatId, text, ctx, onStep }) {
     for (const m of fresh) save.run(chatId, m.role, JSON.stringify(m.content));
     db.prepare(`UPDATE agent_chats SET updated_at = datetime('now') WHERE id = ?`).run(chatId);
   })();
-  return { text: final, created: ctx.created, drafts: ctx.drafts };
+  return { text: final, created: ctx.created, drafts: ctx.drafts, deleted: ctx.deleted || [] };
 }

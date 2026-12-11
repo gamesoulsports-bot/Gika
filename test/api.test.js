@@ -395,6 +395,34 @@ test('Secretária Pessoal: agenda compromisso e salva anotação', async () => {
   await admin('PUT', '/agentes/key', { key: '' });
 });
 
+test('Secretária: apaga quando pedido, só cadastros permitidos, e dá para desfazer', async () => {
+  const agents = await import('../server/agents.js');
+  const t = (await admin('POST', '/data/tasks', { title: 'Tarefa para apagar', business: 'pessoal', status: 'pendente' })).body;
+  let n = 0;
+  agents.setClientFactory(() => ({ beta: { messages: { create: async (req) => {
+    n++;
+    if (n === 1) {
+      const tool = req.tools.find((x) => x.name === 'excluir_registro');
+      assert.ok(tool, 'ferramenta de excluir existe');
+      assert.ok(tool.input_schema.properties.cadastro.enum.includes('tasks'));
+      assert.ok(!tool.input_schema.properties.cadastro.enum.includes('students'), 'alunos não podem ser apagados');
+      return { stop_reason: 'tool_use', content: [{ type: 'tool_use', id: 'x', name: 'excluir_registro', input: { cadastro: 'tasks', ids: [t.id] } }] };
+    }
+    return { stop_reason: 'end_turn', content: [{ type: 'text', text: 'Apaguei.' }] };
+  } } } }));
+  await admin('PUT', '/agentes/key', { key: 'sk-ant-api03-' + 'z'.repeat(40) });
+  const res = await fetch(base + '/agentes/secretaria/ask', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'gika', cookie: admin.cookie() }, body: JSON.stringify({ text: 'Apague a tarefa para apagar' }) });
+  const done = JSON.parse((await res.text()).match(/event: done\ndata: (.*)/)[1]);
+  assert.equal(done.deleted.length, 1);
+  assert.equal(done.deleted[0].title, 'Tarefa para apagar');
+  assert.equal((await admin('GET', `/data/tasks/${t.id}`)).status, 404);
+  const back = await admin('POST', `/agentes/lixeira/${done.deleted[0].trash_id}/desfazer`);
+  assert.equal(back.status, 200);
+  assert.equal((await admin('GET', `/data/tasks/${t.id}`)).body.title, 'Tarefa para apagar');
+  assert.equal((await admin('POST', `/agentes/lixeira/${done.deleted[0].trash_id}/desfazer`)).status, 409);
+  await admin('PUT', '/agentes/key', { key: '' });
+});
+
 test('WhatsApp e e-mail: configuração, envio, webhook e caixa de mensagens', async () => {
   const msg = await import('../server/messaging.js');
   const crypto = await import('node:crypto');
