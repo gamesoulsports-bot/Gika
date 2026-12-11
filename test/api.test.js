@@ -157,6 +157,17 @@ test('financeiro consolida por empresa e gera recorrentes', async () => {
   assert.equal(f.totals.receitas, 5000);
   assert.equal(f.totals.despesas, 300);
   assert.equal(f.byBusiness.find((b) => b.business === 'gfit').resultado, -300);
+  // Grupo / Ecossistema consolidado: soma grupo + empresas, sem o Pessoal.
+  await add({ business: 'grupo', kind: 'despesa', description: 'Contador', amount: 200, due_date: '2026-01-20', recurring: false });
+  await add({ business: 'pessoal', kind: 'despesa', description: 'Aluguel', amount: 1000, due_date: '2026-01-05', recurring: false });
+  const c = (await admin('GET', '/office/finance?month=2026-01&business=grupo&consolidado=1')).body;
+  assert.equal(c.consolidado, true);
+  assert.equal(c.totals.receitas, 5000);
+  assert.equal(c.totals.despesas, 500);
+  assert.equal(c.pagar.total, 500);
+  assert.equal(c.byBusiness.find((b) => b.business === 'gfit').pagar, 300);
+  assert.ok(!c.byBusiness.some((b) => b.business === 'pessoal'));
+  assert.equal((await admin('GET', '/office/finance?month=2026-01&business=grupo')).body.totals.despesas, 200);
   assert.equal((await admin('POST', '/office/finance/recurring', { month: '2026-02' })).body.created, 1);
   assert.equal((await admin('POST', '/office/finance/recurring', { month: '2026-02' })).body.created, 0);
   const ov = (await admin('GET', '/office/overview')).body;

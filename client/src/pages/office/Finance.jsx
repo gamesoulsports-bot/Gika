@@ -70,7 +70,10 @@ function OpenList({ title, kind, block, today, onPaid, onEdit, onDelete, showBiz
 }
 
 function Summary({ month, business, rk }) {
-  const state = useLoad(() => api(`/office/finance?month=${month}${business ? `&business=${business}` : ''}`), [month, business, rk]);
+  // No Grupo / Ecossistema o resumo soma, por padrão, as empresas (Gika + GFIT + Game Soul) e as contas do próprio grupo.
+  const [soGrupo, setSoGrupo] = useState(false);
+  const consolidado = business === 'grupo' && !soGrupo;
+  const state = useLoad(() => api(`/office/finance?month=${month}${business ? `&business=${business}` : ''}${consolidado ? '&consolidado=1' : ''}`), [month, business, rk, consolidado]);
   const toast = useToast();
   const [editing, setEditing] = useState(null);
   const run = (p) => p.then(state.reload).catch((e) => toast(e.message, 'error'));
@@ -87,9 +90,16 @@ function Summary({ month, business, rk }) {
         const previsto = round2(t.recebido - t.pago + d.receber.total - d.pagar.total);
         const recPct = t.receitas ? Math.round((t.recebido / t.receitas) * 100) : 0;
         const pagPct = t.despesas ? Math.round((t.pago / t.despesas) * 100) : 0;
-        const showBiz = !business;
+        const showBiz = !business || d.consolidado;
         return (
         <div className="stack" style={{ gap: 16 }}>
+          {business === 'grupo' && (
+            <div className="row" style={{ gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+              <button className={`btn sm ${soGrupo ? 'ghost' : ''}`} onClick={() => setSoGrupo(false)}>Consolidado das empresas</button>
+              <button className={`btn sm ${soGrupo ? '' : 'ghost'}`} onClick={() => setSoGrupo(true)}>Só contas do grupo</button>
+              {consolidado && <span className="muted small">Soma Gika Treinadora + GFIT Trainer + Game Soul Sports + contas do grupo (sem o Pessoal).</span>}
+            </div>
+          )}
           <div className="kpi-row">
             <Kpi label="Receitas do mês" value={money(t.receitas)} sub={vs(t.receitas, d.previous.receitas)} />
             <Kpi label="Despesas do mês" value={money(t.despesas)} sub={vs(t.despesas, d.previous.despesas, true)} />
@@ -129,11 +139,12 @@ function Summary({ month, business, rk }) {
               <div className="card">
                 <h2>Por empresa</h2>
                 <div className="table-wrap"><table className="table">
-                  <thead><tr><th>Empresa</th><th className="right">Receitas</th><th className="right">Despesas</th><th className="right">Resultado</th><th className="right">Margem</th></tr></thead>
+                  <thead><tr><th>Empresa</th><th className="right">Receitas</th><th className="right">Despesas</th><th className="right">A receber</th><th className="right">A pagar</th><th className="right">Resultado</th><th className="right">Margem</th></tr></thead>
                   <tbody>
                     {d.byBusiness.map((b) => (
-                      <tr key={b.business}><td><BizTag value={b.business} /></td><td className="right">{money(b.receitas)}</td><td className="right">{money(b.despesas)}</td><td className={`right ${b.resultado < 0 ? 'money-neg' : 'money-pos'}`}>{money(b.resultado)}</td><td className="right muted">{b.receitas ? `${Math.round((b.resultado / b.receitas) * 100)}%` : '—'}</td></tr>
+                      <tr key={b.business}><td><BizTag value={b.business} /></td><td className="right">{money(b.receitas)}</td><td className="right">{money(b.despesas)}</td><td className="right">{money(b.receber)}</td><td className="right">{money(b.pagar)}</td><td className={`right ${b.resultado < 0 ? 'money-neg' : 'money-pos'}`}>{money(b.resultado)}</td><td className="right muted">{b.receitas ? `${Math.round((b.resultado / b.receitas) * 100)}%` : '—'}</td></tr>
                     ))}
+                    <tr><td><strong>Total</strong></td><td className="right"><strong>{money(t.receitas)}</strong></td><td className="right"><strong>{money(t.despesas)}</strong></td><td className="right"><strong>{money(d.receber.total)}</strong></td><td className="right"><strong>{money(d.pagar.total)}</strong></td><td className={`right ${t.resultado < 0 ? 'money-neg' : 'money-pos'}`}><strong>{money(t.resultado)}</strong></td><td className="right muted">{margin == null ? '—' : `${margin}%`}</td></tr>
                   </tbody>
                 </table></div>
               </div>

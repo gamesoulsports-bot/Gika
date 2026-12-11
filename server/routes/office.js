@@ -18,9 +18,14 @@ const shiftMonth = (m, n) => {
 };
 const round = (v) => Math.round((v || 0) * 100) / 100;
 
+// Empresas somadas no resumo consolidado do Grupo / Ecossistema (o Pessoal fica de fora).
+export const ECOSYSTEM = ['grupo', 'gika', 'gfit', 'gamesoul'];
+
+// business: uma empresa ('gika'), uma lista de empresas (consolidado) ou null (tudo).
 function financeSummary(month, business) {
-  const bw = business ? 'AND business = ?' : '';
-  const bp = business ? [business] : [];
+  const list = Array.isArray(business) ? business : business ? [business] : null;
+  const bw = list ? `AND business IN (${list.map(() => '?').join(',')})` : '';
+  const bp = list || [];
   const totals = db
     .prepare(
       `SELECT business,
@@ -34,7 +39,7 @@ function financeSummary(month, business) {
   const byBusiness = BUSINESSES.map(([k, label]) => {
     const t = totals.find((x) => x.business === k) || {};
     return { business: k, label, receitas: round(t.receitas), despesas: round(t.despesas), recebido: round(t.recebido), pago: round(t.pago), resultado: round((t.receitas || 0) - (t.despesas || 0)) };
-  }).filter((b) => !business || b.business === business);
+  }).filter((b) => !list || list.includes(b.business));
   const sum = (k) => round(byBusiness.reduce((a, b) => a + b[k], 0));
   const byCategory = db
     .prepare(`SELECT category, SUM(amount) total FROM finance_entries WHERE kind='despesa' AND substr(due_date,1,7) = ? ${bw} GROUP BY category ORDER BY total DESC`)
@@ -73,7 +78,11 @@ function financeSummary(month, business) {
     receber: { total: tot(receber), items: receber },
     pagar: { total: tot(pagar), items: pagar },
     byIncome,
-    byBusiness,
+    byBusiness: byBusiness.map((b) => ({
+      ...b,
+      receber: tot(receber.filter((x) => x.business === b.business)),
+      pagar: tot(pagar.filter((x) => x.business === b.business)),
+    })),
     byCategory,
     series,
     overdue: openRows.filter((x) => x.due_date < t),
@@ -87,7 +96,10 @@ function shiftDays(d, n) {
 }
 
 r.get('/finance', requireModule('financeiro'), (req, res) => {
-  res.json(financeSummary(validMonth(monthOf(req.query.month)), req.query.business || null));
+  const month = validMonth(monthOf(req.query.month));
+  // Grupo / Ecossistema consolidado: soma o próprio grupo + Gika + GFIT + Game Soul.
+  if (req.query.business === 'grupo' && req.query.consolidado === '1') return res.json({ ...financeSummary(month, ECOSYSTEM), consolidado: true });
+  res.json(financeSummary(month, req.query.business || null));
 });
 
 // Visão anual: mês a mês (receitas, despesas, resultado), por empresa e por categoria.
