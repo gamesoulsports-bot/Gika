@@ -12,8 +12,7 @@ import { ProtocolsPanel } from './Protocols.jsx';
 
 const TABS = [
   ['dados', 'Dados pessoais'],
-  ['anamnese', 'Anamnese'],
-  ['avaliacoes', 'Avaliações'],
+  ['avaliacoes', 'Anamnese e avaliações'],
   ['evolucao', 'Acompanhamento e evolução'],
   ['relatorios', 'Relatórios'],
   ['comunicacao', 'Comunicação'],
@@ -205,16 +204,11 @@ export default function StudentProfile() {
           </PageHead>
           <Tabs tabs={TABS} value={tab} onChange={(t) => setParams({ tab: t })} />
           {tab === 'dados' && <PersonalData s={s} reload={state.reload} />}
-          {tab === 'anamnese' && (
+          {(tab === 'avaliacoes' || tab === 'anamnese') && (
             <div className="stack">
-              <ProtocolsPanel s={s} kinds={['anamnese']} />
-              <EntityTable entity="anamneses" params={{ student_id: s.id }} createLabel="Nova anamnese (resumo)" />
-            </div>
-          )}
-          {tab === 'avaliacoes' && (
-            <div className="stack">
-              <ProtocolsPanel s={s} kinds={['fisica', 'postural']} />
+              <ProtocolsPanel s={s} kinds={['anamnese', 'fisica', 'postural']} />
               <Assessments s={s} />
+              <EntityTable entity="anamneses" params={{ student_id: s.id }} createLabel="Nova anamnese (resumo)" />
             </div>
           )}
           {tab === 'evolucao' && (
