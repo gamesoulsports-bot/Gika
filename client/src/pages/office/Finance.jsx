@@ -490,6 +490,83 @@ function ImportDebts({ onClose, onDone }) {
   );
 }
 
+// Converte "1.234,56", "350,00", "350.5" ou "R$ 350" em número.
+const parseMoney = (v) => {
+  let t = String(v || '').replace(/[^\d.,]/g, '');
+  if (t.includes(',')) t = t.replace(/\./g, '').replace(',', '.');
+  else if (/^\d{1,3}(\.\d{3})+$/.test(t)) t = t.replace(/\./g, '');
+  return round2(Number(t));
+};
+
+/** Registrar pagamento de uma dívida: lança um pagamento novo ou liga um lançamento já pago. */
+function PayDebt({ debt: d, onClose, onDone }) {
+  const toast = useToast();
+  const left = round2((d.total || 0) - (d.paid_amount || 0));
+  const [mode, setMode] = useState('novo');
+  const [value, setValue] = useState(d.monthly ? String(Math.min(d.monthly, left)).replace('.', ',') : '');
+  const [date, setDate] = useState(todayStr());
+  const [pick, setPick] = useState('');
+  const [busy, setBusy] = useState(false);
+  const recent = useLoad(() => data.list('finance_entries', { business: 'pessoal', kind: 'despesa', limit: 5000 })
+    .then((rows) => rows.filter((e) => e.paid && !e.debt_id && !/^Pagamento: /.test(e.description || '')).sort((a, b) => (b.paid_date || b.due_date).localeCompare(a.paid_date || a.due_date)).slice(0, 60)), []);
+  const save = async () => {
+    try {
+      setBusy(true);
+      let val;
+      if (mode === 'novo') {
+        val = parseMoney(value);
+        if (!(val > 0)) { setBusy(false); return toast('Informe o valor pago.', 'error'); }
+        await data.create('finance_entries', { business: 'pessoal', kind: 'despesa', debt_id: d.id, description: `Pagamento: ${d.title}`, category: 'outros', amount: val, due_date: date, paid: true, paid_date: date, recurring: false });
+      } else {
+        const e = (recent.data || []).find((x) => String(x.id) === String(pick));
+        if (!e) { setBusy(false); return toast('Escolha o lançamento que você já pagou.', 'error'); }
+        val = round2(e.amount);
+        await data.update('finance_entries', e.id, { debt_id: d.id });
+      }
+      const paidAmount = round2((d.paid_amount || 0) + val);
+      await data.update('debts', d.id, { paid_amount: paidAmount, status: paidAmount >= (d.total || 0) ? 'quitada' : d.status });
+      toast(paidAmount >= (d.total || 0) ? `🎉 "${d.title}" quitada!` : `Pagamento de ${money(val)} registrado.`);
+      onDone();
+    } catch (e) { toast(e.message, 'error'); setBusy(false); }
+  };
+  return (
+    <Modal title={`Pagamento — ${d.title}`} onClose={onClose} footer={<>
+      <button className="btn" onClick={onClose}>Cancelar</button>
+      <button className="btn primary" disabled={busy} onClick={save}>{busy ? 'Salvando…' : 'Registrar pagamento'}</button>
+    </>}>
+      <div className="stack" style={{ gap: 12 }}>
+        <div className="small">Falta pagar: <strong className="money-neg">{money(left)}</strong></div>
+        <div className="seg">
+          <button className={mode === 'novo' ? 'on' : ''} onClick={() => setMode('novo')}>Lançar pagamento</button>
+          <button className={mode === 'ligar' ? 'on' : ''} onClick={() => setMode('ligar')}>Já marquei como pago nas despesas</button>
+        </div>
+        {mode === 'novo' ? (
+          <div className="form-grid">
+            <label className="field">Valor pago (R$)
+              <input autoFocus inputMode="decimal" value={value} placeholder="Ex.: 350,00" onChange={(e) => setValue(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && save()} />
+            </label>
+            <label className="field">Data do pagamento<input type="date" value={date} onChange={(e) => setDate(e.target.value)} /></label>
+            <div className="field full"><button type="button" className="btn sm" onClick={() => setValue(String(left).replace('.', ','))}>Paguei tudo ({money(left)})</button></div>
+            <div className="muted small full">O pagamento entra como despesa paga nos Lançamentos do Pessoal.</div>
+          </div>
+        ) : (
+          <Loading state={recent}>
+            {(rows) => rows.length ? (
+              <label className="field">Qual lançamento pago é desta dívida?
+                <select value={pick} onChange={(e) => setPick(e.target.value)}>
+                  <option value="">Escolha…</option>
+                  {rows.map((e) => <option key={e.id} value={e.id}>{br(e.paid_date || e.due_date)} · {e.description} · {money(e.amount)}</option>)}
+                </select>
+                <span className="muted small">O valor desse lançamento é descontado da dívida. Nada é lançado de novo.</span>
+              </label>
+            ) : <div className="empty">Nenhuma despesa paga do Pessoal para ligar. Use "Lançar pagamento".</div>}
+          </Loading>
+        )}
+      </div>
+    </Modal>
+  );
+}
+
 /** Pessoal: dívidas e empréstimos, com plano de ação e sem data limite obrigatória. */
 const DEBT_KIND = Object.fromEntries(ENTITIES.debts.fields.find((f) => f.name === 'kind').options);
 const PRIO = { alta: ['Alta', 'danger'], media: ['Média', 'warn'], baixa: ['Baixa', ''] };
@@ -509,20 +586,8 @@ function Debts() {
     return debts.map((d) => ({ ...d, payments: of(d) }));
   }), []);
   const canEdit = can(user, 'financeiro', 'editar');
-  const pay = async (d) => {
-    const left = round2((d.total || 0) - (d.paid_amount || 0));
-    const v = window.prompt(`Quanto você pagou de "${d.title}"? (falta ${money(left)})`, d.monthly ? String(Math.min(d.monthly, left)).replace('.', ',') : '');
-    if (v == null) return;
-    const val = round2(Number(String(v).replace(/\./g, '').replace(',', '.')));
-    if (!(val > 0)) return toast('Informe um valor maior que zero.', 'error');
-    try {
-      const paidAmount = round2((d.paid_amount || 0) + val);
-      await data.update('debts', d.id, { paid_amount: paidAmount, status: paidAmount >= (d.total || 0) ? 'quitada' : d.status });
-      await data.create('finance_entries', { business: 'pessoal', kind: 'despesa', debt_id: d.id, description: `Pagamento: ${d.title}`, category: 'outros', amount: val, due_date: todayStr(), paid: true, paid_date: todayStr(), recurring: false });
-      toast(paidAmount >= (d.total || 0) ? `🎉 "${d.title}" quitada!` : `Pagamento de ${money(val)} registrado.`);
-      state.reload();
-    } catch (e) { toast(e.message, 'error'); }
-  };
+  const [paying, setPaying] = useState(null);
+  const pay = (d) => setPaying(d);
   return (
     <Loading state={state}>
       {(rows) => {
@@ -617,6 +682,7 @@ function Debts() {
                 </div>
               );
             })()}
+            {paying && <PayDebt debt={paying} onClose={() => setPaying(null)} onDone={() => { setPaying(null); state.reload(); }} />}
             {importing && <ImportDebts onClose={() => setImporting(false)} onDone={() => { setImporting(false); state.reload(); }} />}
             {editing && <EntityForm entity="debts" initial={editing} fixed={{ business: 'pessoal' }} title={editing.id ? 'Editar dívida' : 'Nova dívida / empréstimo'} onClose={() => setEditing(null)} onSaved={() => { setEditing(null); state.reload(); }} onDeleted={() => { setEditing(null); state.reload(); }} />}
           </div>
