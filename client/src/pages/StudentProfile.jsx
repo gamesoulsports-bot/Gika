@@ -8,6 +8,7 @@ import { AssessmentCompare } from './Assessments.jsx';
 import { ProgressCharts } from './Evolution.jsx';
 import { DocumentsPanel } from './Documents.jsx';
 import { TemplateSender } from './Communication.jsx';
+import { ProtocolsPanel } from './Protocols.jsx';
 
 const TABS = [
   ['dados', 'Dados pessoais'],
@@ -212,8 +213,18 @@ export default function StudentProfile() {
           </PageHead>
           <Tabs tabs={TABS} value={tab} onChange={(t) => setParams({ tab: t })} />
           {tab === 'dados' && <PersonalData s={s} reload={state.reload} />}
-          {tab === 'anamnese' && <EntityTable entity="anamneses" params={{ student_id: s.id }} createLabel="Nova anamnese" />}
-          {tab === 'avaliacoes' && <Assessments s={s} />}
+          {tab === 'anamnese' && (
+            <div className="stack">
+              <ProtocolsPanel s={s} kinds={['anamnese']} />
+              <EntityTable entity="anamneses" params={{ student_id: s.id }} createLabel="Nova anamnese (resumo)" />
+            </div>
+          )}
+          {tab === 'avaliacoes' && (
+            <div className="stack">
+              <ProtocolsPanel s={s} kinds={['fisica', 'postural']} />
+              <Assessments s={s} />
+            </div>
+          )}
           {tab === 'treinos' && <Plans s={s} />}
           {tab === 'evolucao' && (
             <div className="stack">

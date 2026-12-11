@@ -7,7 +7,7 @@ const BRAND = '#0F3D3E';
 const MUTED = '#5B6770';
 const br = (s) => (s ? s.slice(0, 10).split('-').reverse().join('/') : '—');
 
-function startDoc(res, filename, title, student) {
+export function startDoc(res, filename, title, student) {
   const doc = new PDFDocument({ size: 'A4', margin: 50, info: { Title: title, Author: getSettings().business_name } });
   res.setHeader('Content-Type', 'application/pdf');
   res.setHeader('Content-Disposition', `inline; filename="${filename}"`);
@@ -27,7 +27,7 @@ function startDoc(res, filename, title, student) {
   return doc;
 }
 
-function section(doc, title) {
+export function section(doc, title) {
   if (doc.y > doc.page.height - 120) doc.addPage();
   doc.moveDown(0.6);
   doc.fontSize(11).font('Helvetica-Bold').fillColor(BRAND).text(title.toUpperCase());
@@ -35,7 +35,7 @@ function section(doc, title) {
   doc.moveDown(0.4).fillColor('#000').font('Helvetica').fontSize(10);
 }
 
-function field(doc, label, value) {
+export function field(doc, label, value) {
   if (!value) return;
   if (doc.y > doc.page.height - 90) doc.addPage();
   doc.font('Helvetica-Bold').fontSize(9).fillColor(MUTED).text(label);
@@ -43,7 +43,7 @@ function field(doc, label, value) {
   doc.moveDown(0.4);
 }
 
-function table(doc, headers, rows, widths) {
+export function table(doc, headers, rows, widths) {
   const x0 = 50;
   const draw = (cells, bold) => {
     if (doc.y > doc.page.height - 80) doc.addPage();
@@ -65,7 +65,7 @@ function table(doc, headers, rows, widths) {
   doc.moveDown(0.5);
 }
 
-function footer(doc) {
+export function footer(doc) {
   doc.moveDown(1.5);
   doc.fontSize(8).fillColor(MUTED).text(
     'Documento de registro e acompanhamento profissional de treinamento. Não constitui diagnóstico médico. ' +

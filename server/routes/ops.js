@@ -1,3 +1,4 @@
+import { protocolDocx, protocolPdf } from '../protocol-export.js';
 import express from 'express';
 import { db, audit, getSettings } from '../db.js';
 import { HttpError, create, update, getOne, today, registerStudentPayment } from '../crud.js';
@@ -126,6 +127,8 @@ r.get('/students/:id/assessments/compare', requireModule('avaliacoes'), (req, re
 
 // ---------- Relatórios PDF ----------
 r.get('/reports/assessment/:id', requireModule('avaliacoes'), (req, res) => assessmentPdf(res, id(req), req.query.compare ? Number(req.query.compare) : null));
+r.get('/reports/protocol/:id/pdf', requireModule('avaliacoes'), (req, res) => protocolPdf(res, id(req)));
+r.get('/reports/protocol/:id/docx', requireModule('avaliacoes'), async (req, res) => protocolDocx(res, id(req)));
 r.get('/reports/monthly/:id', requireModule('evolucao'), (req, res) => monthlyPdf(res, id(req), req.query.month));
 
 // ---------- Treinamentos ----------

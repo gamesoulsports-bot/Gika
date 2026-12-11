@@ -323,6 +323,16 @@ export const ENTITIES = {
       { name: 'notes', label: 'Observações', type: 'textarea' },
     ],
   },
+  protocols: {
+    label: 'Protocolo de avaliação', plural: 'Protocolos de avaliação', module: 'avaliacoes', parent: 'student_id', order: 'date DESC',
+    fields: [
+      { name: 'student_id', label: 'Aluno', type: 'ref', ref: 'students', required: true, list: true },
+      { name: 'kind', label: 'Protocolo', type: 'select', options: [['anamnese', 'Anamnese'], ['fisica', 'Avaliação física'], ['postural', 'Avaliação postural']], required: true, list: true, filter: true },
+      { name: 'date', label: 'Data', type: 'date', required: true, default: 'today', list: true },
+      { name: 'answers', label: 'Respostas', type: 'object' },
+      { name: 'notes', label: 'Observações', type: 'textarea' },
+    ],
+  },
   assessments: {
     label: 'Avaliação', plural: 'Avaliações', module: 'avaliacoes', parent: 'student_id', order: 'date DESC',
     fields: [

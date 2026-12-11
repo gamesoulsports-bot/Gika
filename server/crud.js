@@ -92,6 +92,13 @@ export function validate(entityName, body, { partial = false, includeSystem = fa
         if (f.required && Array.isArray(arr) && !arr.filter((x) => String(x).trim()).length) errors[f.name] = `${f.label} é obrigatório.`;
         break;
       }
+      case 'object': {
+        if (typeof v === 'string') { try { v = JSON.parse(v); } catch { errors[f.name] = `${f.label}: formato inválido.`; break; } }
+        if (!v || typeof v !== 'object' || Array.isArray(v)) { errors[f.name] = `${f.label}: formato inválido.`; break; }
+        v = JSON.stringify(v);
+        if (v.length > 100000) errors[f.name] = `${f.label} é muito longo.`;
+        break;
+      }
       case 'metrics': {
         if (!Array.isArray(v)) {
           errors[f.name] = 'Medições: formato inválido.';
@@ -133,6 +140,9 @@ export function deserialize(entityName, row) {
       }
     }
     if ((f.type === 'json' || f.type === 'metrics') && row[f.name] == null) out[f.name] = [];
+    if (f.type === 'object') {
+      try { out[f.name] = row[f.name] ? JSON.parse(row[f.name]) : {}; } catch { out[f.name] = {}; }
+    }
   }
   return out;
 }
