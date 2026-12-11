@@ -119,7 +119,7 @@ export function Inbox({ status }) {
 /** Configuração (administrador) do WhatsApp Business e do e-mail. */
 export function IntegrationsSetup({ status, onSaved, isAdmin }) {
   const toast = useToast();
-  const [w, setW] = useState({ token: '', phoneId: status.whatsapp.phoneId, appSecret: '', displayPhone: status.whatsapp.displayPhone });
+  const [w, setW] = useState({ token: '', phoneId: status.whatsapp.phoneId, appSecret: '', displayPhone: status.whatsapp.displayPhone, autoLead: status.whatsapp.autoLead !== false });
   const [e, setE] = useState({ host: status.email.host || 'smtp.hostinger.com', port: status.email.port || 465, user: status.email.user, pass: '', from: status.email.from, fromName: status.email.fromName });
   const save = async (body, msg) => {
     try {
@@ -155,6 +155,10 @@ export function IntegrationsSetup({ status, onSaved, isAdmin }) {
         <label>Token de acesso permanente<input type="password" autoComplete="off" value={w.token} onChange={(x) => setW({ ...w, token: x.target.value })} placeholder={status.whatsapp.connected ? '•••••• (salvo — cole outro para trocar)' : 'EAAG…'} /></label>
         <label>Chave secreta do app (recomendado)<input type="password" autoComplete="off" value={w.appSecret} onChange={(x) => setW({ ...w, appSecret: x.target.value })} placeholder={status.whatsapp.hasAppSecret ? '•••••• (salva)' : 'Configurações do app → Básico → Chave secreta'} /></label>
         <label>Número exibido (opcional)<input value={w.displayPhone} onChange={(x) => setW({ ...w, displayPhone: x.target.value })} placeholder="(11) 99999-9999" /></label>
+        <label className="row" style={{ gap: 8, alignItems: 'center', fontWeight: 400 }}>
+          <input type="checkbox" style={{ width: 'auto' }} checked={w.autoLead} onChange={(x) => setW({ ...w, autoLead: x.target.checked })} />
+          <span className="small">Quem mandar mensagem e não for aluno nem lead vira <strong>lead novo no CRM</strong> (origem WhatsApp)</span>
+        </label>
         <div className="row">
           <button className="btn primary" onClick={() => save({ whatsapp: w }, 'WhatsApp salvo.')}>Salvar</button>
           {status.whatsapp.connected && <button className="btn" onClick={() => confirm('Desconectar o WhatsApp?') && save({ whatsapp: { disconnect: true } }, 'WhatsApp desconectado.')}>Desconectar</button>}

@@ -16,6 +16,7 @@ r.get('/status', (req, res) => {
 r.put('/config', requireRole('admin'), (req, res) => res.json(msg.saveConfig(req.body || {}, req.user)));
 
 r.get('/inbox', (req, res) => res.json(msg.inbox({ channel: req.query.channel, contact: req.query.contact, limit: Number(req.query.limit) || 300 })));
+r.get('/lead/:id', (req, res) => res.json(msg.leadConversation(Number(req.params.id))));
 r.post('/read', (req, res) => {
   msg.markRead(String(req.body?.channel || ''), String(req.body?.contact || ''));
   res.json({ ok: true });

@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { LEAD_STAGES, SOURCES, CATEGORIES, ENTITIES, optionLabel } from '@shared/schema.js';
 import { api, data, br, todayStr, addDays } from '../api.js';
+import { useMsgStatus } from '../components/Messaging.jsx';
 import { Badge, EntityForm, EntityTable, Loading, Modal, PageHead, RefSelect, Tabs, useLoad, useToast, invalidateRefs } from '../components/ui.jsx';
 
 function ConvertModal({ lead, onClose, onDone }) {
@@ -102,6 +103,7 @@ function LeadDetail({ id, onClose, onChanged }) {
               </ul>
             </div>
           </div>
+          <WhatsAppThread lead={lead} />
           {editing && <EntityForm entity="leads" initial={lead} onClose={() => setEditing(false)} onSaved={() => { setEditing(false); state.reload(); onChanged(); }} />}
           {converting && <ConvertModal lead={lead} onClose={() => setConverting(false)} onDone={(s) => { setConverting(false); onChanged(); nav(`/alunos/${s.id}`); }} />}
         </Modal>
@@ -167,7 +169,10 @@ function Kanban({ reloadKey, onOpen, bump }) {
               <div className="kcol-head"><span>{label}</span><span>{items.length}</span></div>
               {items.map((l) => (
                 <div key={l.id} className={`kcard ${alerted.has(l.id) ? 'alerted' : ''}`} draggable onDragStart={(e) => e.dataTransfer.setData('text/plain', String(l.id))} onClick={() => onOpen(l.id)}>
-                  <div className="t">{l.name}</div>
+                  <div className="spread" style={{ gap: 6, alignItems: 'flex-start' }}>
+                    <div className="t">{l.name}</div>
+                    {waUrl(l.phone) && <a className="kcard-wa" href={waUrl(l.phone)} target="_blank" rel="noreferrer" title="Conversar no WhatsApp" onClick={(e) => e.stopPropagation()}>💬</a>}
+                  </div>
                   <div className="muted">{optionLabel(SOURCES, l.source)}{l.modality_interest ? ` · ${optionLabel(CATEGORIES, l.modality_interest)}` : ''}</div>
                   {l.next_action && <div style={{ marginTop: 4 }}>→ {l.next_action}{l.next_contact_date ? ` (${br(l.next_contact_date)})` : ''}</div>}
                   {alerted.has(l.id) && <div style={{ color: 'var(--warn)', marginTop: 4 }}>{alerted.get(l.id)}</div>}
@@ -185,6 +190,66 @@ function Kanban({ reloadKey, onOpen, bump }) {
   );
 }
 
+const waUrl = (phone, text = '') => {
+  const d = String(phone || '').replace(/\D/g, '');
+  if (!d) return null;
+  return `https://wa.me/${d.length <= 11 ? '55' + d : d}${text ? `?text=${encodeURIComponent(text)}` : ''}`;
+};
+
+/** Conversa do WhatsApp do lead: mensagens recebidas e enviadas pelo número da Gika. */
+function WhatsAppThread({ lead }) {
+  const toast = useToast();
+  const state = useLoad(() => api(`/mensagens/lead/${lead.id}`).catch(() => null), [lead.id]);
+  const [text, setText] = useState('');
+  const [busy, setBusy] = useState(false);
+  const d = state.data;
+  async function send() {
+    if (!text.trim()) return;
+    setBusy(true);
+    try {
+      await api('/mensagens/send', { method: 'POST', body: { channel: 'whatsapp', to: lead.phone, text, lead_id: lead.id, name: lead.name } });
+      setText('');
+      state.reload();
+    } catch (e) { toast(e.message, 'error'); } finally { setBusy(false); }
+  }
+  const wa = waUrl(lead.phone, text);
+  return (
+    <div className="card" style={{ marginTop: 14 }}>
+      <div className="spread"><h3 style={{ margin: 0 }}>💬 WhatsApp</h3>{wa && <a className="btn sm" href={wa} target="_blank" rel="noreferrer">Abrir no WhatsApp ↗</a>}</div>
+      {!d ? <div className="muted small">Carregando…</div> : (
+        <>
+          <div className="wa-thread">
+            {d.messages.map((m) => (
+              <div key={m.id} className={`wa-msg ${m.direction}`}>
+                <div className="pre">{m.body}</div>
+                <div className="wa-meta">{new Date(m.created_at.replace(' ', 'T') + 'Z').toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })}{m.direction === 'out' ? ` · ${m.status}` : ''}{m.error ? ` · ${m.error}` : ''}</div>
+              </div>
+            ))}
+            {!d.messages.length && <div className="muted small">{d.connected ? 'Nenhuma mensagem com este lead ainda.' : 'O WhatsApp da Gika ainda não está conectado ao sistema. Por enquanto, use "Abrir no WhatsApp".'}</div>}
+          </div>
+          {lead.phone && (
+            <div className="row" style={{ gap: 6, marginTop: 8 }}>
+              <textarea rows={2} style={{ flex: 1 }} placeholder="Escreva a mensagem…" value={text} onChange={(e) => setText(e.target.value)} />
+              {d.connected
+                ? <button className="btn primary" disabled={busy || !text.trim()} onClick={send}>{busy ? 'Enviando…' : 'Enviar'}</button>
+                : <a className="btn primary" href={wa} target="_blank" rel="noreferrer">Enviar pelo WhatsApp ↗</a>}
+            </div>
+          )}
+          {d.connected && !d.window_open && d.messages.length > 0 && <div className="small muted" style={{ marginTop: 4 }}>Já passaram 24h desde a última mensagem do lead: o WhatsApp só aceita texto livre até 24h depois. Se o envio for recusado, use "Abrir no WhatsApp".</div>}
+        </>
+      )}
+    </div>
+  );
+}
+
+function WaBanner() {
+  const ms = useMsgStatus();
+  const st = ms.data;
+  if (!st) return null;
+  if (st.whatsapp.connected) return <div className="wa-banner ok">💬 WhatsApp da Gika conectado{st.whatsapp.displayPhone ? ` (${st.whatsapp.displayPhone})` : ''}{st.whatsapp.autoLead ? ': quem mandar mensagem e ainda não for aluno nem lead entra sozinho em Novo lead.' : '.'}</div>;
+  return <div className="wa-banner">💬 Conecte o WhatsApp da Gika para os contatos que mandarem mensagem entrarem sozinhos aqui no funil. <Link to="/comunicacao?tab=integracoes">Conectar WhatsApp →</Link></div>;
+}
+
 export default function Crm() {
   const [params, setParams] = useSearchParams();
   const [view, setView] = useState('kanban');
@@ -197,6 +262,7 @@ export default function Crm() {
       <PageHead title="CRM e funil comercial" sub="Acompanhamento de potenciais clientes, do primeiro contato ao fechamento.">
         <button className="btn primary" onClick={() => setCreating(true)}>+ Novo lead</button>
       </PageHead>
+      <WaBanner />
       <Tabs tabs={[['kanban', 'Funil (Kanban)'], ['lista', 'Lista']]} value={view} onChange={setView} />
       {view === 'kanban' ? (
         <Kanban reloadKey={rk} onOpen={setOpen} bump={bump} />

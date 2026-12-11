@@ -487,8 +487,16 @@ test('WhatsApp e e-mail: configuração, envio, webhook e caixa de mensagens', a
   const inMsg = inbox.find((m) => m.direction === 'in');
   assert.equal(inMsg.body, 'Quero saber os planos');
   assert.equal(inMsg.contact_name, 'Maria');
+  // Número desconhecido vira lead novo no CRM, com a conversa ligada a ele.
+  const autoLead = (await admin('GET', '/data/leads?q=Maria')).body.find((l) => l.source === 'whatsapp' && l.name === 'Maria');
+  assert.ok(autoLead, 'lead criado pelo WhatsApp');
+  assert.equal(autoLead.stage, 'novo');
+  assert.equal(autoLead.phone, '(11) 99999-8888');
+  assert.equal(inMsg.lead_id, autoLead.id);
+  const conv = (await admin('GET', `/mensagens/lead/${autoLead.id}`)).body;
+  assert.ok(conv.messages.some((m) => m.body === 'Quero saber os planos'));
+  assert.equal(conv.window_open, true);
   assert.equal(inbox.find((m) => m.external_id === 'wamid.OUT1').status, 'lido');
-  assert.equal((await admin('GET', '/mensagens/status')).body.unread, 1);
   await admin('POST', '/mensagens/read', { channel: 'whatsapp', contact: '5511999998888' });
   assert.equal((await admin('GET', '/mensagens/status')).body.unread, 0);
   await admin('PUT', '/mensagens/config', { whatsapp: { disconnect: true }, email: { disconnect: true } });

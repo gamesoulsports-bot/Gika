@@ -20,7 +20,7 @@ function writeConfig(cfg) {
 export function status() {
   const { whatsapp: w, email: e } = readConfig();
   return {
-    whatsapp: { connected: !!(w.token && w.phoneId), phoneId: w.phoneId || '', displayPhone: w.displayPhone || '', verifyToken: w.verifyToken || '', hasAppSecret: !!w.appSecret },
+    whatsapp: { connected: !!(w.token && w.phoneId), phoneId: w.phoneId || '', displayPhone: w.displayPhone || '', verifyToken: w.verifyToken || '', hasAppSecret: !!w.appSecret, autoLead: w.autoLead !== false },
     email: { connected: !!(e.host && e.user && e.pass), host: e.host || '', port: e.port || 465, user: e.user || '', from: e.from || e.user || '', fromName: e.fromName || '' },
   };
 }
@@ -39,6 +39,7 @@ export function saveConfig(body, user) {
         appSecret: keep(w.appSecret, cfg.whatsapp.appSecret),
         displayPhone: keep(w.displayPhone, cfg.whatsapp.displayPhone),
         verifyToken: cfg.whatsapp.verifyToken || crypto.randomBytes(18).toString('base64url'),
+        autoLead: w.autoLead === undefined ? cfg.whatsapp.autoLead !== false : !!w.autoLead,
       };
       if (cfg.whatsapp.phoneId && !/^\d{6,25}$/.test(cfg.whatsapp.phoneId)) throw new HttpError(400, 'O "ID do número de telefone" tem só números.', { phoneId: 'Somente números.' });
     }
@@ -179,6 +180,32 @@ export function validSignature(rawBody, header) {
   const got = header.slice(7);
   return got.length === expected.length && crypto.timingSafeEqual(Buffer.from(got), Buffer.from(expected));
 }
+function autoLead(phone, name, firstText) {
+  const d = String(phone).replace(/\D/g, '');
+  const local = d.startsWith('55') && d.length >= 12 ? d.slice(2) : d;
+  const pretty = local.length === 11 ? `(${local.slice(0, 2)}) ${local.slice(2, 7)}-${local.slice(7)}` : local.length === 10 ? `(${local.slice(0, 2)}) ${local.slice(2, 6)}-${local.slice(6)}` : `+${d}`;
+  const today = new Date().toLocaleDateString('sv-SE', { timeZone: 'America/Sao_Paulo' });
+  const id = db.prepare(`INSERT INTO leads (business, name, phone, entry_date, source, stage, notes, next_action, next_contact_date, stage_changed_at, created_at, updated_at)
+    VALUES ('gika', ?, ?, ?, 'whatsapp', 'novo', ?, 'Responder a mensagem do WhatsApp', ?, datetime('now'), datetime('now'), datetime('now'))`)
+    .run(String(name || pretty).slice(0, 120), pretty, today, `Chegou pelo WhatsApp. Primeira mensagem: "${firstText.slice(0, 500)}"`, today).lastInsertRowid;
+  audit({ user: null, entity: 'leads', entityId: Number(id), action: 'create', summary: 'Lead criado automaticamente por mensagem no WhatsApp' });
+  return Number(id);
+}
+
+/** Conversa de WhatsApp de um lead (pelo vínculo ou pelo telefone). */
+export function leadConversation(leadId) {
+  const l = db.prepare('SELECT id, phone FROM leads WHERE id = ?').get(leadId);
+  if (!l) throw new HttpError(404, 'Lead não encontrado.');
+  const tail = String(l.phone || '').replace(/\D/g, '').slice(-8);
+  const rows = db.prepare(`SELECT id, direction, body, status, error, at AS created_at, contact FROM message_log
+    WHERE channel = 'whatsapp' AND (lead_id = ? ${tail.length === 8 ? 'OR contact LIKE ?' : ''}) ORDER BY id DESC LIMIT 200`).all(...(tail.length === 8 ? [leadId, `%${tail}`] : [leadId])).reverse();
+  if (rows.length) db.prepare(`UPDATE message_log SET read = 1 WHERE channel = 'whatsapp' AND direction = 'in' AND (lead_id = ? ${tail.length === 8 ? 'OR contact LIKE ?' : ''})`).run(...(tail.length === 8 ? [leadId, `%${tail}`] : [leadId]));
+  const lastIn = [...rows].reverse().find((m) => m.direction === 'in');
+  // O WhatsApp só deixa responder com texto livre até 24h depois da última mensagem do cliente.
+  const open = !!lastIn && Date.now() - new Date(lastIn.created_at.replace(' ', 'T') + 'Z').getTime() < 24 * 3600e3;
+  return { messages: rows, window_open: open, connected: status().whatsapp.connected };
+}
+
 export function receiveWebhook(payload) {
   let received = 0;
   for (const entry of payload?.entry || []) {
@@ -191,7 +218,10 @@ export function receiveWebhook(payload) {
         const phone = String(m.from || '');
         const lead = db.prepare(`SELECT id FROM leads WHERE replace(replace(replace(replace(phone,' ',''),'-',''),'(',''),')','') LIKE ? LIMIT 1`).get(`%${phone.slice(-8)}`);
         const student = db.prepare(`SELECT id FROM students WHERE replace(replace(replace(replace(phone,' ',''),'-',''),'(',''),')','') LIKE ? LIMIT 1`).get(`%${phone.slice(-8)}`);
-        logMsg({ channel: 'whatsapp', direction: 'in', contact: phone, contact_name: names[phone] || null, body: String(text).slice(0, 4096), status: 'recebido', external_id: m.id || null, read: 0, student_id: student?.id ?? null, lead_id: lead?.id ?? null });
+        // Número desconhecido (nem aluno nem lead): vira lead novo no CRM da Gika, com origem WhatsApp.
+        let leadId = lead?.id ?? null;
+        if (!leadId && !student && readConfig().whatsapp.autoLead !== false) leadId = autoLead(phone, names[phone], String(text));
+        logMsg({ channel: 'whatsapp', direction: 'in', contact: phone, contact_name: names[phone] || null, body: String(text).slice(0, 4096), status: 'recebido', external_id: m.id || null, read: 0, student_id: student?.id ?? null, lead_id: leadId });
         received++;
       }
       for (const s of v.statuses || []) {

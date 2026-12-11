@@ -75,7 +75,7 @@ export function TemplateSender({ student }) {
 
 export default function Communication() {
   const { user } = useContext(AuthCtx);
-  const [tab, setTab] = useState('caixa');
+  const [tab, setTab] = useState(() => new URLSearchParams(window.location.search).get('tab') || 'caixa');
   const [student, setStudent] = useState(null);
   const students = useRefOptions('students', { exclude_status: 'arquivado' });
   const s = students.find((x) => x[0] === student)?.[2];
