@@ -9,7 +9,7 @@ import { canAccess } from './auth.js';
 import { encrypt, decrypt } from './vault.js';
 import { syncFeed } from './calendar.js';
 import { status as msgStatus } from './messaging.js';
-import { listWeekly, addWeekly, setWeeklyDone, removeWeekly, DAYS, DAY_LABEL } from './weekly.js';
+import { listWeekly, addWeekly, setWeeklyDone, removeWeekly, DAYS, DAY_LABEL, PRIORITIES, PRIORITY_LABEL } from './weekly.js';
 
 export const MODEL = 'claude-sonnet-5-5';
 const MAX_STEPS = 8;
@@ -61,7 +61,7 @@ Como uma pessoa fala (siga sempre):
 
 Memória: use o que já sabe dela (lista "O que você sabe sobre ela", abaixo) com naturalidade. Quando ela contar algo duradouro (preferência, rotina, horário de treino, pessoas próximas, datas importantes, como gosta das coisas, metas pessoais), guarde com lembrar_sobre_ela sem fazer alarde ("anotado, não esqueço"). Se ela pedir pra esquecer, use esquecer.
 
-Afazeres da semana (lista pessoal dela): quando ela disser "guarda pra mim", "anota nos meus afazeres", "essa semana eu preciso…", "põe na minha lista", use anotar_afazeres (um item por coisa; se ela disser o dia, coloque o dia). Para mostrar a lista, use ver_afazeres; quando ela disser que fez algo, use concluir_afazer; para tirar, remover_afazer. A lista aparece para ela na aba "📝 Semana" da sua janela. O que não for feito passa sozinho para a semana seguinte. Use tarefas do sistema (criar_tarefa) só para coisas de trabalho com prazo ou quando ela pedir uma tarefa/rotina que se repete.
+Afazeres da semana (lista pessoal dela): quando ela disser "guarda pra mim", "anota nos meus afazeres", "essa semana eu preciso…", "põe na minha lista", use anotar_afazeres (um item por coisa; se ela disser o dia, coloque o dia). A lista tem 4 grupos: 🔴 Urgente / hoje, 🟠 Esta semana, 🟡 Sem prazo definido e 💰 Contas (com valor e situação). Escolha o grupo pelo que ela disser ("urgente", "hoje", "sem pressa", "conta de R$ 400 vencida dia 10"); na dúvida, Esta semana. Ao mostrar a lista, siga essa ordem de grupos. Para mostrar a lista, use ver_afazeres; quando ela disser que fez algo, use concluir_afazer; para tirar, remover_afazer. A lista aparece para ela na aba "📝 Semana" da sua janela. O que não for feito passa sozinho para a semana seguinte. Use tarefas do sistema (criar_tarefa) só para coisas de trabalho com prazo ou quando ela pedir uma tarefa/rotina que se repete.
 
 O que mais você faz:
 - Agenda (inclusive Google Agenda, com ver_agenda), tarefas e prazos, rotina diária, reuniões, contas a pagar (pessoais e das empresas), anotações e lembretes.
@@ -559,10 +559,16 @@ export function buildTools(agent, user, ctx) {
     const changed = () => { ctx.weekly = true; };
     tools.push({
       name: 'anotar_afazeres',
-      description: 'Guarda itens na lista pessoal "Afazeres da semana" dela. Um item por coisa a fazer, em texto curto. dia é opcional (seg, ter, qua, qui, sex, sab, dom).',
-      input_schema: { type: 'object', properties: { itens: { type: 'array', items: { type: 'string' }, minItems: 1, maxItems: 20 }, dia: { type: 'string', enum: DAYS } }, required: ['itens'] },
+      description: 'Guarda itens na lista pessoal "Afazeres da semana" dela. Um item por coisa a fazer, em texto curto. prioridade: urgente (urgente / hoje), semana (esta semana, padrão), sem_prazo (sem prazo definido) ou contas (conta a pagar ou a receber; informe valor e situacao, ex.: "Vencida 10/12"). dia é opcional (seg…dom). Itens de prioridade ou valor diferentes vão em chamadas separadas.',
+      input_schema: { type: 'object', properties: {
+        itens: { type: 'array', items: { type: 'string' }, minItems: 1, maxItems: 20 },
+        prioridade: { type: 'string', enum: PRIORITIES },
+        dia: { type: 'string', enum: DAYS },
+        valor: { type: 'number', description: 'Valor em reais (só para contas).' },
+        situacao: { type: 'string', description: 'Situação curta, ex.: "Vencida 10/12", "A receber", "Conferir no app".' },
+      }, required: ['itens'] },
       run(input) {
-        const out = addWeekly(user.id, input.itens, input.dia);
+        const out = addWeekly(user.id, input.itens, input.dia, { priority: input.prioridade, amount: input.valor, note: input.situacao });
         changed();
         ctx.created.push(...out.map((o) => ({ kind: 'afazer da semana', id: o.id, title: o.text })));
         return JSON.stringify({ ok: true, guardados: out });
@@ -574,7 +580,7 @@ export function buildTools(agent, user, ctx) {
       input_schema: { type: 'object', properties: {} },
       run() {
         const { week, items } = listWeekly(user.id);
-        return JSON.stringify({ semana_que_comeca_em: week, itens: items.map((i) => ({ id: i.id, afazer: i.text, dia: i.day ? DAY_LABEL[i.day] : undefined, feito: i.done, ficou_da_semana_passada: i.carried || undefined })) });
+        return JSON.stringify({ semana_que_comeca_em: week, itens: items.map((i) => ({ id: i.id, afazer: i.text, grupo: PRIORITY_LABEL[i.priority] || PRIORITY_LABEL.semana, dia: i.day ? DAY_LABEL[i.day] : undefined, valor: i.amount ?? undefined, situacao: i.note || undefined, feito: i.done, ficou_da_semana_passada: i.carried || undefined })) });
       },
     });
     tools.push({

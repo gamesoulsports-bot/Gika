@@ -37,10 +37,10 @@ r.delete('/memoria/:id', (req, res) => {
 
 // Afazeres da semana (lista pessoal; cada um mexe só na sua).
 r.get('/afazeres', (req, res) => res.json(listWeekly(req.user.id)));
-r.post('/afazeres', (req, res) => { addWeekly(req.user.id, req.body?.text, req.body?.day); res.status(201).json(listWeekly(req.user.id)); });
+r.post('/afazeres', (req, res) => { addWeekly(req.user.id, req.body?.text, req.body?.day, { priority: req.body?.priority, amount: req.body?.amount, note: req.body?.note }); res.status(201).json(listWeekly(req.user.id)); });
 r.patch('/afazeres/:id', (req, res) => {
   if (req.body?.done !== undefined) setWeeklyDone(req.user.id, req.params.id, !!req.body.done);
-  if (req.body?.text !== undefined || req.body?.day !== undefined) editWeekly(req.user.id, req.params.id, req.body);
+  if (['text', 'day', 'priority', 'amount', 'note'].some((k) => req.body?.[k] !== undefined)) editWeekly(req.user.id, req.params.id, req.body);
   res.json(listWeekly(req.user.id));
 });
 r.delete('/afazeres/:id', (req, res) => { removeWeekly(req.user.id, req.params.id); res.status(204).end(); });

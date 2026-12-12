@@ -7,6 +7,7 @@ import { syncAllCharges } from './student-billing.js';
 import { seedGroupProcesses, seedPlan2027 } from './plan-2027.js';
 import { importStudentsFile } from './importers/alunos.js';
 import { seedOnboarding } from './onboarding-seed.js';
+import { seedOwnerWeekly } from './weekly.js';
 import { seedProcessMap } from './processes-seed.js';
 
 // Dados de referência inseridos apenas quando a tabela correspondente está vazia.
@@ -22,6 +23,11 @@ export function seed() {
     if (r) console.log('Planilha de alunos importada', r);
   } catch (e) {
     console.error('Falha ao importar a planilha de alunos', e);
+  }
+  try {
+    seedOwnerWeekly();
+  } catch (e) {
+    console.error('Falha ao colocar a lista da semana', e);
   }
 }
 

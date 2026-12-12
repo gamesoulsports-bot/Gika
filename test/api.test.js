@@ -482,6 +482,27 @@ test('Sol: afazeres da semana guardados pelo chat e pela tela, com o que ficou p
   assert.equal((await admin('DELETE', `/agentes/afazeres/${banco.id}`)).status, 404);
   assert.equal((await admin('GET', '/agentes/saudacao')).body.weekly, 2);
   await admin('PUT', '/agentes/key', { key: '' });
+  // Grupos (urgente / semana / sem prazo / contas) com valor e situação.
+  const conta = (await admin('POST', '/agentes/afazeres', { text: 'Fies', priority: 'contas', amount: '1.290,50', note: 'Vencida 10/12' })).body.items.find((i) => i.text === 'Fies');
+  assert.equal(conta.priority, 'contas');
+  assert.equal(conta.amount, 1290.5);
+  assert.equal(conta.note, 'Vencida 10/12');
+  const vago = (await admin('POST', '/agentes/afazeres', { text: 'Grupo inválido', priority: 'xyz' })).body.items.find((i) => i.text === 'Grupo inválido');
+  assert.equal(vago.priority, 'semana');
+  const urg = (await admin('PATCH', `/agentes/afazeres/${vago.id}`, { priority: 'urgente' })).body.items.find((i) => i.id === vago.id);
+  assert.equal(urg.priority, 'urgente');
+  await admin('DELETE', `/agentes/afazeres/${conta.id}`);
+  await admin('DELETE', `/agentes/afazeres/${vago.id}`);
+  // A lista da proprietária entra uma vez só.
+  const { seedOwnerWeekly } = await import('../server/weekly.js');
+  const before = db.prepare('SELECT COUNT(*) n FROM weekly_todos').get().n;
+  seedOwnerWeekly();
+  const after = db.prepare('SELECT COUNT(*) n FROM weekly_todos').get().n;
+  assert.equal(after - before, 28);
+  seedOwnerWeekly();
+  assert.equal(db.prepare('SELECT COUNT(*) n FROM weekly_todos').get().n, after);
+  assert.equal(db.prepare("SELECT COUNT(*) n FROM weekly_todos WHERE priority = 'contas'").get().n, 8);
+  db.prepare("DELETE FROM weekly_todos WHERE id > ?").run(db.prepare('SELECT MAX(id) m FROM weekly_todos').get().m - 28);
 });
 
 test('Onboarding GFIT: régua de treinador e aluno, brindes e automação por e-mail', async () => {

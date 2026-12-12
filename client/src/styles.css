@@ -1078,19 +1078,36 @@ table.table { width: 100%; border-collapse: collapse; }
 .sec-pane[hidden] { display: none; }
 .wk { display: flex; flex-direction: column; min-height: 0; flex: 1; }
 .wk-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; padding: 12px 14px 6px; flex-wrap: wrap; }
-.wk-add { display: flex; gap: 6px; padding: 4px 14px 10px; }
-.wk-add input { flex: 1; min-width: 0; }
-.wk-add select { width: auto; }
+.wk-add { display: flex; flex-direction: column; gap: 6px; padding: 4px 14px 10px; }
+.wk-add-row { display: flex; gap: 6px; }
+.wk-add-row input { flex: 1; min-width: 0; }
+.wk-add-row select { width: auto; flex: 0 1 auto; min-width: 0; }
+.wk-add-row .wk-amount { flex: 0 0 72px; }
 .wk-list { flex: 1; overflow-y: auto; padding: 0 14px 14px; }
-.wk-group { margin-top: 8px; }
-.wk-day { font-size: 11px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); font-weight: 700; margin: 6px 0 2px; }
-.wk-toggle { background: none; border: none; padding: 0; cursor: pointer; font-family: inherit; }
-.wk-item { display: flex; align-items: center; gap: 6px; padding: 6px 8px; border-radius: 10px; background: #fffbea; border: 1px solid #f3e9bf; margin-bottom: 6px; }
-.wk-item label { display: flex; gap: 10px; align-items: flex-start; cursor: pointer; line-height: 1.35; }
-.wk-item input[type=checkbox] { width: 18px; height: 18px; margin-top: 1px; accent-color: #111; flex-shrink: 0; }
-.wk-item.done { background: transparent; border-color: var(--border); }
-.wk-item.done span { text-decoration: line-through; color: var(--muted); }
+.wk-sec { margin-top: 10px; border-radius: 12px; border: 1px solid var(--border); overflow: hidden; background: #fff; }
+.wk-sec-head { width: 100%; display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 8px 10px; border: none; cursor: pointer; font: inherit; font-weight: 700; font-size: 13px; text-align: left; }
+.wk-sec-count { font-weight: 500; font-size: 11px; color: var(--muted); white-space: nowrap; }
+.wk-urgente .wk-sec-head { background: #fdecec; }
+.wk-semana .wk-sec-head { background: #fff1e0; }
+.wk-sem_prazo .wk-sec-head { background: #fffbea; }
+.wk-contas .wk-sec-head { background: #eef7ee; }
+.wk-item { display: flex; align-items: center; gap: 6px; padding: 7px 10px; border-top: 1px solid var(--border); }
+.wk-text { line-height: 1.35; font-size: 13.5px; }
+.wk-item.done .wk-text span, .wk-bills tr.done td:not(.wk-act) { text-decoration: line-through; color: var(--muted); }
 .wk-carried { display: block; font-size: 11px; color: #b7791f; font-style: normal; }
+.wk-ok { flex-shrink: 0; min-width: 38px; height: 28px; border-radius: 8px; border: 1.5px solid #111; background: #fff; font: inherit; font-size: 12px; font-weight: 700; cursor: pointer; }
+.wk-ok:hover { background: #e8c547; }
+.wk-ok.on { background: #111; color: #e8c547; }
+.wk-del { flex-shrink: 0; background: none; border: none; cursor: pointer; opacity: .45; font-size: 13px; padding: 2px; }
+.wk-del:hover { opacity: 1; }
+.wk-bills { border-top: 1px solid var(--border); overflow-x: auto; }
+.wk-bills table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+.wk-bills th { text-align: left; font-size: 10.5px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); padding: 6px 8px; }
+.wk-bills td { padding: 7px 8px; border-top: 1px solid var(--border); vertical-align: middle; }
+.wk-bills .num { text-align: right; white-space: nowrap; }
+.wk-note { color: #8a5a00; font-size: 11.5px; }
+.wk-act { white-space: nowrap; text-align: right; }
+.wk-bills-total { padding: 7px 10px; font-size: 12px; border-top: 1px solid var(--border); background: #fafafa; text-align: right; }
 .wk-empty { text-align: center; color: var(--muted); padding: 28px 10px; line-height: 1.6; }
 
 /* ---------- Onboarding do app GFIT ---------- */
