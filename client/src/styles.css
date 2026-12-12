@@ -1068,3 +1068,27 @@ table.table { width: 100%; border-collapse: collapse; }
 .mem-list { list-style: none; padding: 0; margin: 8px 0 0; }
 .mem-list li { display: flex; align-items: center; gap: 8px; padding: 8px 0; border-bottom: 1px solid var(--border); }
 .ro-chat-bar { flex-wrap: wrap; }
+
+/* ---------- Sol: abas e afazeres da semana ---------- */
+.sec-tabs { display: flex; gap: 4px; padding: 8px 10px 0; border-bottom: 1px solid var(--border); background: #fff; }
+.sec-tabs button { flex: 1; background: transparent; border: none; border-bottom: 3px solid transparent; padding: 8px 6px; font: inherit; font-weight: 600; color: var(--muted); cursor: pointer; display: inline-flex; gap: 6px; align-items: center; justify-content: center; }
+.sec-tabs button.on { color: var(--text); border-bottom-color: #e8c547; }
+.sec-count { background: #111; color: #f3dc8a; border-radius: 999px; font-size: 11px; padding: 1px 7px; }
+.sec-pane { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.sec-pane[hidden] { display: none; }
+.wk { display: flex; flex-direction: column; min-height: 0; flex: 1; }
+.wk-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; padding: 12px 14px 6px; flex-wrap: wrap; }
+.wk-add { display: flex; gap: 6px; padding: 4px 14px 10px; }
+.wk-add input { flex: 1; min-width: 0; }
+.wk-add select { width: auto; }
+.wk-list { flex: 1; overflow-y: auto; padding: 0 14px 14px; }
+.wk-group { margin-top: 8px; }
+.wk-day { font-size: 11px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); font-weight: 700; margin: 6px 0 2px; }
+.wk-toggle { background: none; border: none; padding: 0; cursor: pointer; font-family: inherit; }
+.wk-item { display: flex; align-items: center; gap: 6px; padding: 6px 8px; border-radius: 10px; background: #fffbea; border: 1px solid #f3e9bf; margin-bottom: 6px; }
+.wk-item label { display: flex; gap: 10px; align-items: flex-start; cursor: pointer; line-height: 1.35; }
+.wk-item input[type=checkbox] { width: 18px; height: 18px; margin-top: 1px; accent-color: #111; flex-shrink: 0; }
+.wk-item.done { background: transparent; border-color: var(--border); }
+.wk-item.done span { text-decoration: line-through; color: var(--muted); }
+.wk-carried { display: block; font-size: 11px; color: #b7791f; font-style: normal; }
+.wk-empty { text-align: center; color: var(--muted); padding: 28px 10px; line-height: 1.6; }

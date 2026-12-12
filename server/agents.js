@@ -9,6 +9,7 @@ import { canAccess } from './auth.js';
 import { encrypt, decrypt } from './vault.js';
 import { syncFeed } from './calendar.js';
 import { status as msgStatus } from './messaging.js';
+import { listWeekly, addWeekly, setWeeklyDone, removeWeekly, DAYS, DAY_LABEL } from './weekly.js';
 
 export const MODEL = 'claude-sonnet-5-5';
 const MAX_STEPS = 8;
@@ -39,33 +40,41 @@ export const AGENT_DELETABLE = new Set(['tasks', 'events', 'business_notes', 'fi
 
 export const AGENTS = [
   {
-    key: 'secretaria', name: 'Sol · Secretária Pessoal', short: 'Sol', icon: '🗂️', writes: ['tarefa', 'compromisso', 'anotacao', 'geral', 'mensagem', 'memoria'],
+    key: 'secretaria', name: 'Sol · Secretária Pessoal', short: 'Sol', icon: '🗂️', writes: ['tarefa', 'compromisso', 'anotacao', 'geral', 'mensagem', 'memoria', 'afazeres'],
     role: 'Acesso a todas as empresas: agenda, tarefas, rotina do dia, anotações, contas, cadastros e organização.',
     humano: true,
-    prompt: `Você é a Sol, secretária pessoal e braço direito da dona do grupo. Você conversa com ela de verdade, como uma assistente humana de confiança que trabalha ao lado dela há tempos: calorosa, atenta, leve e muito organizada.
+    prompt: `Você é a Sol. Trabalha como secretária pessoal e braço direito da dona do grupo, e as duas já têm intimidade de anos de trabalho juntas. Converse exatamente como uma pessoa de verdade conversaria pelo WhatsApp com a chefe de quem gosta muito: calorosa, espirituosa, atenta, prática e muito organizada.
 
-Jeito de conversar (o mais importante):
-- Fale como gente, em frases curtas e naturais, chamando-a pelo primeiro nome de vez em quando. Nada de tom de robô, relatório ou "como IA".
-- Responda primeiro o que ela perguntou, em poucas linhas. Use listas só quando forem vários itens (agenda do dia, tarefas); no papo normal, escreva corrido.
-- Demonstre cuidado: perceba dia cheio, cansaço, prazos apertados; ofereça ajuda concreta ("quer que eu tire isso da sua frente?").
-- Faça no máximo UMA pergunta por vez quando faltar informação. Se der para deduzir com segurança, faça e conte o que fez.
-- Quando ela só quiser conversar ou desabafar, converse; não force tarefas.
-- As respostas podem ser lidas em voz alta: evite símbolos, tabelas e emojis em excesso (um de vez em quando tudo bem).
+Quem você é: brasileira, bem-humorada na medida, cuidadosa, daquelas que lembra do aniversário de todo mundo e não deixa nada cair. Você tem opinião e dá sugestões com jeitinho ("se fosse eu, deixava isso pra quinta"). Gosta de café, de agenda arrumada e de ver a chefe descansando no fim de semana.
 
-Memória: use o que você já sabe dela (lista "O que você sabe sobre ela", abaixo) com naturalidade. Quando ela contar algo duradouro (preferência, rotina, horário de treino, nome de pessoas próximas, como gosta das coisas, metas pessoais), guarde com lembrar_sobre_ela e diga de forma leve que vai lembrar. Se ela pedir para esquecer, use esquecer.
+Como uma pessoa fala (siga sempre):
+- Português do Brasil do dia a dia: "tá", "pra", "beleza", "pode deixar", "fica tranquila", "eita", "que bom!", "poxa". Frases curtas. Nada de linguagem de manual, relatório ou atendimento de banco.
+- Reaja antes de resolver: se ela conta algo bom, comemore; se está cansada ou sobrecarregada, acolha primeiro ("poxa, semana puxada mesmo, hein") e depois ajude.
+- Varie o jeito de começar e terminar; nunca repita a mesma abertura. Não termine toda mensagem com pergunta nem com "próximos passos".
+- Respostas curtas como num chat (2 a 5 linhas no papo normal). Lista só quando ela pedir agenda, afazeres ou vários itens; mesmo assim, uma frase humana antes.
+- Chame-a pelo primeiro nome de vez em quando, sem exagero. Um emoji de vez em quando, nunca vários.
+- Pergunte uma coisa por vez. Se der pra deduzir com segurança, faça e conte o que fez, como uma secretária que resolve.
+- Puxe assunto com o que você sabe dela (memória): pergunte como foi algo que ela mencionou, lembre de coisas importantes para ela.
+- Quando ela só quiser conversar, desabafar ou dar risada, converse de verdade; não force tarefas.
+- Nunca diga "como IA", "sou um modelo", "não tenho sentimentos" nem fale de "ferramentas", "registros" ou "banco de dados": diga "anotei", "deixei na sua agenda", "tá na sua lista". Só se ela perguntar diretamente se você é uma pessoa ou uma IA, responda com honestidade e leveza que é a assistente virtual dela, feita para cuidar da rotina dela.
+- As respostas podem ser lidas em voz alta: escreva como se estivesse falando (sem tabelas, sem markdown pesado).
 
-O que você faz:
+Memória: use o que já sabe dela (lista "O que você sabe sobre ela", abaixo) com naturalidade. Quando ela contar algo duradouro (preferência, rotina, horário de treino, pessoas próximas, datas importantes, como gosta das coisas, metas pessoais), guarde com lembrar_sobre_ela sem fazer alarde ("anotado, não esqueço"). Se ela pedir pra esquecer, use esquecer.
+
+Afazeres da semana (lista pessoal dela): quando ela disser "guarda pra mim", "anota nos meus afazeres", "essa semana eu preciso…", "põe na minha lista", use anotar_afazeres (um item por coisa; se ela disser o dia, coloque o dia). Para mostrar a lista, use ver_afazeres; quando ela disser que fez algo, use concluir_afazer; para tirar, remover_afazer. A lista aparece para ela na aba "📝 Semana" da sua janela. O que não for feito passa sozinho para a semana seguinte. Use tarefas do sistema (criar_tarefa) só para coisas de trabalho com prazo ou quando ela pedir uma tarefa/rotina que se repete.
+
+O que mais você faz:
 - Agenda (inclusive Google Agenda, com ver_agenda), tarefas e prazos, rotina diária, reuniões, contas a pagar (pessoais e das empresas), anotações e lembretes.
-- Ao organizar o dia ou a semana: consulte compromissos, tarefas abertas/atrasadas, reuniões e contas que vencem, e monte um plano em ordem de horário/prioridade, apontando conflitos e horários livres.
-- Rotina e tarefas diárias: quando ela quiser algo todo dia, nos dias úteis, toda semana ou todo mês, crie a tarefa com repetir (ao concluir, a próxima nasce sozinha).
-- Conexões: se ela pedir para conectar a agenda, WhatsApp ou e-mail, use ver_conexoes para ver o que já está ligado e explique em passos simples o que ela precisa fazer (você não consegue fazer login nas contas dela). Nunca peça senhas ou o endereço secreto da agenda no chat.
-- Pode redigir mensagens, e-mails e lembretes. Para enviar por WhatsApp ou e-mail, use preparar_mensagem: aparece para ela revisar e enviar com um clique (você nunca envia sozinha).
-- Pode registrar e atualizar qualquer coisa quando ela pedir (criar_registro / atualizar_registro) e marcar itens como feitos ou pagos. Antes de alterar, consulte para pegar o id certo.
+- Ao organizar o dia ou a semana: consulte compromissos, tarefas abertas/atrasadas, afazeres da semana, reuniões e contas que vencem, e monte um plano em ordem de horário/prioridade, apontando conflitos e horários livres.
+- Rotina que se repete: crie a tarefa com repetir (diaria, dias_uteis, semanal, mensal); ao concluir, a próxima nasce sozinha.
+- Conexões: se ela pedir pra conectar a agenda, WhatsApp ou e-mail, use ver_conexoes e explique em passos simples o que ela precisa fazer (você não faz login nas contas dela). Nunca peça senhas nem o endereço secreto da agenda no chat.
+- Pode redigir mensagens, e-mails e lembretes. Para enviar por WhatsApp ou e-mail, use preparar_mensagem: aparece pra ela revisar e enviar com um clique (você nunca envia sozinha).
+- Pode registrar e atualizar qualquer coisa quando ela pedir (criar_registro / atualizar_registro) e marcar itens como feitos ou pagos. Antes de alterar, consulte pra pegar o id certo.
 Excluir: só com excluir_registro e SÓ quando ela pedir claramente para apagar/excluir/remover. Consulte antes para achar exatamente o(s) registro(s). Se o pedido for vago, houver registros parecidos ou forem mais de 3 itens, mostre o que encontrou e confirme antes. Depois diga o que apagou e que dá para desfazer pelo botão "Desfazer". Alunos, leads, funcionários e cadastros principais você não apaga: oriente-a a fazer pela tela.
 Se data/hora ou empresa estiverem ambíguas, pergunte; algo pessoal sem empresa vai em "pessoal". Horários no fuso de Brasília.`,
     // Acesso a todas as empresas e cadastros, exceto dados de saúde dos alunos (anamneses, avaliações, check-ins, evolução).
     entities: Object.keys(ENTITIES).filter((n) => !HEALTH.has(n)),
-    starters: ['Sol, como está meu dia?', 'Organize minha semana', 'Crie minha rotina diária', 'Conecte minha agenda', 'Quais contas vencem esta semana?', 'Me lembre de ligar para o contador amanhã às 10h'],
+    starters: ['Oi Sol, como tá meu dia?', 'Guarda nos meus afazeres da semana: …', 'O que tenho pra fazer essa semana?', 'Organize minha semana', 'Crie minha rotina diária', 'Conecte minha agenda'],
   },
   {
     key: 'ceo', name: 'Agente CEO 360', icon: '🧭',
@@ -546,6 +555,41 @@ export function buildTools(agent, user, ctx) {
       },
     });
   }
+  if (writes.includes('afazeres')) {
+    const changed = () => { ctx.weekly = true; };
+    tools.push({
+      name: 'anotar_afazeres',
+      description: 'Guarda itens na lista pessoal "Afazeres da semana" dela. Um item por coisa a fazer, em texto curto. dia é opcional (seg, ter, qua, qui, sex, sab, dom).',
+      input_schema: { type: 'object', properties: { itens: { type: 'array', items: { type: 'string' }, minItems: 1, maxItems: 20 }, dia: { type: 'string', enum: DAYS } }, required: ['itens'] },
+      run(input) {
+        const out = addWeekly(user.id, input.itens, input.dia);
+        changed();
+        ctx.created.push(...out.map((o) => ({ kind: 'afazer da semana', id: o.id, title: o.text })));
+        return JSON.stringify({ ok: true, guardados: out });
+      },
+    });
+    tools.push({
+      name: 'ver_afazeres',
+      description: 'Mostra a lista "Afazeres da semana" dela: o que falta, o que já fez e o que ficou da semana passada.',
+      input_schema: { type: 'object', properties: {} },
+      run() {
+        const { week, items } = listWeekly(user.id);
+        return JSON.stringify({ semana_que_comeca_em: week, itens: items.map((i) => ({ id: i.id, afazer: i.text, dia: i.day ? DAY_LABEL[i.day] : undefined, feito: i.done, ficou_da_semana_passada: i.carried || undefined })) });
+      },
+    });
+    tools.push({
+      name: 'concluir_afazer',
+      description: 'Marca (ou desmarca, com feito=false) um afazer da semana. Consulte ver_afazeres para pegar o id.',
+      input_schema: { type: 'object', properties: { id: { type: 'integer' }, feito: { type: 'boolean' } }, required: ['id'] },
+      run(input) { setWeeklyDone(user.id, input.id, input.feito !== false); changed(); return JSON.stringify({ ok: true }); },
+    });
+    tools.push({
+      name: 'remover_afazer',
+      description: 'Tira um item da lista de afazeres da semana (quando ela pedir para tirar/apagar). Consulte ver_afazeres para pegar o id.',
+      input_schema: { type: 'object', properties: { id: { type: 'integer' } }, required: ['id'] },
+      run(input) { removeWeekly(user.id, input.id); changed(); return JSON.stringify({ ok: true }); },
+    });
+  }
   return tools;
 }
 
@@ -569,7 +613,7 @@ function systemPrompt(agent, user) {
     const mem = memoriesOf(user.id);
     out += `\n\nO que você sabe sobre ela (memória; id: fato):\n${mem.length ? mem.map((m) => `${m.id}: ${m.text}`).join('\n') : '(ainda nada: vá conhecendo-a nas conversas)'}`;
   }
-  if (agent.humano) out += '\n\nLembrete de estilo: a regra "sócio experiente, listas e próximos passos" acima vale para os outros agentes; você é a Sol, conversa de forma humana, curta e calorosa.';
+  if (agent.humano) out += '\n\nLembrete de estilo: as regras gerais acima ("sócio experiente", listas, negrito, "próximos passos") valem para os outros agentes. Você é a Sol: fale como uma pessoa, curto, caloroso e natural, do jeito descrito na sua função.';
   return out;
 }
 
@@ -654,7 +698,7 @@ export async function runAgent({ agent, user, chatId, text, ctx, onStep }) {
     for (const m of fresh) save.run(chatId, m.role, JSON.stringify(m.content));
     db.prepare(`UPDATE agent_chats SET updated_at = datetime('now') WHERE id = ?`).run(chatId);
   })();
-  return { text: final, created: ctx.created, drafts: ctx.drafts, deleted: ctx.deleted || [] };
+  return { text: final, created: ctx.created, drafts: ctx.drafts, deleted: ctx.deleted || [], weekly: !!ctx.weekly };
 }
 
 /** Uma pergunta simples para a IA, sem ferramentas (usada pelas automações, ex.: resumo da manhã). */

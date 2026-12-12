@@ -6,6 +6,7 @@ import { api } from '../api.js';
 import { can } from '../auth.js';
 import { KeyModal, RoomChat } from './AgentChat.jsx';
 import { Modal, useToast } from './ui.jsx';
+import WeeklyTodos, { useWeekly } from './WeeklyTodos.jsx';
 
 // O que a Sol guardou sobre a pessoa: dá para ver e apagar cada item.
 export function MemoryModal({ onClose }) {
@@ -35,6 +36,13 @@ export function MemoryModal({ onClose }) {
 
 const HIDDEN_ON = ['/agentes', '/escritorio-3d'];
 
+function WeekCount() {
+  const [data, load] = useWeekly();
+  useEffect(() => { const h = () => load(); window.addEventListener('weekly-count', h); return () => window.removeEventListener('weekly-count', h); }, []);
+  const n = data?.items?.filter((i) => !i.done).length || 0;
+  return n ? <span className="sec-count">{n}</span> : null;
+}
+
 export default function SecretaryBubble({ user }) {
   const loc = useLocation();
   const nav = useNavigate();
@@ -44,6 +52,7 @@ export default function SecretaryBubble({ user }) {
   const [error, setError] = useState('');
   const [keyModal, setKeyModal] = useState(false);
   const [memOpen, setMemOpen] = useState(false);
+  const [tab, setTab] = useState('chat');
   const allowed = user && user.role !== 'aluno' && can(user, 'agentes');
 
   const load = () => api('/agentes').then((d) => { setAi(d); setError(''); }).catch((e) => setError(e.message));
@@ -88,7 +97,12 @@ export default function SecretaryBubble({ user }) {
                         : <div className="small muted">Peça para a administradora ligar a IA.</div>}
                     </div>
                   )}
-                  <RoomChat agent={agent} ai={ai} onChanged={load} />
+                  <div className="sec-tabs" role="tablist">
+                    <button role="tab" aria-selected={tab === 'chat'} className={tab === 'chat' ? 'on' : ''} onClick={() => setTab('chat')}>💬 Conversa</button>
+                    <button role="tab" aria-selected={tab === 'semana'} className={tab === 'semana' ? 'on' : ''} onClick={() => setTab('semana')}>📝 Semana <WeekCount /></button>
+                  </div>
+                  <div className="sec-pane" hidden={tab !== 'chat'}><RoomChat agent={agent} ai={ai} onChanged={load} /></div>
+                  {tab === 'semana' && <div className="sec-pane"><WeeklyTodos /></div>}
                 </>
               )}
           </div>

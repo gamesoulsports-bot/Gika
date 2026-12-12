@@ -442,6 +442,48 @@ test('Sol: memória, rotina que se repete, conexões e saudação', async () => 
   await admin('PUT', '/agentes/key', { key: '' });
 });
 
+test('Sol: afazeres da semana guardados pelo chat e pela tela, com o que ficou passando para a semana seguinte', async () => {
+  const agents = await import('../server/agents.js');
+  const { db } = await import('../server/db.js');
+  let n = 0;
+  let toolResult = null;
+  agents.setClientFactory(() => ({ beta: { messages: { create: async (params) => {
+    n++;
+    if (n === 1) return { stop_reason: 'tool_use', content: [
+      { type: 'tool_use', id: 'w1', name: 'anotar_afazeres', input: { itens: ['Ir ao banco', 'Comprar whey'], dia: 'qua' } },
+      { type: 'tool_use', id: 'w2', name: 'ver_afazeres', input: {} },
+    ] };
+    toolResult = params.messages.at(-1).content;
+    return { stop_reason: 'end_turn', content: [{ type: 'text', text: 'Pode deixar, tá na sua lista!' }] };
+  } } } }));
+  await admin('PUT', '/agentes/key', { key: 'sk-ant-api03-' + 'w'.repeat(40) });
+  const body = await fetch(base + '/agentes/secretaria/ask', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'gika', cookie: admin.cookie() }, body: JSON.stringify({ text: 'Guarda pra mim: ir ao banco e comprar whey na quarta' }) }).then((r) => r.text());
+  const done = JSON.parse(body.match(/event: done\ndata: (.*)/)[1]);
+  assert.equal(done.weekly, true);
+  assert.equal(done.created.length, 2);
+  assert.match(toolResult[1].content, /Comprar whey/);
+  let list = (await admin('GET', '/agentes/afazeres')).body;
+  assert.equal(list.items.length, 2);
+  assert.ok(list.items.every((i) => i.day === 'qua' && !i.done));
+  // Pela tela: adicionar, marcar e apagar.
+  list = (await admin('POST', '/agentes/afazeres', { text: 'Ligar pra mãe' })).body;
+  const ligar = list.items.find((i) => i.text === 'Ligar pra mãe');
+  list = (await admin('PATCH', `/agentes/afazeres/${ligar.id}`, { done: true })).body;
+  assert.equal(list.items.find((i) => i.id === ligar.id).done, true);
+  assert.equal((await admin('POST', '/agentes/afazeres', { text: '  ' })).status, 400);
+  // O que não foi feito na semana passada continua aparecendo, marcado.
+  db.prepare("INSERT INTO weekly_todos (user_id, week, text) VALUES ((SELECT id FROM users WHERE role = 'admin' ORDER BY id LIMIT 1), '2020-01-06', 'Renovar CNH')").run();
+  db.prepare("INSERT INTO weekly_todos (user_id, week, text, done) VALUES ((SELECT id FROM users WHERE role = 'admin' ORDER BY id LIMIT 1), '2020-01-06', 'Antigo feito', 1)").run();
+  list = (await admin('GET', '/agentes/afazeres')).body;
+  assert.equal(list.items.find((i) => i.text === 'Renovar CNH').carried, true);
+  assert.ok(!list.items.some((i) => i.text === 'Antigo feito'));
+  const banco = list.items.find((i) => i.text === 'Ir ao banco');
+  assert.equal((await admin('DELETE', `/agentes/afazeres/${banco.id}`)).status, 204);
+  assert.equal((await admin('DELETE', `/agentes/afazeres/${banco.id}`)).status, 404);
+  assert.equal((await admin('GET', '/agentes/saudacao')).body.weekly, 2);
+  await admin('PUT', '/agentes/key', { key: '' });
+});
+
 test('Check-in: aluno usa o mesmo link várias vezes e cada envio vira check-in', async () => {
   const st = (await admin('POST', '/data/students', { full_name: 'Aluna Checkin', status: 'ativo', category: 'presencial' })).body;
   const link = await admin('POST', '/protocol-links', { student_id: st.id, kind: 'checkin' });

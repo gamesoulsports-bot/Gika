@@ -6,6 +6,7 @@ import { db, getSettings, setSetting } from './db.js';
 import { toLocal } from './calendar.js';
 import { addDays } from './metrics.js';
 import { notify, adminIds, pruneNotifications } from './notifications.js';
+import { pruneWeekly } from './weekly.js';
 import { createFormLink } from './routes/forms.js';
 import { status as channelStatus, sendWhatsApp, sendEmail, normalizePhone } from './messaging.js';
 import { aiComplete, aiStatus } from './agents.js';
@@ -346,6 +347,7 @@ export function startScheduler() {
   setInterval(() => {
     try {
       pruneNotifications();
+      pruneWeekly();
       db.prepare(`DELETE FROM automation_runs WHERE started_at < datetime('now', '-180 days')`).run();
       // O texto com o link do aluno não fica guardado depois de 15 dias.
       db.prepare(`UPDATE automation_items SET text = NULL WHERE text IS NOT NULL AND created_at < datetime('now', '-15 days')`).run();

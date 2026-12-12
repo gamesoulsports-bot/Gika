@@ -7,6 +7,7 @@ import { migrateVault } from './vault.js';
 import { migrateCalendar } from './calendar.js';
 import { migrateMessaging } from './messaging.js';
 import { migrateNotifications } from './notifications.js';
+import { migrateWeekly } from './weekly.js';
 
 export const DATA_DIR = path.resolve(process.env.DATA_DIR || 'data');
 export const UPLOAD_DIR = path.join(DATA_DIR, 'uploads');
@@ -29,6 +30,7 @@ export function openDb(file = DB_PATH) {
   migrateMessaging();
   migrateSecurity();
   migrateNotifications();
+  migrateWeekly();
   // Dez/2026: a proprietária pediu para tirar o encerramento por 30 min sem uso.
   if (!db.prepare("SELECT 1 FROM settings WHERE key = 'idle_off_2026'").get()) {
     setSetting('session_idle_minutes', '0');

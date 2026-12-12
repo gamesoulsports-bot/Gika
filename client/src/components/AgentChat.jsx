@@ -102,7 +102,10 @@ function speak(text, onEnd) {
   synth.cancel();
   const u = new SpeechSynthesisUtterance(plain(text));
   u.lang = 'pt-BR';
-  const v = synth.getVoices().find((x) => x.lang?.toLowerCase().startsWith('pt-br')) || synth.getVoices().find((x) => x.lang?.toLowerCase().startsWith('pt'));
+  const voices = synth.getVoices();
+  const pt = voices.filter((x) => x.lang?.toLowerCase().replace('_', '-').startsWith('pt-br'));
+  // Prefere uma voz feminina e natural (nomes comuns nos navegadores), depois qualquer voz em português.
+  const v = pt.find((x) => /luciana|francisca|thalita|vit[oó]ria|maria|female|feminina|google portugu/i.test(x.name)) || pt[0] || voices.find((x) => x.lang?.toLowerCase().startsWith('pt'));
   if (v) u.voice = v;
   u.rate = 1.05;
   u.onend = onEnd;
@@ -148,13 +151,15 @@ function Greeting({ agent }) {
   if (g.tasksToday) parts.push(`${g.tasksToday} tarefa${g.tasksToday > 1 ? 's' : ''} para hoje`);
   if (g.tasksLate) parts.push(`${g.tasksLate} atrasada${g.tasksLate > 1 ? 's' : ''}`);
   if (g.bills) parts.push(`${g.bills} conta${g.bills > 1 ? 's' : ''} vencendo`);
-  const resumo = parts.length ? `Dei uma olhada: ${parts.join(', ')}.` : 'Sua agenda e suas tarefas de hoje estão tranquilas.';
+  if (g.weekly) parts.push(`${g.weekly} afazer${g.weekly > 1 ? 'es' : ''} na sua lista da semana`);
+  const calm = ['Hoje tá tranquilo por aqui, nada pegando fogo. ☕', 'Dia leve hoje, nada atrasado. Aproveita!', 'Tudo em ordem por aqui, pode respirar.'];
+  const resumo = parts.length ? `Já dei uma olhada: ${parts.join(', ')}.` : calm[new Date().getDate() % calm.length];
   return (
     <div className="sol-greet">
       <div className="sol-av" aria-hidden="true">👩‍💼</div>
       <div>
-        <p><strong>{ola}{nome}!</strong> Aqui é a {agent.short || agent.name}. {resumo}</p>
-        <p className="muted small">Pode falar comigo do seu jeito, por texto ou no 📞. Eu organizo agenda, tarefas e rotina, e vou guardando o que você me contar.</p>
+        <p><strong>{ola}{nome}!</strong> {resumo}</p>
+        <p className="muted small">Me chama do seu jeito, por texto, 🎤 ou 📞. Se quiser que eu guarde algo pra semana, é só falar "guarda pra mim…".</p>
       </div>
     </div>
   );
@@ -178,6 +183,7 @@ export function RoomChat({ agent, ai, onChanged }) {
   const silent = useRef(0);
   const sendRef = useRef(null);
   const who = agent.short || agent.name;
+  const inputRef = useRef(null);
   useEffect(() => { setChatId(null); setMsgs([]); setText(''); }, [agent.key]);
   useEffect(() => () => { convoRef.current = false; rec.current?.abort(); window.speechSynthesis?.cancel(); }, []);
   // Escuta uma fala (para sozinha na pausa) e envia; usada na conversa por voz.
@@ -281,19 +287,20 @@ export function RoomChat({ agent, ai, onChanged }) {
     if (!question || busy) return;
     setText('');
     setMsgs((m) => [...m, { role: 'user', text: question }]);
-    setBusy('pensando…');
+    setBusy(agent.humano ? 'digitando…' : 'pensando…');
     const wasNew = !chatId;
     const tools = new Set();
     try {
       await ask(agent.key, { chatId, text: question }, (ev, d) => {
         if (ev === 'start') setChatId(d.chatId);
-        if (ev === 'step') { tools.add(d.tool); setBusy(`${TOOL_LABEL[d.tool] || 'trabalhando'}…`); }
+        if (ev === 'step') { tools.add(d.tool); setBusy(agent.humano ? 'digitando…' : `${TOOL_LABEL[d.tool] || 'trabalhando'}…`); }
         if (ev === 'done') {
           setChatId(d.chatId);
           setMsgs((m) => {
             const idx = m.length;
             const after = () => { setSpeaking((x) => (x === idx ? null : x)); if (convoRef.current) setTimeout(listenOnce, 250); };
             if ((byVoice || voiceReply || convoRef.current) && d.text) { if (speak(d.text, after)) setSpeaking(idx); else after(); } else if (convoRef.current) after();
+            if (d.weekly) setTimeout(() => window.dispatchEvent(new Event('weekly')), 0);
             return [...m, { role: 'assistant', text: d.text, tools: [...tools], drafts: d.drafts, deleted: d.deleted }];
           });
           if (d.created?.length) toast(`Criado: ${d.created.map((c) => `${c.kind} "${c.title}"`).join(', ')}.`);
@@ -313,7 +320,7 @@ export function RoomChat({ agent, ai, onChanged }) {
   }
 
   sendRef.current = send;
-  const convoState = listening ? 'Ouvindo… pode falar' : busy ? `${who} está pensando…` : speaking !== null ? `${who} está falando…` : 'Um instante…';
+  const convoState = listening ? 'Ouvindo… pode falar' : busy ? `${who} está ${agent.humano ? 'pensando no que dizer' : 'pensando'}…` : speaking !== null ? `${who} está falando…` : 'Um instante…';
 
   return (
     <div className="ro-chat">
@@ -338,7 +345,7 @@ export function RoomChat({ agent, ai, onChanged }) {
           <div className="agent-empty">
             {agent.humano ? <Greeting agent={agent} /> : <div className="muted small">Converse com: <strong>{agent.name}</strong>. Lê os dados do sistema e cria tarefas, compromissos e anotações quando você pedir.</div>}
             <div className="agent-starters">
-              {agent.starters.map((st) => <button key={st} className="btn sm" disabled={!configured || !!busy} onClick={() => send(st)}>{st}</button>)}
+              {agent.starters.map((st) => <button key={st} className="btn sm" disabled={!configured || !!busy} onClick={() => (st.endsWith('…') ? (setText(st.replace(/\s*…$/, ' ')), inputRef.current?.focus()) : send(st))}>{st}</button>)}
             </div>
           </div>
         )}
@@ -348,7 +355,7 @@ export function RoomChat({ agent, ai, onChanged }) {
             {m.role === 'assistant' && <button className={`msg-say ${speaking === i ? 'on' : ''}`} onClick={() => say(i, m.text)} title={speaking === i ? 'Parar' : 'Ouvir a resposta'}>{speaking === i ? '⏹ Parar' : '🔊 Ouvir'}</button>}
             {m.drafts?.map((dr, j) => <DraftCard key={j} draft={dr} connected={ms.data} />)}
             {m.deleted?.length > 0 && <DeletedCard items={m.deleted} onRestored={onChanged} />}
-            {m.tools?.length > 0 && <div className="small muted" style={{ marginTop: 6 }}>Consultou: {m.tools.map((t) => TOOL_LABEL[t] || t).join(', ')}</div>}
+            {m.tools?.length > 0 && !agent.humano && <div className="small muted" style={{ marginTop: 6 }}>Consultou: {m.tools.map((t) => TOOL_LABEL[t] || t).join(', ')}</div>}
             {m.role === 'assistant' && (m.tools?.includes('criar_tarefa') || m.tools?.includes('agendar_compromisso')) && (
               <div className="row" style={{ marginTop: 6 }}>
                 {m.tools.includes('criar_tarefa') && <button className="btn sm" onClick={() => nav('/tarefas')}>Ver tarefas</button>}
@@ -364,7 +371,7 @@ export function RoomChat({ agent, ai, onChanged }) {
         <button type="button" className={`mic-btn ${listening ? 'on' : ''}`} onClick={mic} disabled={!configured || !!busy || convo} title={listening ? 'Parar e enviar' : 'Falar com o agente'} aria-label={listening ? 'Parar e enviar' : 'Falar com o agente'}>
           {listening ? '■' : '🎤'}
         </button>
-        <textarea rows={2} value={text} placeholder={!configured ? 'A IA ainda não está ligada.' : listening ? (convo ? 'Ouvindo…' : 'Ouvindo… fale e clique em ■ para enviar') : `Escreva para ${who} ou toque no 🎤 para falar…`} disabled={!configured}
+        <textarea ref={inputRef} rows={2} value={text} placeholder={!configured ? 'A IA ainda não está ligada.' : listening ? (convo ? 'Ouvindo…' : 'Ouvindo… fale e clique em ■ para enviar') : `Escreva para ${who} ou toque no 🎤 para falar…`} disabled={!configured}
           onChange={(e) => setText(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(); } }} />
         <button className="btn primary" disabled={!text.trim() || !!busy || !configured}>Enviar</button>
       </form>

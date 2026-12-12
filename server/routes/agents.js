@@ -5,6 +5,7 @@ import { audit } from '../db.js';
 import { requireModule, requireRole } from '../auth.js';
 import { AGENTS, agentByKey, aiStatus, setApiKey, runAgent, chatView, memoriesOf } from '../agents.js';
 import { dayFacts } from '../automations.js';
+import { listWeekly, addWeekly, setWeeklyDone, editWeekly, removeWeekly } from '../weekly.js';
 import { ENTITIES } from '../../shared/schema.js';
 import { canAccess } from '../auth.js';
 
@@ -34,6 +35,16 @@ r.delete('/memoria/:id', (req, res) => {
   res.status(204).end();
 });
 
+// Afazeres da semana (lista pessoal; cada um mexe só na sua).
+r.get('/afazeres', (req, res) => res.json(listWeekly(req.user.id)));
+r.post('/afazeres', (req, res) => { addWeekly(req.user.id, req.body?.text, req.body?.day); res.status(201).json(listWeekly(req.user.id)); });
+r.patch('/afazeres/:id', (req, res) => {
+  if (req.body?.done !== undefined) setWeeklyDone(req.user.id, req.params.id, !!req.body.done);
+  if (req.body?.text !== undefined || req.body?.day !== undefined) editWeekly(req.user.id, req.params.id, req.body);
+  res.json(listWeekly(req.user.id));
+});
+r.delete('/afazeres/:id', (req, res) => { removeWeekly(req.user.id, req.params.id); res.status(204).end(); });
+
 // Saudação da Sol ao abrir a conversa (sem custo de IA): o resumo do dia em números.
 r.get('/saudacao', (req, res) => {
   const now = new Date(Date.now() - 3 * 3600 * 1000);
@@ -50,6 +61,7 @@ r.get('/saudacao', (req, res) => {
     tasksLate: f.tasks.filter((t) => t.due_date < day).length,
     bills: f.bills.filter((b) => b.due_date <= day).length,
     memories: memoriesOf(req.user.id).length,
+    weekly: listWeekly(req.user.id).items.filter((i) => !i.done).length,
   });
 });
 
@@ -112,7 +124,7 @@ r.post('/:agent/ask', async (req, res) => {
   };
   try {
     const out = await runAgent({ agent, user: req.user, chatId, text, ctx, onStep: (tool) => send('step', { tool }) });
-    send('done', { chatId, text: out.text, created: out.created, drafts: out.drafts, deleted: out.deleted });
+    send('done', { chatId, text: out.text, created: out.created, drafts: out.drafts, deleted: out.deleted, weekly: out.weekly });
   } catch (e) {
     send('error', { chatId, message: e.status ? e.message : 'Erro inesperado ao falar com o agente.' });
     if (!e.status) console.error('Agente', e);
