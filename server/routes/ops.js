@@ -128,10 +128,10 @@ r.get('/students/:id/assessments/compare', requireModule('avaliacoes'), (req, re
 });
 
 // ---------- Relatórios PDF ----------
-r.get('/reports/assessment/:id', requireModule('avaliacoes'), (req, res) => assessmentPdf(res, id(req), req.query.compare ? Number(req.query.compare) : null));
+r.get('/reports/assessment/:id', requireModule('avaliacoes'), (req, res) => assessmentPdf(res, id(req), req.query.compare ? Number(req.query.compare) : null, req.query.obs));
 r.get('/reports/protocol/:id/pdf', requireModule('avaliacoes'), (req, res) => protocolPdf(res, id(req)));
 r.get('/reports/protocol/:id/docx', requireModule('avaliacoes'), async (req, res) => protocolDocx(res, id(req)));
-r.get('/reports/monthly/:id', requireModule('evolucao'), (req, res) => monthlyPdf(res, id(req), req.query.month));
+r.get('/reports/monthly/:id', requireModule('evolucao'), (req, res) => monthlyPdf(res, id(req), req.query.month, req.query.obs));
 r.get('/reports/evolution/:id', requireModule('evolucao'), (req, res) => evolutionPdf(res, id(req), req.query));
 r.get('/reports/evolution/:id/resumo', requireModule('evolucao'), (req, res) => { const d = evolutionData(id(req), req.query.from, req.query.to, evolutionOpts(req.query)); res.json({ from: d.from, to: d.to, assessments: d.assessments, fisica: d.fisCount, postural: !!d.posture, indicators: d.indicators.length, checkins: d.checkins, adherence: d.adherence, scoresImproved: d.scores.filter((x) => x.first != null && x.last != null && x.last > x.first).length, measures: d.measures.length, plan: d.plan?.name || null, indicatorNames: d.indicators.map((i) => i.metric), measureNames: d.compare ? d.compare.rows.map((r) => r.name) : d.measures.map((m) => m.name), scores: d.scores.length, checkinAnswers: d.checkinRows.filter((c) => c.sono || c.energia || c.alimentacao || c.dor).length, months: d.checkinMonths.length, fisList: d.fisList, assessList: d.assessList, anamnese: d.anamnese ? d.anamnese.date : null, conclusions: d.conclusions.length, compare: d.compare ? d.compare.dates.length : 0 }); });
 

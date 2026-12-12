@@ -78,7 +78,7 @@ export function footer(doc) {
 const fmtNum = (v) => (v === null || v === undefined ? '—' : Number(v).toLocaleString('pt-BR'));
 const diff = (a, b) => (a == null || b == null ? '—' : (b - a > 0 ? '+' : '') + fmtNum(Math.round((b - a) * 100) / 100));
 
-export function assessmentPdf(res, assessmentId, compareId) {
+export function assessmentPdf(res, assessmentId, compareId, obs) {
   const a = deserialize('assessments', db.prepare('SELECT * FROM assessments WHERE id = ?').get(assessmentId));
   if (!a) throw new HttpError(404, 'Avaliação não encontrada.');
   const student = db.prepare('SELECT * FROM students WHERE id = ?').get(a.student_id);
@@ -120,11 +120,17 @@ export function assessmentPdf(res, assessmentId, compareId) {
   section(doc, 'Observações técnicas');
   field(doc, 'Observações', a.notes || '—');
   field(doc, 'Próxima reavaliação', a.next_reassessment ? br(a.next_reassessment) : null);
+  const obsTxt = String(obs || '').replace(/\r/g, '').trim().slice(0, 3000);
+  if (obsTxt) {
+    section(doc, 'Observações da treinadora');
+    doc.font('Helvetica-Oblique').fontSize(10.5).fillColor('#222').text(obsTxt, { lineGap: 2 });
+    doc.font('Helvetica').fillColor('#000').moveDown(0.5);
+  }
   footer(doc);
   doc.end();
 }
 
-export function monthlyPdf(res, studentId, month) {
+export function monthlyPdf(res, studentId, month, obs) {
   if (!/^\d{4}-\d{2}$/.test(month || '')) throw new HttpError(400, 'Informe o mês no formato AAAA-MM.');
   const student = db.prepare('SELECT * FROM students WHERE id = ?').get(studentId);
   if (!student) throw new HttpError(404, 'Aluno não encontrado.');
@@ -182,6 +188,12 @@ export function monthlyPdf(res, studentId, month) {
   section(doc, 'Treinamento atual');
   field(doc, 'Programa', plan ? `${plan.name}${plan.phase ? ` — fase ${plan.phase}` : ''}` : 'Nenhum programa entregue.');
   if (plan?.review_date) field(doc, 'Próxima revisão', br(plan.review_date));
+  const obsTxt = String(obs || '').replace(/\r/g, '').trim().slice(0, 3000);
+  if (obsTxt) {
+    section(doc, 'Observações da treinadora');
+    doc.font('Helvetica-Oblique').fontSize(10.5).fillColor('#222').text(obsTxt, { lineGap: 2 });
+    doc.font('Helvetica').fillColor('#000').moveDown(0.5);
+  }
   footer(doc);
   doc.end();
 }

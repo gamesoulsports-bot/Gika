@@ -299,6 +299,8 @@ function EvolutionSummary({ s }) {
 
 function Reports({ s }) {
   const [month, setMonth] = useState(todayStr().slice(0, 7));
+  const [obsM, setObsM] = useState('');
+  const [obsA, setObsA] = useState('');
   const state = useLoad(() => data.list('assessments', { student_id: s.id, status: 'realizada' }), [s.id]);
   return (
     <div className="grid g2">
@@ -306,19 +308,25 @@ function Reports({ s }) {
         <h3>Relatório mensal de acompanhamento</h3>
         <div className="row">
           <input type="month" style={{ width: 'auto' }} value={month} onChange={(e) => setMonth(e.target.value)} />
-          <a className="btn primary" href={`/api/reports/monthly/${s.id}?month=${month}`} target="_blank" rel="noreferrer">Gerar PDF</a>
+          <a className="btn primary" href={`/api/reports/monthly/${s.id}?month=${month}&obs=${encodeURIComponent(obsM)}`} target="_blank" rel="noreferrer">Gerar PDF</a>
         </div>
-        <div className="muted small">Inclui frequência, evolução dos indicadores registrados, check-ins, avaliações do mês e treinamento atual.</div>
+        <label className="ev-field">Observação (entra no PDF)
+          <textarea rows={3} maxLength={3000} value={obsM} onChange={(e) => setObsM(e.target.value)} placeholder="Ex.: Mês de ótima constância! Vamos focar em mobilidade de quadril." />
+        </label>
+        <div className="muted small">Inclui frequência, evolução dos indicadores registrados, check-ins, avaliações do mês, treinamento atual e a sua observação.</div>
       </div>
       <div className="card">
         <h3>Relatórios de avaliação</h3>
+        <label className="ev-field" style={{ marginBottom: 10 }}>Observação (entra no PDF da avaliação)
+          <textarea rows={3} maxLength={3000} value={obsA} onChange={(e) => setObsA(e.target.value)} placeholder="Ex.: Boa evolução de força; atenção ao joelho esquerdo." />
+        </label>
         <Loading state={state}>
           {(rows) => (
             <ul className="plist">
               {rows.map((a) => (
                 <li key={a.id}>
                   <span>{br(a.date)} — {a.type === 'inicial' ? 'Avaliação inicial' : 'Reavaliação'}</span>
-                  <a href={`/api/reports/assessment/${a.id}`} target="_blank" rel="noreferrer">PDF</a>
+                  <a href={`/api/reports/assessment/${a.id}${obsA.trim() ? `?obs=${encodeURIComponent(obsA)}` : ''}`} target="_blank" rel="noreferrer">PDF</a>
                 </li>
               ))}
               {!rows.length && <li className="muted small">Nenhuma avaliação realizada.</li>}
