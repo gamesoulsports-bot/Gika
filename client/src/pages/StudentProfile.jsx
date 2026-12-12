@@ -3,7 +3,7 @@ import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { CATEGORIES, ENTITIES, STUDENT_STATUS, optionLabel } from '@shared/schema.js';
 import { api, data, br, todayStr, addDays } from '../api.js';
 import { Badge, EntityForm, EntityTable, Loading, Modal, PageHead, Tabs, useLoad, useToast, formatValue } from '../components/ui.jsx';
-import { useAuth } from '../auth.js';
+import { useAuth, can } from '../auth.js';
 import { AssessmentCompare } from './Assessments.jsx';
 import { ProgressCharts } from './Evolution.jsx';
 import { DocumentsPanel } from './Documents.jsx';
@@ -140,59 +140,109 @@ function Assessments({ s }) {
 const EV_SECTIONS = [
   ['destaques', 'Destaques em números'],
   ['mensagem', 'Mensagem da treinadora'],
-  ['testes', 'Testes de movimento (0 a 3)'],
-  ['medicoes', 'Medições das avaliações'],
-  ['postura', 'Avaliação postural e devolutiva'],
+  ['anamnese', 'Anamnese'],
+  ['testes', 'Avaliação física (testes de movimento)'],
+  ['postura', 'Avaliação postural + observação'],
+  ['medicoes', 'Comparação entre avaliações'],
+  ['conclusao', 'Conclusão das avaliações'],
   ['indicadores', 'Indicadores com gráfico'],
-  ['constancia', 'Constância (check-ins e treinos)'],
+  ['constancia', 'Constância + média mensal dos check-ins'],
   ['treino', 'Treino atual'],
   ['objetivos', 'Próximos objetivos'],
 ];
+const EV_ALL = EV_SECTIONS.map(([k]) => k);
 
 function EvolutionSummary({ s }) {
+  const toast = useToast();
+  const { user } = useAuth();
   const [from, setFrom] = useState(s.start_date || addDays(todayStr(), -90));
   const [to, setTo] = useState(todayStr());
   const [msg, setMsg] = useState('');
   const [next, setNext] = useState('');
+  const [obsPostura, setObsPostura] = useState('');
+  const [conclusao, setConclusao] = useState('');
   const [secs, setSecs] = useState(() => {
-    try { const v = JSON.parse(localStorage.getItem('ev_secoes')); if (Array.isArray(v)) return v; } catch { /* padrão */ }
-    return EV_SECTIONS.map(([k]) => k);
+    try {
+      const v = JSON.parse(localStorage.getItem('ev_secoes2'));
+      if (Array.isArray(v)) return v;
+    } catch { /* padrão */ }
+    return EV_ALL;
   });
   const [offInd, setOffInd] = useState([]);
   const [offMed, setOffMed] = useState([]);
+  const [offFis, setOffFis] = useState([]);
+  const [offAv, setOffAv] = useState([]);
   const [ckTable, setCkTable] = useState(true);
-  const state = useLoad(() => api(`/reports/evolution/${s.id}/resumo?from=${from}&to=${to}`), [s.id, from, to]);
+  const [tick, setTick] = useState(0);
+  const state = useLoad(() => api(`/reports/evolution/${s.id}/resumo?from=${from}&to=${to}`), [s.id, from, to, tick]);
   const toggleSec = (k) => setSecs((v) => {
     const n = v.includes(k) ? v.filter((x) => x !== k) : [...v, k];
-    localStorage.setItem('ev_secoes', JSON.stringify(n));
+    localStorage.setItem('ev_secoes2', JSON.stringify(n));
     return n;
   });
   const flip = (set) => (name) => set((v) => (v.includes(name) ? v.filter((x) => x !== name) : [...v, name]));
   const d = state.data;
+  const fisOn = d ? d.fisList.filter((f) => !offFis.includes(f.id)) : [];
+  const avOn = d ? d.assessList.filter((a) => !offAv.includes(a.id)) : [];
+  async function delFicha(f) {
+    if (!confirm(`Apagar a avaliação física de ${br(f.date)}? Ela sai da ficha do aluno.`)) return;
+    try { await data.remove('protocols', f.id); toast('Avaliação apagada.'); setTick((t) => t + 1); } catch (e) { toast(e.message, 'error'); }
+  }
   const has = d ? {
-    destaques: true, mensagem: !!msg.trim(), testes: d.scores > 0, medicoes: d.measures > 0, postura: d.postural,
+    destaques: true, mensagem: !!msg.trim(), anamnese: !!d.anamnese, testes: fisOn.length > 0, postura: d.postural || !!obsPostura.trim(),
+    medicoes: avOn.length > 0 && d.measureNames.length > 0, conclusao: avOn.length > 0 || !!conclusao.trim(),
     indicadores: d.indicators > 0, constancia: d.checkins > 0, treino: true, objetivos: !!next.trim(),
   } : {};
   const info = d ? {
-    testes: d.scores ? `${d.fisica} ficha(s)${d.scoresImproved ? ` · ${d.scoresImproved} melhoraram` : ''}` : 'sem ficha física no período',
-    medicoes: d.measures ? `${d.measures} medida(s)` : 'sem medições',
-    postura: d.postural ? '' : 'sem avaliação postural',
+    anamnese: d.anamnese ? `ficha de ${br(d.anamnese)}` : 'sem anamnese',
+    testes: d.fisList.length ? `${fisOn.length} de ${d.fisList.length} ficha(s) no PDF` : 'sem ficha física no período',
+    postura: d.postural ? 'pontos observados + devolutiva' : 'sem avaliação postural — escreva a observação abaixo',
+    medicoes: d.assessList.length ? `${avOn.length} de ${d.assessList.length} avaliação(ões)${avOn.length < 2 ? ' — marque 2 ou mais para comparar' : ''}` : 'sem avaliações no período',
+    conclusao: 'observações de cada avaliação + o seu texto abaixo',
     indicadores: d.indicators ? `${d.indicators} indicador(es)` : 'sem indicadores',
-    constancia: d.checkins ? `${d.checkins} check-in(s)${d.adherence != null ? ` · ${d.adherence}%` : ''}` : 'sem check-ins',
+    constancia: d.checkins ? `${d.checkins} check-in(s) em ${d.months} mês(es)${d.adherence != null ? ` · ${d.adherence}%` : ''}` : 'sem check-ins',
     treino: d.plan || 'em preparação',
     mensagem: msg.trim() ? '' : 'escreva abaixo',
     objetivos: next.trim() ? '' : 'escreva abaixo',
   } : {};
-  const params = new URLSearchParams({ from, to, msg, next, secoes: secs.join(',') });
-  if (d && offInd.length) params.set('indicadores', d.indicatorNames.filter((n) => !offInd.includes(n)).join('|'));
+  const params = new URLSearchParams({ from, to, msg, next, secoes: secs.join(','), obsPostura, conclusao });
   if (!ckTable) params.set('checkins', '0');
+  if (d && offFis.length) params.set('fichas', fisOn.map((f) => f.id).join(','));
+  if (d && offAv.length) params.set('avaliacoes', avOn.map((a) => a.id).join(','));
   if (d && offMed.length) params.set('medidas', d.measureNames.filter((n) => !offMed.includes(n)).join('|'));
+  if (d && offInd.length) params.set('indicadores', d.indicatorNames.filter((n) => !offInd.includes(n)).join('|'));
   const url = `/api/reports/evolution/${s.id}?${params.toString()}`;
   const nothing = d && !EV_SECTIONS.some(([k]) => secs.includes(k) && has[k]);
+  const canDel = can(user, 'avaliacoes', 'excluir');
+  const sub = (k) => {
+    if (!secs.includes(k) || !d) return null;
+    if (k === 'testes' && d.fisList.length) return (
+      <div className="ev-items">{d.fisList.map((f, i) => (
+        <div key={f.id} className="row" style={{ gap: 6 }}>
+          <label><input type="checkbox" checked={!offFis.includes(f.id)} onChange={() => flip(setOffFis)(f.id)} /> Ficha de {br(f.date)}{i === 0 ? ' (1ª)' : ''}</label>
+          {canDel && <button className="linkish small" style={{ color: 'var(--danger)' }} title="Apagar esta avaliação física" onClick={() => delFicha(f)}>apagar</button>}
+        </div>
+      ))}</div>
+    );
+    if (k === 'medicoes' && d.assessList.length) return (
+      <div className="ev-items">
+        {d.assessList.map((a) => <label key={a.id}><input type="checkbox" checked={!offAv.includes(a.id)} onChange={() => flip(setOffAv)(a.id)} /> {a.type === 'inicial' ? 'Avaliação inicial' : 'Reavaliação'} de {br(a.date)}</label>)}
+        {d.measureNames.length > 1 && <div className="muted small" style={{ marginTop: 4 }}>Medidas:</div>}
+        {d.measureNames.length > 1 && d.measureNames.map((n) => <label key={n}><input type="checkbox" checked={!offMed.includes(n)} onChange={() => flip(setOffMed)(n)} /> {n}</label>)}
+      </div>
+    );
+    if (k === 'indicadores' && d.indicatorNames.length > 1) return (
+      <div className="ev-items">{d.indicatorNames.map((n) => <label key={n}><input type="checkbox" checked={!offInd.includes(n)} onChange={() => flip(setOffInd)(n)} /> {n}</label>)}</div>
+    );
+    if (k === 'constancia' && d.checkins > 0) return (
+      <div className="ev-items"><label><input type="checkbox" checked={ckTable} onChange={() => setCkTable((v) => !v)} /> Média mensal das respostas (treinos, esforço, sono, energia, alimentação e dor)</label></div>
+    );
+    return null;
+  };
   return (
     <div className="card ev-card">
       <div className="spread">
-        <h3 style={{ margin: 0 }}>📈 Resumo da evolução para entregar ao aluno</h3>
+        <h3 style={{ margin: 0 }}>📈 Relatório de evolução para entregar ao aluno</h3>
         {nothing ? <button className="btn primary" disabled title="Marque pelo menos uma parte com dados">Gerar PDF</button>
           : <a className="btn primary" href={url} target="_blank" rel="noreferrer">Gerar PDF</a>}
       </div>
@@ -211,15 +261,7 @@ function EvolutionSummary({ s }) {
                     <input type="checkbox" checked={secs.includes(k)} onChange={() => toggleSec(k)} />
                     <span className="grow">{l}{info[k] && <em>{info[k]}</em>}</span>
                   </label>
-                  {k === 'indicadores' && secs.includes(k) && d.indicatorNames.length > 1 && (
-                    <div className="ev-items">{d.indicatorNames.map((n) => <label key={n}><input type="checkbox" checked={!offInd.includes(n)} onChange={() => flip(setOffInd)(n)} /> {n}</label>)}</div>
-                  )}
-                  {k === 'constancia' && secs.includes(k) && d.checkins > 0 && (
-                    <div className="ev-items"><label><input type="checkbox" checked={ckTable} onChange={() => setCkTable((v) => !v)} /> Respostas de cada check-in (treinos, esforço, sono, energia, alimentação e dor)</label></div>
-                  )}
-                  {k === 'medicoes' && secs.includes(k) && d.measureNames.length > 1 && (
-                    <div className="ev-items">{d.measureNames.map((n) => <label key={n}><input type="checkbox" checked={!offMed.includes(n)} onChange={() => flip(setOffMed)(n)} /> {n}</label>)}</div>
-                  )}
+                  {sub(k)}
                 </div>
               ))}
             </div>
@@ -228,7 +270,17 @@ function EvolutionSummary({ s }) {
       </div>
       {secs.includes('mensagem') && (
         <label className="ev-field">Mensagem para o aluno
-          <textarea rows={3} maxLength={1500} value={msg} onChange={(e) => setMsg(e.target.value)} placeholder="Ex.: Que orgulho da sua dedicação nesses meses! Sua mobilidade de tornozelo melhorou muito…" />
+          <textarea rows={3} maxLength={1500} value={msg} onChange={(e) => setMsg(e.target.value)} placeholder="Ex.: Que orgulho da sua dedicação nesses meses!" />
+        </label>
+      )}
+      {secs.includes('postura') && (
+        <label className="ev-field">Observação da treinadora sobre a avaliação postural
+          <textarea rows={3} maxLength={2000} value={obsPostura} onChange={(e) => setObsPostura(e.target.value)} placeholder="Ex.: Os ombros estão mais alinhados; seguimos com o fortalecimento da escápula." />
+        </label>
+      )}
+      {secs.includes('conclusao') && (
+        <label className="ev-field">Conclusão da treinadora sobre as avaliações
+          <textarea rows={3} maxLength={3000} value={conclusao} onChange={(e) => setConclusao(e.target.value)} placeholder="Ex.: Comparando com a primeira avaliação, houve ganho de mobilidade e força…" />
         </label>
       )}
       {secs.includes('objetivos') && (
@@ -236,7 +288,7 @@ function EvolutionSummary({ s }) {
           <textarea rows={3} maxLength={1500} value={next} onChange={(e) => setNext(e.target.value)} placeholder={'Ex.:\nAumentar a carga no agachamento\nTreinar 4x por semana'} />
         </label>
       )}
-      <div className="small muted">Marque só o que quer entregar; partes sem dados no período ficam de fora sozinhas. O sistema lembra as partes que você costuma marcar. A mensagem e os objetivos não ficam salvos; só entram no PDF.</div>
+      <div className="small muted">Tudo num PDF só. Marque o que quer entregar; partes sem dados ficam de fora sozinhas. Desmarque uma ficha física para tirá-la do PDF (ou use “apagar” para excluí-la de vez). Os textos que você escreve aqui não ficam salvos; só entram no PDF.</div>
     </div>
   );
 }

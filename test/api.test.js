@@ -1255,6 +1255,14 @@ test('Resumo da evolução do aluno: dados do período e PDF para entregar', asy
   const part = await fetch(`${base}/reports/evolution/${st.id}?from=2026-06-01&to=2026-12-01&secoes=testes&indicadores=nada`, { headers: { cookie: admin.cookie() } });
   assert.equal(part.status, 200);
   assert.ok((await part.arrayBuffer()).byteLength < fullLen, 'PDF só com os testes é menor');
+  // Escolher fichas e avaliações: tirar a primeira ficha física.
+  const fl = r.body.fisList;
+  assert.equal(fl.length, 2);
+  const r2 = await admin('GET', `/reports/evolution/${st.id}/resumo?from=2026-06-01&to=2026-12-01&fichas=${fl[1].id}&avaliacoes=${r.body.assessList.map((a) => a.id).join(',')}`);
+  assert.equal(r2.body.fisica, 1);
+  assert.equal(r2.body.compare, 2);
+  const full = await fetch(`${base}/reports/evolution/${st.id}?from=2026-06-01&to=2026-12-01&fichas=${fl[1].id}&obsPostura=Ombros%20melhores&conclusao=Evoluiu%20bem`, { headers: { cookie: admin.cookie() } });
+  assert.equal(full.status, 200);
   assert.equal((await admin('GET', `/reports/evolution/${st.id}/resumo?from=2026-12-01&to=2026-06-01`)).status, 400);
   assert.equal((await client()('GET', `/reports/evolution/${st.id}/resumo`)).status, 401);
 });

@@ -29,7 +29,7 @@ function checkinAnswers(feedback) {
 const clean = (s, n = 1500) => String(s || '').replace(/\r/g, '').trim().slice(0, n);
 
 /** Dados do resumo (também usados na prévia da tela). */
-export function evolutionData(studentId, from, to) {
+export function evolutionData(studentId, from, to, opts = {}) {
   const student = db.prepare('SELECT * FROM students WHERE id = ?').get(studentId);
   if (!student) throw new HttpError(404, 'Aluno não encontrado.');
   const f = /^\d{4}-\d{2}-\d{2}$/.test(from || '') ? from : (student.start_date || '2000-01-01');
@@ -37,6 +37,9 @@ export function evolutionData(studentId, from, to) {
   if (f > t) throw new HttpError(400, 'A data inicial precisa ser antes da final.');
 
   const assessments = db.prepare(`SELECT * FROM assessments WHERE student_id = ? AND status = 'realizada' AND date BETWEEN ? AND ? ORDER BY date, id`).all(studentId, f, t).map((a) => deserialize('assessments', a));
+  const assessList = assessments.map((a) => ({ id: a.id, date: a.date, type: a.type }));
+  const pickA = Array.isArray(opts.avaliacoes) ? assessments.filter((a) => opts.avaliacoes.includes(a.id)) : assessments.slice();
+  assessments.length = 0; assessments.push(...pickA);
   const firstA = assessments[0] || null;
   const lastA = assessments.length > 1 ? assessments[assessments.length - 1] : null;
   const measures = [];
@@ -50,20 +53,53 @@ export function evolutionData(studentId, from, to) {
     for (const m of firstA.metrics || []) if (m.value != null) measures.push({ name: m.name + (m.side ? ` (${m.side})` : ''), unit: m.unit || '', first: Number(m.value), last: null });
   }
 
-  const prots = db.prepare(`SELECT * FROM protocols WHERE student_id = ? AND date BETWEEN ? AND ? ORDER BY date, id`).all(studentId, f, t).map((p) => deserialize('protocols', p));
-  const fis = prots.filter((p) => p.kind === 'fisica');
-  const scores = [];
-  if (fis.length) {
-    const a = fis[0].answers || {};
-    const b = fis.length > 1 ? fis[fis.length - 1].answers || {} : null;
-    for (const sec of PROTOCOLS.fisica.sections) {
-      const it = sec.items.find((i) => i.type === 'score');
-      if (!it) continue;
-      const s1 = a[it.id] === undefined || a[it.id] === '' ? null : Number(a[it.id]);
-      const s2 = b ? (b[it.id] === undefined || b[it.id] === '' ? null : Number(b[it.id])) : null;
-      if (s1 != null || s2 != null) scores.push({ test: sec.title, first: s1, last: s2 });
+  // Comparação entre avaliações (até 4: a primeira e as 3 mais recentes escolhidas).
+  const cmpA = assessments.length > 4 ? [assessments[0], ...assessments.slice(-3)] : assessments;
+  const cmpRows = new Map();
+  cmpA.forEach((a, i) => {
+    for (const m of a.metrics || []) {
+      if (m.value == null || m.value === '') continue;
+      const k = `${m.name}${m.side ? ` (${m.side})` : ''}`;
+      if (!cmpRows.has(k)) cmpRows.set(k, { name: k, unit: m.unit || '', vals: cmpA.map(() => null) });
+      cmpRows.get(k).vals[i] = Number(m.value);
     }
+  });
+  const compare = cmpA.length > 1 ? { dates: cmpA.map((a) => a.date), rows: [...cmpRows.values()] } : null;
+  const conclusions = assessments.map((a) => ({
+    date: a.date, type: a.type,
+    items: [['Objetivos', a.goals], ['Limitações funcionais', a.functional_limitations], ['Mobilidade', a.mobility], ['Estabilidade', a.stability], ['Força', a.strength], ['Controle motor', a.motor_control], ['Testes específicos', a.specific_tests], ['Conclusão / observações', a.notes]]
+      .filter(([, v]) => v && String(v).trim()),
+  })).filter((c) => c.items.length);
+
+  const prots = db.prepare(`SELECT * FROM protocols WHERE student_id = ? AND date BETWEEN ? AND ? ORDER BY date, id`).all(studentId, f, t).map((p) => deserialize('protocols', p));
+  const fisAll = prots.filter((p) => p.kind === 'fisica');
+  const fisList = fisAll.map((p) => ({ id: p.id, date: p.date }));
+  const fis = Array.isArray(opts.fichas) ? fisAll.filter((p) => opts.fichas.includes(p.id)) : fisAll;
+  // Até 4 fichas lado a lado: a primeira e as 3 mais recentes.
+  const fisCols = fis.length > 4 ? [fis[0], ...fis.slice(-3)] : fis;
+  const scores = [];
+  for (const sec of PROTOCOLS.fisica.sections) {
+    const it = sec.items.find((i) => i.type === 'score');
+    if (!it || !fisCols.length) continue;
+    const vals = fisCols.map((f) => { const v = (f.answers || {})[it.id]; return v === undefined || v === '' || v == null ? null : Number(v); });
+    const obs = clean((fisCols[fisCols.length - 1].answers || {})[`${it.id}_obs`] || '', 300);
+    if (vals.some((v) => v != null)) scores.push({ test: sec.title, vals, first: vals[0], last: vals.length > 1 ? vals[vals.length - 1] : null, obs });
   }
+  const fisDates = fisCols.map((f) => f.date);
+  // Anamnese: a ficha mais recente (protocolo novo ou ficha antiga).
+  const anaP = db.prepare(`SELECT * FROM protocols WHERE student_id = ? AND kind = 'anamnese' ORDER BY date DESC, id DESC LIMIT 1`).get(studentId);
+  let anamnese = null;
+  if (anaP) {
+    const ans = deserialize('protocols', anaP).answers || {};
+    const skip = new Set(['nome', 'nascimento', 'email']);
+    const rows = PROTOCOLS.anamnese.sections.flatMap((sec) => sec.items).filter((it) => !skip.has(it.id) && ans[it.id] != null && String(ans[it.id]).trim() !== '')
+      .map((it) => [it.label, it.type === 'yesno' ? (ans[it.id] === true || ans[it.id] === 'sim' || ans[it.id] === 'Sim' ? 'Sim' : ans[it.id] === false ? 'Não' : String(ans[it.id])) : clean(ans[it.id], 800)]);
+    anamnese = { date: anaP.date, rows };
+  } else {
+    const a = db.prepare('SELECT * FROM anamneses WHERE student_id = ? ORDER BY date DESC, id DESC LIMIT 1').get(studentId);
+    if (a) anamnese = { date: a.date, rows: [['Objetivos', a.goals], ['Histórico esportivo', a.sport_history], ['Lesões', a.injury_history], ['Cirurgias', a.surgeries], ['Condições de saúde', a.health_conditions], ['Medicamentos', a.medications], ['Limitações funcionais', a.functional_limitations], ['Sintomas', a.symptoms], ['Rotina', a.routine], ['Observações', a.notes]].filter(([, v]) => v && String(v).trim()).map(([k, v]) => [k, clean(v, 800)]) };
+  }
+  if (anamnese && !anamnese.rows.length) anamnese = null;
   const pos = prots.filter((p) => p.kind === 'postural');
   const postureCount = (ans) => {
     let sim = 0, leve = 0;
@@ -78,6 +114,14 @@ export function evolutionData(studentId, from, to) {
     firstDate: pos[0].date, lastDate: pos.length > 1 ? pos[pos.length - 1].date : null,
     first: postureCount(pos[0].answers), last: pos.length > 1 ? postureCount(pos[pos.length - 1].answers) : null,
     devolutiva: (pos[pos.length - 1].answers || {}).devolutiva || null,
+    items: (() => {
+      const ans = pos[pos.length - 1].answers || {};
+      const out = [];
+      for (const sec of PROTOCOLS.postural.sections) for (const it of sec.items) {
+        if (it.type === 'choice' && (ans[it.id] === 'Sim' || ans[it.id] === 'Levemente')) out.push([sec.title, it.label, ans[it.id], clean(ans[`${it.id}_obs`] || '', 200)]);
+      }
+      return out;
+    })(),
   } : null;
 
   const progRows = db.prepare('SELECT metric, value, unit, date FROM progress WHERE student_id = ? AND date BETWEEN ? AND ? AND value IS NOT NULL ORDER BY metric, date, id').all(studentId, f, t);
@@ -94,9 +138,30 @@ export function evolutionData(studentId, from, to) {
 
   return {
     student, from: f, to: t,
-    assessments: assessments.length, firstA, lastA, measures, scores, fisCount: fis.length, posture, indicators,
+    assessments: assessments.length, firstA, lastA, measures, scores, fisCount: fis.length, fisDates, fisList, assessList, compare, conclusions, anamnese, posture, indicators,
     checkins: checkins.length, sessionsDone: done, sessionsPlanned: planned, adherence: planned ? Math.round((done / planned) * 100) : null,
     effort: efforts.length ? Math.round((efforts.reduce((a, b) => a + b, 0) / efforts.length) * 10) / 10 : null,
+    checkinMonths: (() => {
+      const rows = checkins.map((c) => ({ ...c, ...checkinAnswers(c.feedback) }));
+      const by = new Map();
+      for (const r of rows) { const m = String(r.date).slice(0, 7); if (!by.has(m)) by.set(m, []); by.get(m).push(r); }
+      const mode = (arr, k) => {
+        const cnt = {};
+        for (const r of arr) if (r[k]) cnt[r[k]] = (cnt[r[k]] || 0) + 1;
+        const top = Object.entries(cnt).sort((a, b) => b[1] - a[1])[0];
+        return top ? top[0] : null;
+      };
+      return [...by.entries()].map(([m, arr]) => {
+        const dn = arr.reduce((a, r) => a + (r.sessions_done || 0), 0);
+        const pl = arr.reduce((a, r) => a + (r.sessions_planned || 0), 0);
+        const ef = arr.map((r) => r.effort).filter((e) => e != null);
+        const dores = arr.filter((r) => r.dor && r.dor !== 'Não').length;
+        return { month: m, n: arr.length, done: dn, planned: pl, pct: pl ? Math.round((dn / pl) * 100) : null,
+          effort: ef.length ? Math.round((ef.reduce((a, b) => a + b, 0) / ef.length) * 10) / 10 : null,
+          sono: mode(arr, 'sono'), energia: mode(arr, 'energia'), alimentacao: mode(arr, 'alimentacao'),
+          dor: arr.some((r) => r.dor) ? (dores ? `${dores} de ${arr.length}` : 'Sem dor') : null };
+      });
+    })(),
     checkinRows: checkins.map((c) => ({ date: c.date, done: c.sessions_done, planned: c.sessions_planned, effort: c.effort, ...checkinAnswers(c.feedback) })),
     presencial: sessions, plan: plans[0] || null, plansCount: plans.length,
   };
@@ -135,12 +200,16 @@ function highlight(doc, items) {
   doc.y = y + 62;
 }
 
-export const SECTIONS = ['destaques', 'mensagem', 'testes', 'medicoes', 'postura', 'indicadores', 'constancia', 'treino', 'objetivos'];
+export const SECTIONS = ['destaques', 'mensagem', 'anamnese', 'testes', 'postura', 'medicoes', 'conclusao', 'indicadores', 'constancia', 'treino', 'objetivos'];
 const listParam = (v, sep = ',') => (v == null ? null : String(v).split(sep).map((x) => x.trim()).filter(Boolean));
 
-export function evolutionPdf(res, studentId, { from, to, msg, next, secoes, indicadores, medidas, checkins: ckParam } = {}) {
+const idList = (v) => (v == null ? undefined : String(v).split(',').map(Number).filter((n) => Number.isInteger(n) && n > 0));
+export function evolutionOpts(q = {}) { return { fichas: idList(q.fichas), avaliacoes: idList(q.avaliacoes) }; }
+
+export function evolutionPdf(res, studentId, q = {}) {
+  const { from, to, msg, next, secoes, indicadores, medidas, checkins: ckParam, obsPostura, conclusao } = q;
   const checkinsOn = ckParam !== '0';
-  const d = evolutionData(studentId, from, to);
+  const d = evolutionData(studentId, from, to, evolutionOpts(q));
   // O que entra no PDF: sem o parâmetro, tudo; com ele, só o que foi marcado.
   const want = listParam(secoes);
   const on = (k) => !want || want.includes(k);
@@ -167,30 +236,75 @@ export function evolutionPdf(res, studentId, { from, to, msg, next, secoes, indi
     doc.font('Helvetica').fillColor('#000').moveDown(0.5);
   }
 
+  if (d.anamnese && on('anamnese')) {
+    section(doc, `Anamnese — ${br(d.anamnese.date)}`);
+    for (const [k, v] of d.anamnese.rows) field(doc, k, v);
+  }
+
   if (d.scores.length && on('testes')) {
-    section(doc, d.scores.some((s) => s.last != null) ? 'Testes de movimento (nota de 0 a 3)' : 'Testes de movimento — ponto de partida (nota de 0 a 3)');
-    const two = d.scores.some((s) => s.last != null);
-    table(doc, two ? ['Teste', 'Início', 'Agora', ''] : ['Teste', 'Nota'],
-      d.scores.map((s) => two
-        ? [s.test, s.first ?? '—', s.last ?? '—', s.first != null && s.last != null ? (s.last > s.first ? 'Melhorou' : s.last < s.first ? 'Atenção' : 'Manteve') : '']
-        : [s.test, s.first ?? '—']),
-      two ? [235, 70, 70, 120] : [400, 95]);
+    const n = d.fisDates.length;
+    section(doc, n > 1 ? 'Avaliação física — testes de movimento (nota de 0 a 3)' : 'Avaliação física — ponto de partida (nota de 0 a 3)');
+    const colW = n > 1 ? Math.floor(150 / n) : 95;
+    const head = ['Teste', ...d.fisDates.map(br), ...(n > 1 ? ['Resultado'] : [])];
+    table(doc, head,
+      d.scores.map((s) => [s.test, ...s.vals.map((v) => v ?? '—'),
+        ...(n > 1 ? [s.first != null && s.last != null ? (s.last > s.first ? 'Melhorou' : s.last < s.first ? 'Atenção' : 'Manteve') : ''] : [])]),
+      n > 1 ? [235, ...d.fisDates.map(() => colW), 495 - 235 - colW * n] : [400, 95]);
+    const obs = d.scores.filter((s) => s.obs);
+    if (obs.length) { for (const s of obs) field(doc, `Observação — ${s.test}`, s.obs); }
     doc.fontSize(8).fillColor(MUTED).text('0 = dor ao executar · 1 = não conseguiu · 2 = executou com alguma disfunção · 3 = completo, sem erros').fillColor('#000').moveDown(0.4);
   }
 
-  if (d.measures.length && on('medicoes')) {
-    section(doc, d.lastA ? `Medições — ${br(d.firstA.date)} x ${br(d.lastA.date)}` : `Medições — ${br(d.firstA.date)}`);
-    table(doc, d.lastA ? ['Medida', 'Início', 'Agora', 'Variação'] : ['Medida', 'Resultado'],
-      d.measures.map((m) => (d.lastA ? [m.name, `${num(m.first)} ${m.unit}`, `${num(m.last)} ${m.unit}`, signed(m.last - m.first)] : [m.name, `${num(m.first)} ${m.unit}`])),
-      d.lastA ? [205, 95, 95, 100] : [300, 195]);
-  }
-
-  if (d.posture && on('postura')) {
+  const obsP = clean(obsPostura, 2000);
+  if ((d.posture || obsP) && on('postura')) {
     section(doc, 'Avaliação postural');
     const p = d.posture;
-    const txt = (c) => `${c.sim} ponto(s) de atenção e ${c.leve} leve(s)`;
-    field(doc, p.lastDate ? `${br(p.firstDate)} a ${br(p.lastDate)}` : br(p.firstDate), p.last ? `Início: ${txt(p.first)}.  Agora: ${txt(p.last)}.` : `${txt(p.first)}.`);
-    if (p.devolutiva) field(doc, 'Devolutiva', clean(p.devolutiva, 2000));
+    if (p) {
+      const txt = (c) => `${c.sim} ponto(s) de atenção e ${c.leve} leve(s)`;
+      field(doc, p.lastDate ? `${br(p.firstDate)} a ${br(p.lastDate)}` : br(p.firstDate), p.last ? `Início: ${txt(p.first)}.  Agora: ${txt(p.last)}.` : `${txt(p.first)}.`);
+      if (p.items.length) table(doc, ['Região', 'Ponto observado', 'Resultado', 'Observação'], p.items.map(([a, b, c, o]) => [a, b, c, o || '—']), [100, 175, 70, 150]);
+      if (p.devolutiva) field(doc, 'Devolutiva', clean(p.devolutiva, 2000));
+    }
+    if (obsP) {
+      doc.font('Helvetica-Bold').fontSize(9).fillColor(MUTED).text('OBSERVAÇÃO DA TREINADORA');
+      doc.font('Helvetica-Oblique').fontSize(10.5).fillColor('#222').text(obsP, { lineGap: 2 });
+      doc.font('Helvetica').fillColor('#000').moveDown(0.5);
+    }
+  }
+
+  if (on('medicoes') && (d.compare || d.measures.length)) {
+    if (d.compare) {
+      const n = d.compare.dates.length;
+      const keep = pickMed ? d.compare.rows.filter((r) => pickMed.includes(r.name)) : d.compare.rows;
+      if (keep.length) {
+        section(doc, 'Comparação entre avaliações');
+        const colW = Math.floor(240 / n);
+        table(doc, ['Medida', ...d.compare.dates.map(br), 'Variação'],
+          keep.map((r) => {
+            const f = r.vals.find((v) => v != null); const l = [...r.vals].reverse().find((v) => v != null);
+            return [r.name, ...r.vals.map((v) => (v == null ? '—' : `${num(v)} ${r.unit}`)), f != null && l != null && r.vals.filter((v) => v != null).length > 1 ? signed(l - f) : '—'];
+          }),
+          [175, ...d.compare.dates.map(() => colW), 495 - 175 - colW * n]);
+      }
+    } else {
+      section(doc, `Medições — ${br(d.firstA.date)}`);
+      table(doc, ['Medida', 'Resultado'], d.measures.map((m) => [m.name, `${num(m.first)} ${m.unit}`]), [300, 195]);
+    }
+  }
+
+  const concl = clean(conclusao, 3000);
+  if ((d.conclusions.length || concl) && on('conclusao')) {
+    section(doc, 'Conclusão das avaliações');
+    for (const c of d.conclusions) {
+      if (doc.y > doc.page.height - 100) doc.addPage();
+      doc.font('Helvetica-Bold').fontSize(10).fillColor(BRAND).text(`${c.type === 'inicial' ? 'Avaliação inicial' : 'Reavaliação'} — ${br(c.date)}`).fillColor('#000').moveDown(0.2);
+      for (const [k, v] of c.items) field(doc, k, clean(v, 1500));
+    }
+    if (concl) {
+      doc.font('Helvetica-Bold').fontSize(9).fillColor(MUTED).text('CONCLUSÃO DA TREINADORA');
+      doc.font('Helvetica-Oblique').fontSize(10.5).fillColor('#222').text(concl, { lineGap: 2 });
+      doc.font('Helvetica').fillColor('#000').moveDown(0.5);
+    }
   }
 
   if (d.indicators.length && on('indicadores')) {
@@ -214,12 +328,15 @@ export function evolutionPdf(res, studentId, { from, to, msg, next, secoes, indi
     section(doc, 'Constância');
     if (d.presencial) field(doc, 'Treinos presenciais concluídos', String(d.presencial));
     if (d.checkins) field(doc, 'Check-ins enviados', `${d.checkins}${d.sessionsPlanned ? ` · ${d.sessionsDone} de ${d.sessionsPlanned} treinos feitos (${d.adherence}%)` : ''}${d.effort != null ? ` · esforço médio ${num(d.effort)}/10` : ''}`);
-    if (d.checkinRows.length && checkinsOn) {
+    if (d.checkinMonths.length && checkinsOn) {
       doc.moveDown(0.3);
-      table(doc, ['Check-in', 'Treinos', 'Esforço', 'Sono', 'Energia', 'Alimentação', 'Dor'],
-        d.checkinRows.slice(-12).map((c) => [br(c.date), c.planned ? `${c.done ?? 0}/${c.planned}` : (c.done ?? '—'), c.effort != null ? `${num(c.effort)}/10` : '—', c.sono || '—', c.energia || '—', c.alimentacao || '—', c.dor || '—']),
-        [70, 55, 55, 70, 70, 80, 95]);
-      if (d.checkinRows.length > 12) doc.fontSize(8).fillColor(MUTED).text(`Mostrando os 12 check-ins mais recentes de ${d.checkinRows.length}.`).fillColor('#000');
+      if (doc.y > doc.page.height - 140) doc.addPage();
+      doc.font('Helvetica-Bold').fontSize(9).fillColor(MUTED).text('MÉDIA DOS CHECK-INS POR MÊS').fillColor('#000').font('Helvetica').moveDown(0.2);
+      const MES = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
+      table(doc, ['Mês', 'Check-ins', 'Treinos feitos', 'Esforço', 'Sono', 'Energia', 'Alimentação', 'Dor'],
+        d.checkinMonths.map((m) => [`${MES[Number(m.month.slice(5)) - 1]}/${m.month.slice(0, 4)}`, m.n, m.pct != null ? `${m.done}/${m.planned} (${m.pct}%)` : '—', m.effort != null ? `${num(m.effort)}/10` : '—', m.sono || '—', m.energia || '—', m.alimentacao || '—', m.dor || '—']),
+        [55, 50, 80, 50, 55, 55, 70, 80]);
+      doc.fontSize(8).fillColor(MUTED).text('Sono, energia e alimentação: resposta mais frequente no mês. Dor: em quantos check-ins o aluno relatou dor ou desconforto.').fillColor('#000').moveDown(0.3);
     }
   }
 
