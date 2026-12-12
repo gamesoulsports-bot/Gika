@@ -307,12 +307,6 @@ r.get('/escritorio-virtual', (req, res, next) => (canAccess(req.user, 'agentes')
   const money = (v) => 'R$ ' + Number(v || 0).toFixed(2).replace('.', ',');
   const item = (text, detail, link, urgent = false) => ({ text, detail, link, urgent });
   const BIZ = { grupo: 'Grupo', gika: 'Gika', gfit: 'GFIT', gamesoul: 'Game Soul', pessoal: 'Pessoal' };
-  // Checklists diários da Gika ainda não concluídos hoje.
-  const daily = db.prepare(`SELECT * FROM checklists WHERE business = 'gika' AND frequency = 'diario' ORDER BY id`).all().flatMap((l) => {
-    const run = db.prepare('SELECT done FROM checklist_runs WHERE checklist_id = ? AND period_key = ?').get(l.id, periodKey('diario', t));
-    const done = run ? JSON.parse(run.done) : [];
-    return JSON.parse(l.items || '[]').map((txt, i) => (done.includes(i) ? null : item(txt, l.name, '/tarefas?empresa=gika'))).filter(Boolean);
-  });
   const billing = billingBoard(t, 7).filter((b) => b.situation === 'vencido' || b.situation === 'vencendo');
   const agents = [
     {
@@ -359,8 +353,8 @@ r.get('/escritorio-virtual', (req, res, next) => (canAccess(req.user, 'agentes')
     {
       key: 'processos', module: 'tarefas', name: 'Davi', role: 'Operações', link: '/tarefas?empresa=gika',
       items: [
+        // Só as tarefas pendentes (os itens dos checklists diários não entram na fila).
         ...p.tasks.map((x) => item(x.title, x.due_date ? `prazo ${brd(x.due_date)}` : 'sem prazo', '/tarefas', Boolean(x.due_date && x.due_date < t))),
-        ...daily,
       ],
     },
     // ---- Agentes do grupo inteiro ----
