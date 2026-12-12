@@ -12,6 +12,20 @@ const GREEN = '#2F8F4E';
 const br = (s) => (s ? String(s).slice(0, 10).split('-').reverse().join('/') : '—');
 const num = (v) => (v === null || v === undefined || v === '' ? '—' : Number(v).toLocaleString('pt-BR', { maximumFractionDigits: 2 }));
 const signed = (d) => (d > 0 ? '+' : '') + num(Math.round(d * 100) / 100);
+// Respostas do check-in do aluno: ficam no texto do feedback como "• <pergunta> <resposta>".
+const CK_ITEMS = (() => {
+  const items = (PROTOCOLS.checkin?.sections || []).flatMap((x) => x.items);
+  return ['sono', 'energia', 'alimentacao', 'dor'].map((id) => ({ id, label: items.find((i) => i.id === id)?.label })).filter((i) => i.label);
+})();
+function checkinAnswers(feedback) {
+  const out = {};
+  const lines = String(feedback || '').split('\n');
+  for (const it of CK_ITEMS) {
+    const ln = lines.find((l) => l.startsWith(`• ${it.label} `));
+    if (ln) out[it.id] = ln.slice(it.label.length + 3).replace(/\s*\(.*\)\s*$/, '').trim();
+  }
+  return out;
+}
 const clean = (s, n = 1500) => String(s || '').replace(/\r/g, '').trim().slice(0, n);
 
 /** Dados do resumo (também usados na prévia da tela). */
@@ -71,7 +85,7 @@ export function evolutionData(studentId, from, to) {
   for (const p of progRows) { if (!byMetric.has(p.metric)) byMetric.set(p.metric, []); byMetric.get(p.metric).push(p); }
   const indicators = [...byMetric.entries()].map(([metric, arr]) => ({ metric, unit: arr[arr.length - 1].unit || '', points: arr.map((p) => ({ date: p.date, value: Number(p.value) })) }));
 
-  const checkins = db.prepare('SELECT date, sessions_done, sessions_planned, effort FROM checkins WHERE student_id = ? AND date BETWEEN ? AND ? ORDER BY date').all(studentId, f, t);
+  const checkins = db.prepare('SELECT date, sessions_done, sessions_planned, effort, feedback FROM checkins WHERE student_id = ? AND date BETWEEN ? AND ? ORDER BY date').all(studentId, f, t);
   const done = checkins.reduce((s, c) => s + (c.sessions_done || 0), 0);
   const planned = checkins.reduce((s, c) => s + (c.sessions_planned || 0), 0);
   const efforts = checkins.map((c) => c.effort).filter((e) => e != null);
@@ -83,6 +97,7 @@ export function evolutionData(studentId, from, to) {
     assessments: assessments.length, firstA, lastA, measures, scores, fisCount: fis.length, posture, indicators,
     checkins: checkins.length, sessionsDone: done, sessionsPlanned: planned, adherence: planned ? Math.round((done / planned) * 100) : null,
     effort: efforts.length ? Math.round((efforts.reduce((a, b) => a + b, 0) / efforts.length) * 10) / 10 : null,
+    checkinRows: checkins.map((c) => ({ date: c.date, done: c.sessions_done, planned: c.sessions_planned, effort: c.effort, ...checkinAnswers(c.feedback) })),
     presencial: sessions, plan: plans[0] || null, plansCount: plans.length,
   };
 }
@@ -123,7 +138,8 @@ function highlight(doc, items) {
 export const SECTIONS = ['destaques', 'mensagem', 'testes', 'medicoes', 'postura', 'indicadores', 'constancia', 'treino', 'objetivos'];
 const listParam = (v, sep = ',') => (v == null ? null : String(v).split(sep).map((x) => x.trim()).filter(Boolean));
 
-export function evolutionPdf(res, studentId, { from, to, msg, next, secoes, indicadores, medidas } = {}) {
+export function evolutionPdf(res, studentId, { from, to, msg, next, secoes, indicadores, medidas, checkins: ckParam } = {}) {
+  const checkinsOn = ckParam !== '0';
   const d = evolutionData(studentId, from, to);
   // O que entra no PDF: sem o parâmetro, tudo; com ele, só o que foi marcado.
   const want = listParam(secoes);
@@ -198,6 +214,13 @@ export function evolutionPdf(res, studentId, { from, to, msg, next, secoes, indi
     section(doc, 'Constância');
     if (d.presencial) field(doc, 'Treinos presenciais concluídos', String(d.presencial));
     if (d.checkins) field(doc, 'Check-ins enviados', `${d.checkins}${d.sessionsPlanned ? ` · ${d.sessionsDone} de ${d.sessionsPlanned} treinos feitos (${d.adherence}%)` : ''}${d.effort != null ? ` · esforço médio ${num(d.effort)}/10` : ''}`);
+    if (d.checkinRows.length && checkinsOn) {
+      doc.moveDown(0.3);
+      table(doc, ['Check-in', 'Treinos', 'Esforço', 'Sono', 'Energia', 'Alimentação', 'Dor'],
+        d.checkinRows.slice(-12).map((c) => [br(c.date), c.planned ? `${c.done ?? 0}/${c.planned}` : (c.done ?? '—'), c.effort != null ? `${num(c.effort)}/10` : '—', c.sono || '—', c.energia || '—', c.alimentacao || '—', c.dor || '—']),
+        [70, 55, 55, 70, 70, 80, 95]);
+      if (d.checkinRows.length > 12) doc.fontSize(8).fillColor(MUTED).text(`Mostrando os 12 check-ins mais recentes de ${d.checkinRows.length}.`).fillColor('#000');
+    }
   }
 
   if (on('treino')) {

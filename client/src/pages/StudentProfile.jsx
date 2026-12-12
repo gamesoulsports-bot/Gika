@@ -160,6 +160,7 @@ function EvolutionSummary({ s }) {
   });
   const [offInd, setOffInd] = useState([]);
   const [offMed, setOffMed] = useState([]);
+  const [ckTable, setCkTable] = useState(true);
   const state = useLoad(() => api(`/reports/evolution/${s.id}/resumo?from=${from}&to=${to}`), [s.id, from, to]);
   const toggleSec = (k) => setSecs((v) => {
     const n = v.includes(k) ? v.filter((x) => x !== k) : [...v, k];
@@ -184,6 +185,7 @@ function EvolutionSummary({ s }) {
   } : {};
   const params = new URLSearchParams({ from, to, msg, next, secoes: secs.join(',') });
   if (d && offInd.length) params.set('indicadores', d.indicatorNames.filter((n) => !offInd.includes(n)).join('|'));
+  if (!ckTable) params.set('checkins', '0');
   if (d && offMed.length) params.set('medidas', d.measureNames.filter((n) => !offMed.includes(n)).join('|'));
   const url = `/api/reports/evolution/${s.id}?${params.toString()}`;
   const nothing = d && !EV_SECTIONS.some(([k]) => secs.includes(k) && has[k]);
@@ -211,6 +213,9 @@ function EvolutionSummary({ s }) {
                   </label>
                   {k === 'indicadores' && secs.includes(k) && d.indicatorNames.length > 1 && (
                     <div className="ev-items">{d.indicatorNames.map((n) => <label key={n}><input type="checkbox" checked={!offInd.includes(n)} onChange={() => flip(setOffInd)(n)} /> {n}</label>)}</div>
+                  )}
+                  {k === 'constancia' && secs.includes(k) && d.checkins > 0 && (
+                    <div className="ev-items"><label><input type="checkbox" checked={ckTable} onChange={() => setCkTable((v) => !v)} /> Respostas de cada check-in (treinos, esforço, sono, energia, alimentação e dor)</label></div>
                   )}
                   {k === 'medicoes' && secs.includes(k) && d.measureNames.length > 1 && (
                     <div className="ev-items">{d.measureNames.map((n) => <label key={n}><input type="checkbox" checked={!offMed.includes(n)} onChange={() => flip(setOffMed)(n)} /> {n}</label>)}</div>
