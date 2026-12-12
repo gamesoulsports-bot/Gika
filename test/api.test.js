@@ -1205,3 +1205,29 @@ test('Automações: check-in mensal pelo WhatsApp, aviso de resposta, lembretes,
   assert.equal((await pro('GET', '/automacoes')).status, 403);
   assert.equal((await pro('GET', '/avisos')).status, 200);
 });
+
+test('Checklist de documentos do aluno: automático pelo sistema e marcado à mão', async () => {
+  const st = (await admin('POST', '/data/students', { full_name: 'Aluna Checklist', status: 'ativo', category: 'presencial' })).body;
+  let ck = (await admin('GET', `/aluno-checklist/${st.id}`)).body;
+  assert.equal(ck.total, 8);
+  assert.equal(ck.done, 0);
+  // Ficha de anamnese no sistema marca sozinha.
+  await admin('POST', '/data/protocols', { student_id: st.id, kind: 'anamnese', date: '2026-12-10', answers: {} });
+  ck = (await admin('GET', `/aluno-checklist/${st.id}`)).body;
+  const an = ck.items.find((i) => i.key === 'anamnese');
+  assert.equal(an.done, true);
+  assert.equal(an.source, 'sistema');
+  // Contrato feito fora do sistema: marcado à mão (e desmarcado).
+  ck = (await admin('PUT', `/aluno-checklist/${st.id}/contrato`, { done: true })).body;
+  assert.equal(ck.items.find((i) => i.key === 'contrato').source, 'manual');
+  assert.equal(ck.done, 2);
+  ck = (await admin('PUT', `/aluno-checklist/${st.id}/contrato`, { done: false })).body;
+  assert.equal(ck.done, 1);
+  assert.equal((await admin('PUT', `/aluno-checklist/${st.id}/xyz`, { done: true })).status, 400);
+  // Visão geral com todos os alunos ativos.
+  const all = (await admin('GET', '/aluno-checklist')).body;
+  assert.ok(all.students.some((s) => s.id === st.id && s.done === 1));
+  assert.equal(all.items.length, 8);
+  // Sem login, nada.
+  assert.equal((await client()('GET', '/aluno-checklist')).status, 401);
+});

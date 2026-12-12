@@ -9,6 +9,7 @@ import { ProgressCharts } from './Evolution.jsx';
 import { DocumentsPanel } from './Documents.jsx';
 import { TemplateSender } from './Communication.jsx';
 import { ProtocolsPanel } from './Protocols.jsx';
+import { StudentChecklist } from '../components/StudentChecklist.jsx';
 
 const TABS = [
   ['dados', 'Dados pessoais'],
@@ -213,6 +214,7 @@ export default function StudentProfile() {
           {tab === 'dados' && <PersonalData s={s} reload={state.reload} />}
           {(tab === 'avaliacoes' || tab === 'anamnese') && (
             <div className="stack">
+              <StudentChecklist studentId={s.id} />
               <ProtocolsPanel s={s} kinds={['anamnese', 'fisica', 'postural']} />
               <Assessments s={s} />
               <EntityTable entity="anamneses" params={{ student_id: s.id }} createLabel="Nova anamnese (resumo)" />

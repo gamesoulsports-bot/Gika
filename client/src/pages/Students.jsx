@@ -5,6 +5,7 @@ import { data, br, todayStr } from '../api.js';
 import { EntityForm, Kpi, Loading, PageHead, useLoad } from '../components/ui.jsx';
 import { SheetTools } from '../components/SheetTools.jsx';
 import { money } from '../components/office.jsx';
+import { ChecklistOverview } from '../components/StudentChecklist.jsx';
 
 const addDays = (d, n) => { const x = new Date(d + 'T00:00:00'); x.setDate(x.getDate() + n); return x.toISOString().slice(0, 10); };
 const waLink = (phone) => {
@@ -34,6 +35,7 @@ export default function Students() {
   const [q, setQ] = useState('');
   const [sort, setSort] = useState(['full_name', 1]);
   const [creating, setCreating] = useState(false);
+  const [checklist, setChecklist] = useState(false);
   const state = useLoad(() => data.list('students', { limit: 5000 }), [rk]);
   const t = todayStr();
   const in30 = addDays(t, 30);
@@ -95,6 +97,7 @@ export default function Students() {
                     {CATEGORIES.map(([k, l]) => <option key={k} value={k}>{l} ({base.filter((r) => r.category === k).length})</option>)}
                   </select>
                   <div className="row" style={{ gap: 6, marginLeft: 'auto' }}>
+                    <button className="btn" onClick={() => setChecklist(true)} title="Quem já tem anamnese, avaliações, termo LGPD, contrato…">📋 Checklist de documentos</button>
                     <SheetTools entity="students" query={status === 'todos' ? { exclude_status: 'arquivado' } : { status }} onImported={() => setRk((x) => x + 1)} />
                     <button className="btn primary" onClick={() => setCreating(true)}>+ Novo aluno</button>
                   </div>
@@ -154,6 +157,7 @@ export default function Students() {
           );
         }}
       </Loading>
+      {checklist && <ChecklistOverview onClose={() => { setChecklist(false); }} />}
       {creating && <EntityForm entity="students" onClose={() => setCreating(false)} onSaved={(row) => { setCreating(false); setRk((x) => x + 1); if (row?.id) nav(`/alunos/${row.id}`); }} />}
     </div>
   );

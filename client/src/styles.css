@@ -1158,3 +1158,21 @@ table.table { width: 100%; border-collapse: collapse; }
 .cs-table .cs-sit { min-width: 180px; max-width: 300px; }
 .cs-table .cs-sit .badge { white-space: normal; text-align: left; }
 .cs-table td.actions { width: 1%; }
+
+/* ---------- Checklist de documentos do aluno ---------- */
+.ck-card { display: flex; flex-direction: column; gap: 10px; }
+.ck-bar { height: 8px; border-radius: 999px; background: #f1ecd6; overflow: hidden; }
+.ck-bar span { display: block; height: 100%; background: #e8c547; border-radius: 999px; }
+.ck-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 6px; }
+.ck-item { display: flex; align-items: center; gap: 8px; padding: 8px 10px; border-radius: 10px; border: 1px solid var(--border); cursor: pointer; font-size: 13.5px; }
+.ck-item input { width: 18px; height: 18px; accent-color: #111; flex-shrink: 0; }
+.ck-item.on { background: #f3faf3; border-color: #cfe9cf; }
+.ck-item.auto { cursor: default; }
+.ck-how { font-size: 11px; color: var(--muted); white-space: nowrap; }
+.ck-table th { font-size: 10.5px; white-space: normal; text-align: center; min-width: 70px; }
+.ck-table th:first-child { text-align: left; min-width: 160px; }
+.ck-cell { text-align: center; }
+.ck-dot { width: 26px; height: 26px; border-radius: 8px; border: 1.5px dashed #cbbf8e; background: #fff; font-weight: 800; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; vertical-align: middle; }
+.ck-dot.on { border: 1.5px solid #111; background: #111; color: #e8c547; }
+.ck-dot.auto { border: 1.5px solid #2f8f4e; background: #e3f4e8; color: #1e6b37; cursor: default; }
+.ck-dot.sm { width: 18px; height: 18px; font-size: 11px; border-radius: 5px; }

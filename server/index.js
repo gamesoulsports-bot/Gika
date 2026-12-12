@@ -15,6 +15,7 @@ import authRoutes from './routes/auth.js';
 import adminRoutes from './routes/admin.js';
 import opsRoutes from './routes/ops.js';
 import documentRoutes from './routes/documents.js';
+import studentChecklistRoutes from './student-checklist.js';
 import studentRoutes from './routes/student-area.js';
 import vaultRoutes from './routes/vault.js';
 import officeRoutes from './routes/office.js';
@@ -128,6 +129,7 @@ export function createApp() {
   app.use('/api/automacoes', automationRoutes);
   app.use('/api/avisos', noticeRoutes);
   app.use('/api/documents', documentRoutes);
+  app.use('/api/aluno-checklist', studentChecklistRoutes);
   app.use('/api/calendar', calendarRoutes);
   // IA tem custo por uso: no máximo 20 mensagens por minuto e 300 por dia por usuário.
   app.post('/api/agentes/*splat', rateLimit({ name: 'ia-min', max: 20, windowMs: 60_000, message: 'Muitas mensagens para a IA em pouco tempo. Aguarde um minuto.' }), rateLimit({ name: 'ia-dia', max: 300, windowMs: 24 * 3600_000, message: 'Limite diário de mensagens para a IA atingido. Volta amanhã.' }));
