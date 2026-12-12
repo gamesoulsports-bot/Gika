@@ -138,7 +138,6 @@ function Assessments({ s }) {
 }
 
 const EV_SECTIONS = [
-  ['destaques', 'Destaques em números'],
   ['mensagem', 'Mensagem da treinadora'],
   ['anamnese', 'Anamnese'],
   ['testes', 'Avaliação física (testes de movimento)'],
@@ -147,7 +146,6 @@ const EV_SECTIONS = [
   ['conclusao', 'Conclusão das avaliações'],
   ['indicadores', 'Indicadores com gráfico'],
   ['constancia', 'Constância + média mensal dos check-ins'],
-  ['treino', 'Treino atual'],
   ['objetivos', 'Próximos objetivos'],
 ];
 const EV_ALL = EV_SECTIONS.map(([k]) => k);
@@ -193,9 +191,9 @@ function EvolutionSummary({ s }) {
     try { await data.remove('protocols', f.id); toast('Avaliação apagada.'); setTick((t) => t + 1); } catch (e) { toast(e.message, 'error'); }
   }
   const has = d ? {
-    destaques: true, mensagem: !!msg.trim(), anamnese: !!d.anamnese, testes: fisOn.length > 0, postura: d.postural || !!obsPostura.trim(),
+    mensagem: !!msg.trim(), anamnese: !!d.anamnese, testes: fisOn.length > 0, postura: d.postural || !!obsPostura.trim(),
     medicoes: avOn.length > 0 && d.measureNames.length > 0, conclusao: avOn.length > 0 || !!conclusao.trim(),
-    indicadores: d.indicators > 0, constancia: d.checkins > 0, treino: true, objetivos: !!next.trim(),
+    indicadores: d.indicators > 0, constancia: d.checkins > 0, objetivos: !!next.trim(),
   } : {};
   const info = d ? {
     anamnese: d.anamnese ? `ficha de ${br(d.anamnese)}` : 'sem anamnese',
@@ -205,7 +203,6 @@ function EvolutionSummary({ s }) {
     conclusao: 'observações de cada avaliação + o seu texto abaixo',
     indicadores: d.indicators ? `${d.indicators} indicador(es)` : 'sem indicadores',
     constancia: d.checkins ? `${d.checkins} check-in(s) em ${d.months} mês(es)${d.adherence != null ? ` · ${d.adherence}%` : ''}` : 'sem check-ins',
-    treino: d.plan || 'em preparação',
     mensagem: msg.trim() ? '' : 'escreva abaixo',
     objetivos: next.trim() ? '' : 'escreva abaixo',
   } : {};

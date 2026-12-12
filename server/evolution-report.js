@@ -184,23 +184,8 @@ function sparkline(doc, points, x, y, w, h) {
   doc.restore();
 }
 
-function highlight(doc, items) {
-  // Faixa de destaques: até 4 números grandes.
-  if (doc.y > doc.page.height - 140) doc.addPage();
-  const y = doc.y + 4;
-  const w = (doc.page.width - 100 - (items.length - 1) * 8) / items.length;
-  items.forEach(([label, value], i) => {
-    const x = 50 + i * (w + 8);
-    doc.roundedRect(x, y, w, 52, 6).fill('#FBF7E6');
-    doc.fillColor(BRAND).font('Helvetica-Bold').fontSize(16).text(String(value), x + 8, y + 8, { width: w - 16 });
-    doc.fillColor(MUTED).font('Helvetica').fontSize(8).text(label, x + 8, y + 32, { width: w - 16 });
-  });
-  doc.fillColor('#000');
-  doc.x = 50;
-  doc.y = y + 62;
-}
 
-export const SECTIONS = ['destaques', 'mensagem', 'anamnese', 'testes', 'postura', 'medicoes', 'conclusao', 'indicadores', 'constancia', 'treino', 'objetivos'];
+export const SECTIONS = ['mensagem', 'anamnese', 'testes', 'postura', 'medicoes', 'conclusao', 'indicadores', 'constancia', 'objetivos'];
 const listParam = (v, sep = ',') => (v == null ? null : String(v).split(sep).map((x) => x.trim()).filter(Boolean));
 
 const idList = (v) => (v == null ? undefined : String(v).split(',').map(Number).filter((n) => Number.isInteger(n) && n > 0));
@@ -219,15 +204,7 @@ export function evolutionPdf(res, studentId, q = {}) {
   if (pickMed) d.measures = d.measures.filter((m) => pickMed.includes(m.name));
   const doc = startDoc(res, `evolucao-${d.student.id}.pdf`, `Resumo da sua evolução — ${br(d.from)} a ${br(d.to)}`, d.student);
 
-  const months = Math.max(1, Math.round((new Date(d.to) - new Date(d.from)) / (30.44 * 864e5)));
-  const hl = [[`${months === 1 ? 'mês' : 'meses'} de acompanhamento`, months]];
-  if (d.adherence != null) hl.push(['dos treinos planejados feitos', `${d.adherence}%`]);
-  else if (d.presencial) hl.push(['treinos presenciais', d.presencial]);
-  hl.push(['avaliações no período', d.assessments + d.fisCount + (d.posture ? 1 : 0)]);
-  const improved = d.scores.filter((s) => s.first != null && s.last != null && s.last > s.first).length;
-  if (improved) hl.push(['testes de movimento que melhoraram', improved]);
-  else if (d.checkins) hl.push(['check-ins enviados', d.checkins]);
-  if (on('destaques')) highlight(doc, hl.slice(0, 4));
+  // Destaques em números e Treino atual saíram do relatório (pedido da treinadora).
 
   const message = clean(msg);
   if (message && on('mensagem')) {
@@ -338,12 +315,6 @@ export function evolutionPdf(res, studentId, q = {}) {
         [55, 50, 80, 50, 55, 55, 70, 80]);
       doc.fontSize(8).fillColor(MUTED).text('Sono, energia e alimentação: resposta mais frequente no mês. Dor: em quantos check-ins o aluno relatou dor ou desconforto.').fillColor('#000').moveDown(0.3);
     }
-  }
-
-  if (on('treino')) {
-    section(doc, 'Seu treino');
-    field(doc, 'Programa atual', d.plan ? `${d.plan.name}${d.plan.phase ? ` — fase ${d.plan.phase}` : ''}` : 'Em preparação.');
-    if (d.plansCount > 1) field(doc, 'Programas entregues no período', String(d.plansCount));
   }
 
   const nxt = clean(next);
