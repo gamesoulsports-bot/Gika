@@ -1,3 +1,4 @@
+import { seedAppOnboarding } from './app-onboarding.js';
 import { seedClientEmails } from './client-emails.js';
 import { SYSTEM_PAGES } from '../shared/schema.js';
 import { db, getSettings, setSetting } from './db.js';
@@ -182,6 +183,12 @@ function upgrades() {
     db.transaction(() => {
       seedClientEmails();
       setSetting('seed_version', 24);
+    })();
+  }
+  if (version < 25) {
+    db.transaction(() => {
+      seedAppOnboarding();
+      setSetting('seed_version', 25);
     })();
   }
 }

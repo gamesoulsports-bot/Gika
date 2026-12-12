@@ -602,6 +602,18 @@ export const ENTITIES = {
       { name: 'active', label: 'Em uso', type: 'bool', default: true, list: true },
     ],
   },
+  app_onboarding: {
+    label: 'Passo do onboarding do app', plural: 'Onboarding do app GFIT', module: 'onboarding', title: 'title', order: 'section, step, id',
+    fields: [
+      BUSINESS('gfit'),
+      { name: 'section', label: 'Etapa', type: 'select', options: [['cadastro', 'Cadastro e acesso'], ['treinador', 'Treinador'], ['aluno', 'Aluno'], ['suporte', 'Suporte']], default: 'treinador', required: true, list: true, filter: true },
+      { name: 'step', label: 'Ordem', type: 'number', required: true, list: true },
+      { name: 'title', label: 'Passo', type: 'text', required: true, list: true },
+      { name: 'guide', label: 'Como fazer (passo a passo)', type: 'textarea' },
+      { name: 'media_url', label: 'Link do vídeo ou print (opcional)', type: 'url' },
+      { name: 'active', label: 'Em uso', type: 'bool', default: true, list: true },
+    ],
+  },
   onboarding_tracks: {
     label: 'Trilha de onboarding', plural: 'Trilhas de onboarding', module: 'onboarding', title: 'name', order: 'id',
     fields: [
