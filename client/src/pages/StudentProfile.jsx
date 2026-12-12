@@ -137,6 +137,46 @@ function Assessments({ s }) {
   );
 }
 
+function EvolutionSummary({ s }) {
+  const [from, setFrom] = useState(s.start_date || addDays(todayStr(), -90));
+  const [to, setTo] = useState(todayStr());
+  const [msg, setMsg] = useState('');
+  const [next, setNext] = useState('');
+  const state = useLoad(() => api(`/reports/evolution/${s.id}/resumo?from=${from}&to=${to}`), [s.id, from, to]);
+  const url = `/api/reports/evolution/${s.id}?${new URLSearchParams({ from, to, msg, next }).toString()}`;
+  return (
+    <div className="card ev-card">
+      <div className="spread">
+        <h3 style={{ margin: 0 }}>📈 Resumo da evolução para entregar ao aluno</h3>
+        <a className="btn primary" href={url} target="_blank" rel="noreferrer">Gerar PDF</a>
+      </div>
+      <div className="ev-grid">
+        <label>De <input type="date" value={from} max={to} onChange={(e) => setFrom(e.target.value)} /></label>
+        <label>Até <input type="date" value={to} min={from} onChange={(e) => setTo(e.target.value)} /></label>
+      </div>
+      <Loading state={state}>
+        {(d) => (
+          <div className="ev-chips">
+            <span className="chip">{d.assessments} avaliação(ões) física(s) e funcional(is)</span>
+            <span className="chip">{d.fisica} teste(s) de movimento{d.scoresImproved ? ` · ${d.scoresImproved} melhoraram` : ''}</span>
+            <span className="chip">{d.postural ? 'com avaliação postural' : 'sem avaliação postural'}</span>
+            <span className="chip">{d.indicators} indicador(es)</span>
+            <span className="chip">{d.checkins} check-in(s){d.adherence != null ? ` · ${d.adherence}% dos treinos` : ''}</span>
+            <span className="chip">Treino: {d.plan || '—'}</span>
+          </div>
+        )}
+      </Loading>
+      <label className="ev-field">Mensagem para o aluno (opcional)
+        <textarea rows={3} maxLength={1500} value={msg} onChange={(e) => setMsg(e.target.value)} placeholder="Ex.: Que orgulho da sua dedicação nesses meses! Sua mobilidade de tornozelo melhorou muito…" />
+      </label>
+      <label className="ev-field">Próximos objetivos (um por linha, opcional)
+        <textarea rows={3} maxLength={1500} value={next} onChange={(e) => setNext(e.target.value)} placeholder={'Ex.:\nAumentar a carga no agachamento\nTreinar 4x por semana'} />
+      </label>
+      <div className="small muted">O PDF junta tudo do período: destaques, testes de movimento (início x agora), medições, avaliação postural com a devolutiva, gráficos dos indicadores, constância nos treinos e o treino atual. A mensagem e os objetivos não ficam salvos; só entram no PDF.</div>
+    </div>
+  );
+}
+
 function Reports({ s }) {
   const [month, setMonth] = useState(todayStr().slice(0, 7));
   const state = useLoad(() => data.list('assessments', { student_id: s.id, status: 'realizada' }), [s.id]);
@@ -222,6 +262,7 @@ export default function StudentProfile() {
           )}
           {tab === 'evolucao' && (
             <div className="stack">
+              <EvolutionSummary s={s} />
               <ProgressCharts studentId={s.id} />
               <EntityTable entity="progress" params={{ student_id: s.id }} createLabel="Novo registro" />
               <Checkins s={s} />

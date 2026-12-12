@@ -1231,3 +1231,26 @@ test('Checklist de documentos do aluno: automático pelo sistema e marcado à m�
   // Sem login, nada.
   assert.equal((await client()('GET', '/aluno-checklist')).status, 401);
 });
+
+test('Resumo da evolução do aluno: dados do período e PDF para entregar', async () => {
+  const st = (await admin('POST', '/data/students', { full_name: 'Aluna Evolução', status: 'ativo', category: 'presencial', start_date: '2026-06-01' })).body;
+  await admin('POST', '/data/assessments', { student_id: st.id, date: '2026-06-02', type: 'inicial', status: 'realizada', metrics: [{ name: 'Salto vertical', value: 30, unit: 'cm' }] });
+  await admin('POST', '/data/assessments', { student_id: st.id, date: '2026-11-20', type: 'reavaliacao', status: 'realizada', metrics: [{ name: 'Salto vertical', value: 36, unit: 'cm' }] });
+  await admin('POST', '/data/protocols', { student_id: st.id, kind: 'fisica', date: '2026-06-02', answers: { ag_score: '1', pr_score: '2' } });
+  await admin('POST', '/data/protocols', { student_id: st.id, kind: 'fisica', date: '2026-11-20', answers: { ag_score: '3', pr_score: '2' } });
+  await admin('POST', '/data/progress', { student_id: st.id, date: '2026-07-01', kind: 'carga', metric: 'Agachamento', value: 40, unit: 'kg' });
+  await admin('POST', '/data/progress', { student_id: st.id, date: '2026-10-01', kind: 'carga', metric: 'Agachamento', value: 60, unit: 'kg' });
+  const r = await admin('GET', `/reports/evolution/${st.id}/resumo?from=2026-06-01&to=2026-12-01`);
+  assert.equal(r.status, 200);
+  assert.equal(r.body.assessments, 2);
+  assert.equal(r.body.fisica, 2);
+  assert.equal(r.body.scoresImproved, 1);
+  assert.equal(r.body.indicators, 1);
+  assert.equal(r.body.measures, 1);
+  const pdf = await fetch(`${base}/reports/evolution/${st.id}?from=2026-06-01&to=2026-12-01&msg=Parab%C3%A9ns&next=Treinar%204x`, { headers: { cookie: admin.cookie() } });
+  assert.equal(pdf.status, 200);
+  assert.equal(pdf.headers.get('content-type'), 'application/pdf');
+  assert.ok((await pdf.arrayBuffer()).byteLength > 2000);
+  assert.equal((await admin('GET', `/reports/evolution/${st.id}/resumo?from=2026-12-01&to=2026-06-01`)).status, 400);
+  assert.equal((await client()('GET', `/reports/evolution/${st.id}/resumo`)).status, 401);
+});

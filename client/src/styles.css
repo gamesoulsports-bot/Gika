@@ -1176,3 +1176,13 @@ table.table { width: 100%; border-collapse: collapse; }
 .ck-dot.on { border: 1.5px solid #111; background: #111; color: #e8c547; }
 .ck-dot.auto { border: 1.5px solid #2f8f4e; background: #e3f4e8; color: #1e6b37; cursor: default; }
 .ck-dot.sm { width: 18px; height: 18px; font-size: 11px; border-radius: 5px; }
+
+/* ---------- Resumo da evolução (PDF para o aluno) ---------- */
+.ev-card { display: flex; flex-direction: column; gap: 10px; border-top: 3px solid #e8c547; }
+.ev-grid { display: flex; gap: 12px; flex-wrap: wrap; }
+.ev-grid label { display: flex; align-items: center; gap: 6px; font-size: 13px; }
+.ev-grid input { width: auto; }
+.ev-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.ev-chips .chip { cursor: default; }
+.ev-field { display: flex; flex-direction: column; gap: 4px; font-size: 13px; font-weight: 600; }
+.ev-field textarea { font-weight: 400; }

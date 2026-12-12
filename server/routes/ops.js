@@ -5,6 +5,7 @@ import { HttpError, create, update, getOne, today, registerStudentPayment } from
 import { requireModule, requireRole, canAccess } from '../auth.js';
 import { dashboard, indicators, pendencies, addDays } from '../metrics.js';
 import { assessmentPdf, monthlyPdf, exportStudentData } from '../reports.js';
+import { evolutionPdf, evolutionData } from '../evolution-report.js';
 import { CONSULTING_STEPS } from '../../shared/schema.js';
 import { billingBoard } from '../student-billing.js';
 
@@ -131,6 +132,8 @@ r.get('/reports/assessment/:id', requireModule('avaliacoes'), (req, res) => asse
 r.get('/reports/protocol/:id/pdf', requireModule('avaliacoes'), (req, res) => protocolPdf(res, id(req)));
 r.get('/reports/protocol/:id/docx', requireModule('avaliacoes'), async (req, res) => protocolDocx(res, id(req)));
 r.get('/reports/monthly/:id', requireModule('evolucao'), (req, res) => monthlyPdf(res, id(req), req.query.month));
+r.get('/reports/evolution/:id', requireModule('evolucao'), (req, res) => evolutionPdf(res, id(req), req.query));
+r.get('/reports/evolution/:id/resumo', requireModule('evolucao'), (req, res) => { const d = evolutionData(id(req), req.query.from, req.query.to); res.json({ from: d.from, to: d.to, assessments: d.assessments, fisica: d.fisCount, postural: !!d.posture, indicators: d.indicators.length, checkins: d.checkins, adherence: d.adherence, scoresImproved: d.scores.filter((x) => x.first != null && x.last != null && x.last > x.first).length, measures: d.measures.length, plan: d.plan?.name || null }); });
 
 // ---------- Treinamentos ----------
 r.post('/training_plans/:id/duplicate', requireModule('treinamentos'), (req, res) => {
