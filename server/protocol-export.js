@@ -20,7 +20,8 @@ function load(id) {
 
 // Seções em linhas prontas: tabela (perguntas curtas) e textos longos.
 function rowsOf(def, a) {
-  return def.sections.map((sec) => {
+  const off = Array.isArray(a._excluded) ? a._excluded : [];
+  return def.sections.filter((sec) => !off.includes(sec.title)).map((sec) => {
     const short = [];
     const long = [];
     for (const it of sec.items) {

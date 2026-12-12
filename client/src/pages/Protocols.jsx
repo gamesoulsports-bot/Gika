@@ -63,6 +63,18 @@ export function ProtocolForm({ kind, student, initial, onClose, onSaved }) {
   const [notes, setNotes] = useState(initial?.notes || '');
   const [busy, setBusy] = useState(false);
   const set = (k, v) => setA((x) => ({ ...x, [k]: v }));
+  function toggleSec(title) {
+    const sec = def.sections.find((x) => x.title === title);
+    const isOff = (a._excluded || []).includes(title);
+    if (!isOff && !confirm(`Excluir "${title}" desta avaliação? As respostas deste teste serão apagadas.`)) return;
+    setA((x) => {
+      const cur = Array.isArray(x._excluded) ? x._excluded : [];
+      if (cur.includes(title)) return { ...x, _excluded: cur.filter((t) => t !== title) };
+      const n = { ...x, _excluded: [...cur, title] };
+      for (const it of sec.items) { delete n[it.id]; delete n[`${it.id}_obs`]; }
+      return n;
+    });
+  }
   async function save() {
     setBusy(true);
     try {
@@ -85,17 +97,26 @@ export function ProtocolForm({ kind, student, initial, onClose, onSaved }) {
           <input type="date" style={{ width: 170 }} value={date} onChange={(e) => setDate(e.target.value)} />
           {def.intro && <span className="small muted">{def.intro}</span>}
         </div>
-        {def.sections.map((sec) => (
-          <div key={sec.title} className="pt-sec">
-            <h3>{sec.title}</h3>
-            {sec.items.map((it) => (
-              <div key={it.id} className={`pt-q ${it.type === 'textarea' || it.type === 'choice' || it.type === 'multi' ? 'wide' : ''}`}>
-                <div className="pt-label">{it.label}</div>
-                <Question it={it} a={a} set={set} />
+        {def.sections.map((sec) => {
+          const off = (a._excluded || []).includes(sec.title);
+          const canSkip = kind !== 'anamnese' && def.sections.length > 1;
+          return (
+            <div key={sec.title} className={`pt-sec ${off ? 'pt-off' : ''}`}>
+              <div className="spread">
+                <h3>{sec.title}</h3>
+                {canSkip && (off
+                  ? <button className="btn sm" onClick={() => toggleSec(sec.title)}>↺ Incluir de novo</button>
+                  : <button className="btn sm danger-ghost" title="Este teste não foi feito: tirar da ficha, do PDF/Word e do relatório de evolução" onClick={() => toggleSec(sec.title)}>🗑 Excluir este teste</button>)}
               </div>
-            ))}
-          </div>
-        ))}
+              {off ? <div className="small muted">Teste excluído desta avaliação. Ele não aparece no PDF, no Word nem no relatório de evolução.</div> : sec.items.map((it) => (
+                <div key={it.id} className={`pt-q ${it.type === 'textarea' || it.type === 'choice' || it.type === 'multi' ? 'wide' : ''}`}>
+                  <div className="pt-label">{it.label}</div>
+                  <Question it={it} a={a} set={set} />
+                </div>
+              ))}
+            </div>
+          );
+        })}
         <div className="pt-sec">
           <h3>Observações</h3>
           <textarea rows={3} value={notes} onChange={(e) => setNotes(e.target.value)} />
@@ -117,7 +138,7 @@ function ProtocolView({ row, student, onClose, onEdit }) {
       </>}>
       <div className="stack" style={{ gap: 12 }}>
         <div className="small muted">{student.full_name}</div>
-        {def.sections.map((sec) => (
+        {def.sections.filter((sec) => !(a._excluded || []).includes(sec.title)).map((sec) => (
           <div key={sec.title} className="pt-sec">
             <h3>{sec.title}</h3>
             <table className="table pt-table"><tbody>

@@ -81,7 +81,7 @@ export function evolutionData(studentId, from, to, opts = {}) {
   for (const sec of PROTOCOLS.fisica.sections) {
     const it = sec.items.find((i) => i.type === 'score');
     if (!it || !fisCols.length) continue;
-    const vals = fisCols.map((f) => { const v = (f.answers || {})[it.id]; return v === undefined || v === '' || v == null ? null : Number(v); });
+    const vals = fisCols.map((f) => { if (((f.answers || {})._excluded || []).includes(sec.title)) return null; const v = (f.answers || {})[it.id]; return v === undefined || v === '' || v == null ? null : Number(v); });
     const obs = clean((fisCols[fisCols.length - 1].answers || {})[`${it.id}_obs`] || '', 300);
     if (vals.some((v) => v != null)) scores.push({ test: sec.title, vals, first: vals[0], last: vals.length > 1 ? vals[vals.length - 1] : null, obs });
   }

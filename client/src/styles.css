@@ -1206,3 +1206,9 @@ table.table { width: 100%; border-collapse: collapse; }
 .bulk-ch { font-size: 11px; padding: 2px 7px; border-radius: 99px; background: #eee; color: #999; text-decoration: line-through; }
 .bulk-ch.ok { background: #e7f4ea; color: #2f8f4e; text-decoration: none; }
 .bulk-wa { display: flex; flex-wrap: wrap; gap: 6px; }
+
+.pt-sec.pt-off { opacity: .6; }
+.pt-sec .spread h3 { margin-bottom: 0; }
+.btn.danger-ghost { color: var(--danger); border-color: transparent; background: transparent; }
+.btn.danger-ghost:hover { background: rgba(200,40,40,.07); }
+.pt-sec > .spread, .pt-sec.pt-off > .small { grid-column: 1 / -1; }
