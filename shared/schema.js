@@ -166,6 +166,9 @@ export const CATEGORIES = [
   ['reabilitacao', 'Reabilitação funcional'],
 ];
 
+// Programas: as categorias dos alunos + cursos (não viram aluno de acompanhamento).
+export const PROGRAM_CATEGORIES = [...CATEGORIES, ['curso', 'Curso']];
+
 export const STUDENT_STATUS = [
   ['ativo', 'Ativo'],
   ['pausado', 'Pausado'],
@@ -267,7 +270,7 @@ export const ENTITIES = {
     label: 'Programa', plural: 'Programas', module: 'programas', title: 'name', order: 'id',
     fields: [
       { name: 'name', label: 'Nome', type: 'text', required: true, list: true },
-      { name: 'category', label: 'Categoria', type: 'select', options: CATEGORIES, list: true },
+      { name: 'category', label: 'Categoria', type: 'select', options: PROGRAM_CATEGORIES, list: true, filter: true },
       { name: 'audience', label: 'Público', type: 'textarea', list: true },
       { name: 'components', label: 'Componentes (um por linha)', type: 'json' },
       { name: 'cycles', label: 'Ciclos disponíveis (semanas)', type: 'text', default: '8,12,24', list: true },

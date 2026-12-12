@@ -1130,3 +1130,5 @@ table.table { width: 100%; border-collapse: collapse; }
 .aob-gifts { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 10px; margin-top: 12px; }
 .aob-giftcard { border: 1px solid var(--border); border-radius: 12px; padding: 10px 12px; background: #fff; }
 .aob-giftcard.off { opacity: .6; }
+.prog-seg { flex-wrap: wrap; align-self: flex-start; }
+.prog-head { margin-top: 8px; border-bottom: 2px solid #e8c547; padding-bottom: 8px; }
