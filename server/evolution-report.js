@@ -120,8 +120,18 @@ function highlight(doc, items) {
   doc.y = y + 62;
 }
 
-export function evolutionPdf(res, studentId, { from, to, msg, next } = {}) {
+export const SECTIONS = ['destaques', 'mensagem', 'testes', 'medicoes', 'postura', 'indicadores', 'constancia', 'treino', 'objetivos'];
+const listParam = (v, sep = ',') => (v == null ? null : String(v).split(sep).map((x) => x.trim()).filter(Boolean));
+
+export function evolutionPdf(res, studentId, { from, to, msg, next, secoes, indicadores, medidas } = {}) {
   const d = evolutionData(studentId, from, to);
+  // O que entra no PDF: sem o parâmetro, tudo; com ele, só o que foi marcado.
+  const want = listParam(secoes);
+  const on = (k) => !want || want.includes(k);
+  const pickInd = listParam(indicadores, '|');
+  if (pickInd) d.indicators = d.indicators.filter((i) => pickInd.includes(i.metric));
+  const pickMed = listParam(medidas, '|');
+  if (pickMed) d.measures = d.measures.filter((m) => pickMed.includes(m.name));
   const doc = startDoc(res, `evolucao-${d.student.id}.pdf`, `Resumo da sua evolução — ${br(d.from)} a ${br(d.to)}`, d.student);
 
   const months = Math.max(1, Math.round((new Date(d.to) - new Date(d.from)) / (30.44 * 864e5)));
@@ -132,16 +142,16 @@ export function evolutionPdf(res, studentId, { from, to, msg, next } = {}) {
   const improved = d.scores.filter((s) => s.first != null && s.last != null && s.last > s.first).length;
   if (improved) hl.push(['testes de movimento que melhoraram', improved]);
   else if (d.checkins) hl.push(['check-ins enviados', d.checkins]);
-  highlight(doc, hl.slice(0, 4));
+  if (on('destaques')) highlight(doc, hl.slice(0, 4));
 
   const message = clean(msg);
-  if (message) {
+  if (message && on('mensagem')) {
     section(doc, 'Mensagem da sua treinadora');
     doc.font('Helvetica-Oblique').fontSize(10.5).fillColor('#222').text(message, { lineGap: 2 });
     doc.font('Helvetica').fillColor('#000').moveDown(0.5);
   }
 
-  if (d.scores.length) {
+  if (d.scores.length && on('testes')) {
     section(doc, d.scores.some((s) => s.last != null) ? 'Testes de movimento (nota de 0 a 3)' : 'Testes de movimento — ponto de partida (nota de 0 a 3)');
     const two = d.scores.some((s) => s.last != null);
     table(doc, two ? ['Teste', 'Início', 'Agora', ''] : ['Teste', 'Nota'],
@@ -152,14 +162,14 @@ export function evolutionPdf(res, studentId, { from, to, msg, next } = {}) {
     doc.fontSize(8).fillColor(MUTED).text('0 = dor ao executar · 1 = não conseguiu · 2 = executou com alguma disfunção · 3 = completo, sem erros').fillColor('#000').moveDown(0.4);
   }
 
-  if (d.measures.length) {
+  if (d.measures.length && on('medicoes')) {
     section(doc, d.lastA ? `Medições — ${br(d.firstA.date)} x ${br(d.lastA.date)}` : `Medições — ${br(d.firstA.date)}`);
     table(doc, d.lastA ? ['Medida', 'Início', 'Agora', 'Variação'] : ['Medida', 'Resultado'],
       d.measures.map((m) => (d.lastA ? [m.name, `${num(m.first)} ${m.unit}`, `${num(m.last)} ${m.unit}`, signed(m.last - m.first)] : [m.name, `${num(m.first)} ${m.unit}`])),
       d.lastA ? [205, 95, 95, 100] : [300, 195]);
   }
 
-  if (d.posture) {
+  if (d.posture && on('postura')) {
     section(doc, 'Avaliação postural');
     const p = d.posture;
     const txt = (c) => `${c.sim} ponto(s) de atenção e ${c.leve} leve(s)`;
@@ -167,7 +177,7 @@ export function evolutionPdf(res, studentId, { from, to, msg, next } = {}) {
     if (p.devolutiva) field(doc, 'Devolutiva', clean(p.devolutiva, 2000));
   }
 
-  if (d.indicators.length) {
+  if (d.indicators.length && on('indicadores')) {
     section(doc, 'Seus indicadores ao longo do tempo');
     for (const ind of d.indicators) {
       if (doc.y > doc.page.height - 90) doc.addPage();
@@ -184,18 +194,20 @@ export function evolutionPdf(res, studentId, { from, to, msg, next } = {}) {
     }
   }
 
-  if (d.checkins || d.presencial) {
+  if ((d.checkins || d.presencial) && on('constancia')) {
     section(doc, 'Constância');
     if (d.presencial) field(doc, 'Treinos presenciais concluídos', String(d.presencial));
     if (d.checkins) field(doc, 'Check-ins enviados', `${d.checkins}${d.sessionsPlanned ? ` · ${d.sessionsDone} de ${d.sessionsPlanned} treinos feitos (${d.adherence}%)` : ''}${d.effort != null ? ` · esforço médio ${num(d.effort)}/10` : ''}`);
   }
 
-  section(doc, 'Seu treino');
-  field(doc, 'Programa atual', d.plan ? `${d.plan.name}${d.plan.phase ? ` — fase ${d.plan.phase}` : ''}` : 'Em preparação.');
-  if (d.plansCount > 1) field(doc, 'Programas entregues no período', String(d.plansCount));
+  if (on('treino')) {
+    section(doc, 'Seu treino');
+    field(doc, 'Programa atual', d.plan ? `${d.plan.name}${d.plan.phase ? ` — fase ${d.plan.phase}` : ''}` : 'Em preparação.');
+    if (d.plansCount > 1) field(doc, 'Programas entregues no período', String(d.plansCount));
+  }
 
   const nxt = clean(next);
-  if (nxt) {
+  if (nxt && on('objetivos')) {
     section(doc, 'Próximos objetivos');
     nxt.split('\n').map((l) => l.trim()).filter(Boolean).forEach((l) => doc.fontSize(10.5).text(`•  ${l.replace(/^[-•*]\s*/, '')}`, { lineGap: 2 }));
     doc.moveDown(0.4);

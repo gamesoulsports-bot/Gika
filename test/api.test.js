@@ -1251,6 +1251,10 @@ test('Resumo da evolução do aluno: dados do período e PDF para entregar', asy
   assert.equal(pdf.status, 200);
   assert.equal(pdf.headers.get('content-type'), 'application/pdf');
   assert.ok((await pdf.arrayBuffer()).byteLength > 2000);
+  const fullLen = (await (await fetch(`${base}/reports/evolution/${st.id}?from=2026-06-01&to=2026-12-01&msg=Parab%C3%A9ns&next=Treinar%204x`, { headers: { cookie: admin.cookie() } })).arrayBuffer()).byteLength;
+  const part = await fetch(`${base}/reports/evolution/${st.id}?from=2026-06-01&to=2026-12-01&secoes=testes&indicadores=nada`, { headers: { cookie: admin.cookie() } });
+  assert.equal(part.status, 200);
+  assert.ok((await part.arrayBuffer()).byteLength < fullLen, 'PDF só com os testes é menor');
   assert.equal((await admin('GET', `/reports/evolution/${st.id}/resumo?from=2026-12-01&to=2026-06-01`)).status, 400);
   assert.equal((await client()('GET', `/reports/evolution/${st.id}/resumo`)).status, 401);
 });

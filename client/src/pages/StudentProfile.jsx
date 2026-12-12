@@ -137,42 +137,101 @@ function Assessments({ s }) {
   );
 }
 
+const EV_SECTIONS = [
+  ['destaques', 'Destaques em números'],
+  ['mensagem', 'Mensagem da treinadora'],
+  ['testes', 'Testes de movimento (0 a 3)'],
+  ['medicoes', 'Medições das avaliações'],
+  ['postura', 'Avaliação postural e devolutiva'],
+  ['indicadores', 'Indicadores com gráfico'],
+  ['constancia', 'Constância (check-ins e treinos)'],
+  ['treino', 'Treino atual'],
+  ['objetivos', 'Próximos objetivos'],
+];
+
 function EvolutionSummary({ s }) {
   const [from, setFrom] = useState(s.start_date || addDays(todayStr(), -90));
   const [to, setTo] = useState(todayStr());
   const [msg, setMsg] = useState('');
   const [next, setNext] = useState('');
+  const [secs, setSecs] = useState(() => {
+    try { const v = JSON.parse(localStorage.getItem('ev_secoes')); if (Array.isArray(v)) return v; } catch { /* padrão */ }
+    return EV_SECTIONS.map(([k]) => k);
+  });
+  const [offInd, setOffInd] = useState([]);
+  const [offMed, setOffMed] = useState([]);
   const state = useLoad(() => api(`/reports/evolution/${s.id}/resumo?from=${from}&to=${to}`), [s.id, from, to]);
-  const url = `/api/reports/evolution/${s.id}?${new URLSearchParams({ from, to, msg, next }).toString()}`;
+  const toggleSec = (k) => setSecs((v) => {
+    const n = v.includes(k) ? v.filter((x) => x !== k) : [...v, k];
+    localStorage.setItem('ev_secoes', JSON.stringify(n));
+    return n;
+  });
+  const flip = (set) => (name) => set((v) => (v.includes(name) ? v.filter((x) => x !== name) : [...v, name]));
+  const d = state.data;
+  const has = d ? {
+    destaques: true, mensagem: !!msg.trim(), testes: d.scores > 0, medicoes: d.measures > 0, postura: d.postural,
+    indicadores: d.indicators > 0, constancia: d.checkins > 0, treino: true, objetivos: !!next.trim(),
+  } : {};
+  const info = d ? {
+    testes: d.scores ? `${d.fisica} ficha(s)${d.scoresImproved ? ` · ${d.scoresImproved} melhoraram` : ''}` : 'sem ficha física no período',
+    medicoes: d.measures ? `${d.measures} medida(s)` : 'sem medições',
+    postura: d.postural ? '' : 'sem avaliação postural',
+    indicadores: d.indicators ? `${d.indicators} indicador(es)` : 'sem indicadores',
+    constancia: d.checkins ? `${d.checkins} check-in(s)${d.adherence != null ? ` · ${d.adherence}%` : ''}` : 'sem check-ins',
+    treino: d.plan || 'em preparação',
+    mensagem: msg.trim() ? '' : 'escreva abaixo',
+    objetivos: next.trim() ? '' : 'escreva abaixo',
+  } : {};
+  const params = new URLSearchParams({ from, to, msg, next, secoes: secs.join(',') });
+  if (d && offInd.length) params.set('indicadores', d.indicatorNames.filter((n) => !offInd.includes(n)).join('|'));
+  if (d && offMed.length) params.set('medidas', d.measureNames.filter((n) => !offMed.includes(n)).join('|'));
+  const url = `/api/reports/evolution/${s.id}?${params.toString()}`;
+  const nothing = d && !EV_SECTIONS.some(([k]) => secs.includes(k) && has[k]);
   return (
     <div className="card ev-card">
       <div className="spread">
         <h3 style={{ margin: 0 }}>📈 Resumo da evolução para entregar ao aluno</h3>
-        <a className="btn primary" href={url} target="_blank" rel="noreferrer">Gerar PDF</a>
+        {nothing ? <button className="btn primary" disabled title="Marque pelo menos uma parte com dados">Gerar PDF</button>
+          : <a className="btn primary" href={url} target="_blank" rel="noreferrer">Gerar PDF</a>}
       </div>
       <div className="ev-grid">
         <label>De <input type="date" value={from} max={to} onChange={(e) => setFrom(e.target.value)} /></label>
         <label>Até <input type="date" value={to} min={from} onChange={(e) => setTo(e.target.value)} /></label>
       </div>
-      <Loading state={state}>
-        {(d) => (
-          <div className="ev-chips">
-            <span className="chip">{d.assessments} avaliação(ões) física(s) e funcional(is)</span>
-            <span className="chip">{d.fisica} teste(s) de movimento{d.scoresImproved ? ` · ${d.scoresImproved} melhoraram` : ''}</span>
-            <span className="chip">{d.postural ? 'com avaliação postural' : 'sem avaliação postural'}</span>
-            <span className="chip">{d.indicators} indicador(es)</span>
-            <span className="chip">{d.checkins} check-in(s){d.adherence != null ? ` · ${d.adherence}% dos treinos` : ''}</span>
-            <span className="chip">Treino: {d.plan || '—'}</span>
-          </div>
-        )}
-      </Loading>
-      <label className="ev-field">Mensagem para o aluno (opcional)
-        <textarea rows={3} maxLength={1500} value={msg} onChange={(e) => setMsg(e.target.value)} placeholder="Ex.: Que orgulho da sua dedicação nesses meses! Sua mobilidade de tornozelo melhorou muito…" />
-      </label>
-      <label className="ev-field">Próximos objetivos (um por linha, opcional)
-        <textarea rows={3} maxLength={1500} value={next} onChange={(e) => setNext(e.target.value)} placeholder={'Ex.:\nAumentar a carga no agachamento\nTreinar 4x por semana'} />
-      </label>
-      <div className="small muted">O PDF junta tudo do período: destaques, testes de movimento (início x agora), medições, avaliação postural com a devolutiva, gráficos dos indicadores, constância nos treinos e o treino atual. A mensagem e os objetivos não ficam salvos; só entram no PDF.</div>
+      <div>
+        <div className="ev-sub">O que vai no PDF</div>
+        <Loading state={state}>
+          {() => (
+            <div className="ev-secs">
+              {EV_SECTIONS.map(([k, l]) => (
+                <div key={k} className={`ev-sec ${secs.includes(k) ? 'on' : ''} ${has[k] ? '' : 'nodata'}`}>
+                  <label>
+                    <input type="checkbox" checked={secs.includes(k)} onChange={() => toggleSec(k)} />
+                    <span className="grow">{l}{info[k] && <em>{info[k]}</em>}</span>
+                  </label>
+                  {k === 'indicadores' && secs.includes(k) && d.indicatorNames.length > 1 && (
+                    <div className="ev-items">{d.indicatorNames.map((n) => <label key={n}><input type="checkbox" checked={!offInd.includes(n)} onChange={() => flip(setOffInd)(n)} /> {n}</label>)}</div>
+                  )}
+                  {k === 'medicoes' && secs.includes(k) && d.measureNames.length > 1 && (
+                    <div className="ev-items">{d.measureNames.map((n) => <label key={n}><input type="checkbox" checked={!offMed.includes(n)} onChange={() => flip(setOffMed)(n)} /> {n}</label>)}</div>
+                  )}
+                </div>
+              ))}
+            </div>
+          )}
+        </Loading>
+      </div>
+      {secs.includes('mensagem') && (
+        <label className="ev-field">Mensagem para o aluno
+          <textarea rows={3} maxLength={1500} value={msg} onChange={(e) => setMsg(e.target.value)} placeholder="Ex.: Que orgulho da sua dedicação nesses meses! Sua mobilidade de tornozelo melhorou muito…" />
+        </label>
+      )}
+      {secs.includes('objetivos') && (
+        <label className="ev-field">Próximos objetivos (um por linha)
+          <textarea rows={3} maxLength={1500} value={next} onChange={(e) => setNext(e.target.value)} placeholder={'Ex.:\nAumentar a carga no agachamento\nTreinar 4x por semana'} />
+        </label>
+      )}
+      <div className="small muted">Marque só o que quer entregar; partes sem dados no período ficam de fora sozinhas. O sistema lembra as partes que você costuma marcar. A mensagem e os objetivos não ficam salvos; só entram no PDF.</div>
     </div>
   );
 }
