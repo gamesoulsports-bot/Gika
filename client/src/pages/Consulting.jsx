@@ -147,72 +147,51 @@ function NextAction({ c, onCheckin, onReview, onEdit }) {
 
 const COLS = [
   ['full_name', 'Aluno'],
-  ['flags_n', 'Situação'],
-  ['last_checkin', 'Último check-in'],
-  ['next_checkin', 'Próximo check-in'],
-  ['plan_end', 'Treino'],
-  ['end_date', 'Contrato até'],
-  ['next_reassessment', 'Reavaliação'],
+  ['student_status', 'Situação'],
+  ['start_date', 'Início'],
+  ['end_date', 'Renovação'],
 ];
+const STATUS_LABEL = { ativo: 'Ativo', pausado: 'Pausado', cancelado: 'Cancelado', inativo: 'Inativo' };
+const daysTo = (d) => (d ? Math.round((new Date(d + 'T00:00:00') - new Date(new Date().toISOString().slice(0, 10) + 'T00:00:00')) / 864e5) : null);
 const FILTERS = [
   ['todos', 'Todos'],
-  ['atencao', 'Precisam de atenção'],
-  ['analisar', 'Check-in para analisar'],
-  ['ck_atrasado', 'Check-in atrasado'],
-  ['treino', 'Treino vencido ou vencendo'],
-  ['contrato', 'Contrato vencido ou vencendo'],
-  ['reavaliacao', 'Reavaliação próxima'],
-  ['sem_treino', 'Sem treino entregue'],
+  ['ativos', 'Alunos ativos'],
+  ['renova30', 'Renovam em até 30 dias'],
+  ['sem_data', 'Sem data de renovação'],
 ];
 const matchFilter = (r, f) => {
-  const ks = r.flags.map((x) => x.k);
-  if (f === 'todos') return true;
-  if (f === 'atencao') return ks.length > 0;
-  if (f === 'treino') return ks.includes('treino_vencido') || ks.includes('treino_vencendo');
-  if (f === 'contrato') return ks.includes('contrato_vencido') || ks.includes('contrato_vencendo');
-  return ks.includes(f);
+  if (f === 'ativos') return r.student_status === 'ativo';
+  if (f === 'renova30') { const n = daysTo(r.end_date); return n != null && n <= 30; }
+  if (f === 'sem_data') return !r.end_date;
+  return true;
 };
-const brs = (d) => (d ? br(d).slice(0, 5) : '');
 
-function Situation({ c }) {
-  if (!c.flags.length) return <span className="badge ok">Em dia</span>;
-  const f = c.flags[0];
-  return (
-    <span title={c.flags.map((x) => x.l).join('\n')} className="nowrap">
-      <span className={`badge ${f.tone}`}>{f.l}</span>
-      {c.flags.length > 1 && <span className="cs-more">+{c.flags.length - 1}</span>}
-    </span>
-  );
+function Renewal({ d }) {
+  const n = daysTo(d);
+  if (n == null) return <span className="muted">—</span>;
+  const when = n > 1 ? `em ${n} dias` : n === 1 ? 'amanhã' : n === 0 ? 'hoje' : `há ${-n} dias`;
+  return <span className="nowrap">{br(d)} <span className="small muted">· {when}</span></span>;
 }
 
 function StudentRow({ c, onReview, onEdit, onLink }) {
   const nav = useNavigate();
-  const t = new Date().toISOString().slice(0, 10);
   const wa = waLink(c.phone);
   const stop = (e) => e.stopPropagation();
-  const late = (d) => (d && d < t ? 'txt-danger' : '');
   return (
     <tr className="clickable cs-lean" onClick={() => nav(`/alunos/${c.student_id}`)}>
       <td className="cs-who">
         <strong>{c.full_name}</strong>
         <div className="small muted">{c.program_name || <button className="linkish" onClick={(e) => { stop(e); onEdit(c); }}>definir plano</button>}</div>
       </td>
-      <td><Situation c={c} /></td>
-      <td className="nowrap">{brs(c.last_checkin) || <span className="muted">—</span>}{c.checkins_pending > 0 && <span className="cs-more" title="Check-ins aguardando análise"> · {c.checkins_pending} novo(s)</span>}</td>
-      <td className={`nowrap ${late(c.next_checkin)}`}>{brs(c.next_checkin) || <span className="muted">—</span>}</td>
-      <td className="cs-plan">
-        {c.plan_name
-          ? <><div className="cs-ell" title={c.plan_name}>{c.plan_name}</div><div className={`small ${late(c.plan_end) || 'muted'}`}>{c.plan_end ? `vence ${brs(c.plan_end)}` : c.plan_delivered ? `entregue ${brs(c.plan_delivered)}` : ''}</div></>
-          : <span className="muted">—</span>}
-      </td>
-      <td className={`nowrap ${late(c.end_date)}`}>{brs(c.end_date) || <span className="muted">—</span>}</td>
-      <td className="nowrap">{brs(c.next_reassessment) || <span className="muted">—</span>}</td>
+      <td><span className={`badge ${c.student_status === 'ativo' ? 'ok' : ''}`}>{STATUS_LABEL[c.student_status] || c.student_status}</span></td>
+      <td className="nowrap">{br(c.start_date) || <span className="muted">—</span>}</td>
+      <td><Renewal d={c.end_date} /></td>
       <td className="actions" onClick={stop}>
         <div className="cs-acts">
-          {c.checkins_pending > 0 && <button className="btn sm primary" onClick={() => onReview(c.student_id)}>Analisar</button>}
+          {c.checkins_pending > 0 && <button className="btn sm" onClick={() => onReview(c.student_id)}>Analisar</button>}
           {wa && <a className="icon-btn" href={wa} target="_blank" rel="noreferrer" title="WhatsApp">💬</a>}
           <button className="icon-btn" title="Link do check-in para enviar ao aluno" onClick={() => onLink(c)}>🔗</button>
-          <button className="icon-btn" title="Editar consultoria (plano, contrato, frequência do check-in…)" onClick={() => onEdit(c)}>✎</button>
+          <button className="icon-btn" title="Editar (plano, data de renovação…)" onClick={() => onEdit(c)}>✎</button>
         </div>
       </td>
     </tr>
@@ -228,7 +207,7 @@ function Board() {
   const [linkFor, setLinkFor] = useState(null);
   const [filter, setFilter] = useState('todos');
   const [q, setQ] = useState('');
-  const [sort, setSort] = useState(['flags_n', -1]);
+  const [sort, setSort] = useState(['full_name', 1]);
   async function setStep(c, step) {
     try {
       await api(`/consulting/${c.id}/step`, { method: 'POST', body: { step } });
@@ -243,11 +222,6 @@ function Board() {
     <>
     <Loading state={state}>
       {(rows) => {
-        const att = rows.filter((r) => r.flags.length);
-        const toReview = rows.reduce((n, r) => n + (r.checkins_pending || 0), 0);
-        const lateCk = rows.filter((r) => matchFilter(r, 'ck_atrasado')).length;
-        const treino = rows.filter((r) => matchFilter(r, 'treino')).length;
-        const contrato = rows.filter((r) => matchFilter(r, 'contrato')).length;
         let list = rows.filter((r) => matchFilter(r, filter));
         if (q.trim()) {
           const k = q.trim().toLowerCase();
@@ -255,7 +229,7 @@ function Board() {
           list = list.filter((r) => r.full_name.toLowerCase().includes(k) || String(r.program_name || '').toLowerCase().includes(k) || (digits.length >= 3 && String(r.phone || '').replace(/\D/g, '').includes(digits)));
         }
         const [sk, sd] = sort;
-        const val = (r) => (sk === 'flags_n' ? r.flags.filter((x) => x.tone === 'danger').length * 10 + r.flags.length : r[sk] ?? '');
+        const val = (r) => r[sk] ?? '';
         list = [...list].sort((a, b) => {
           const va = val(a), vb = val(b);
           if (va === vb) return a.full_name.localeCompare(b.full_name);
@@ -267,10 +241,8 @@ function Board() {
           <div className="stack">
             <div className="kpi-row">
               <Kpi label="Alunos na consultoria" value={rows.length} onClick={() => setFilter('todos')} />
-              <Kpi label="Precisam de atenção" value={att.length} tone={att.length ? 'warn' : ''} onClick={() => setFilter('atencao')} />
-              <Kpi label="Check-ins para analisar" value={toReview} tone={toReview ? 'warn' : ''} sub={lateCk ? `${lateCk} com check-in atrasado` : null} onClick={() => setFilter(toReview ? 'analisar' : 'ck_atrasado')} />
-              <Kpi label="Treino para trocar" value={treino} tone={treino ? 'warn' : ''} onClick={() => setFilter('treino')} />
-              <Kpi label="Contratos para renovar" value={contrato} tone={contrato ? 'warn' : ''} onClick={() => setFilter('contrato')} />
+              <Kpi label="Alunos ativos" value={rows.filter((r) => matchFilter(r, 'ativos')).length} onClick={() => setFilter('ativos')} />
+              <Kpi label="Renovam em até 30 dias" value={rows.filter((r) => matchFilter(r, 'renova30')).length} onClick={() => setFilter('renova30')} />
             </div>
             <div className="card flush">
               <div className="st-toolbar">
@@ -294,7 +266,7 @@ function Board() {
                     </thead>
                     <tbody>{list.map((c) => <StudentRow key={c.id} c={c} {...cardProps} />)}</tbody>
                   </table>
-                  {!list.length && <div className="empty">{filter === 'atencao' ? 'Nenhum aluno precisa de atenção agora. ✓' : 'Nenhum aluno com esses filtros.'}</div>}
+                  {!list.length && <div className="empty">Nenhum aluno com esses filtros.</div>}
                 </div>
               )}
               <div className="st-foot small muted">{list.length} aluno(s) na lista</div>
@@ -315,7 +287,7 @@ export default function Consulting() {
   const [tab, setTab] = useState('pendencias');
   return (
     <div>
-      <PageHead title="Consultoria online" sub="Seus alunos da consultoria online: situação, check-ins, treino e contrato de cada um." />
+      <PageHead title="Consultoria online" sub="Seus alunos da consultoria online, se estão ativos e quando renovam." />
       <Tabs tabs={[['pendencias', 'Painel'], ['checkins', 'Check-ins'], ['cadastro', 'Contratos de consultoria']]} value={tab} onChange={setTab} />
       {tab === 'pendencias' && <Board />}
       {tab === 'checkins' && <EntityTable entity="checkins" createLabel="Novo check-in" />}
