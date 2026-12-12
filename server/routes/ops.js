@@ -193,7 +193,8 @@ r.get('/consulting-board', requireModule('consultoria'), (req, res) => {
         (SELECT MAX(date) FROM checkins k WHERE k.student_id = c.student_id) last_checkin,
         (SELECT COUNT(*) FROM checkins k WHERE k.student_id = c.student_id AND k.status = 'pendente') checkins_pending,
         (SELECT MAX(date) FROM assessments a WHERE a.student_id = c.student_id AND a.status = 'realizada') last_assessment,
-        EXISTS (SELECT 1 FROM anamneses an WHERE an.student_id = c.student_id) has_anamnese
+        EXISTS (SELECT 1 FROM anamneses an WHERE an.student_id = c.student_id) has_anamnese,
+        COALESCE(tp.id, (SELECT id FROM training_plans x WHERE x.student_id = c.student_id ORDER BY COALESCE(x.delivered_at, x.start_date, x.created_at) DESC LIMIT 1)) plan_ref
        FROM consulting c JOIN students s ON s.id = c.student_id
        LEFT JOIN programs p ON p.id = c.program_id
        LEFT JOIN training_plans tp ON tp.id = c.current_plan_id
@@ -212,7 +213,27 @@ r.get('/consulting-board', requireModule('consultoria'), (req, res) => {
     if (c.step >= 5 && !c.has_anamnese) alerts.push('Anamnese não registrada');
     if (c.next_reassessment && c.next_reassessment <= addDays(t, 7)) alerts.push(`Reavaliação em ${brd(c.next_reassessment)}`);
     if (c.end_date && c.end_date <= addDays(t, Number(s.renewal_warning_days))) alerts.push(`Contrato termina em ${brd(c.end_date)}`);
-    return { ...c, has_anamnese: !!c.has_anamnese, alerts };
+    // Resumo simples para a lista: um selo (situação) + datas principais.
+    const plan = c.plan_ref ? db.prepare('SELECT name, status, delivered_at, start_date, end_date, review_date FROM training_plans WHERE id = ?').get(c.plan_ref) : null;
+    const planEnd = plan ? plan.end_date || plan.review_date || null : null;
+    const nextCheckin = addDays(c.last_checkin || c.start_date, freq);
+    const flags = [];
+    const red = (k, l) => flags.push({ k, l, tone: 'danger' });
+    const amber = (k, l) => flags.push({ k, l, tone: 'warn' });
+    const started = !!plan || c.step >= 9;
+    if (started && nextCheckin < t) red('ck_atrasado', 'Check-in atrasado');
+    if (!plan && addDays(c.start_date, 14) < t) red('sem_treino', 'Sem treino entregue');
+    if (planEnd && planEnd < t) red('treino_vencido', 'Treino vencido');
+    if (c.end_date && c.end_date < t) red('contrato_vencido', 'Contrato vencido');
+    if (c.checkins_pending) amber('analisar', 'Analisar check-in');
+    if (planEnd && planEnd >= t && planEnd <= addDays(t, 7)) amber('treino_vencendo', 'Trocar treino');
+    if (c.end_date && c.end_date >= t && c.end_date <= addDays(t, Number(s.renewal_warning_days))) amber('contrato_vencendo', 'Renovar contrato');
+    if (c.next_reassessment && c.next_reassessment <= addDays(t, 7)) amber('reavaliacao', 'Reavaliação');
+    return {
+      ...c, has_anamnese: !!c.has_anamnese, alerts,
+      plan_name: plan?.name || c.plan_name || null, plan_delivered: plan?.delivered_at || plan?.start_date || null, plan_end: planEnd,
+      next_checkin: started ? nextCheckin : null, flags,
+    };
   });
   res.json(board);
 });

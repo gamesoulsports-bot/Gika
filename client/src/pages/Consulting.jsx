@@ -147,47 +147,72 @@ function NextAction({ c, onCheckin, onReview, onEdit }) {
 
 const COLS = [
   ['full_name', 'Aluno'],
-  ['step', 'Etapa'],
-  ['phone', 'Telefone'],
+  ['flags_n', 'Situação'],
   ['last_checkin', 'Último check-in'],
-  ['alerts_n', 'Situação'],
+  ['next_checkin', 'Próximo check-in'],
+  ['plan_end', 'Treino'],
+  ['end_date', 'Contrato até'],
+  ['next_reassessment', 'Reavaliação'],
 ];
+const FILTERS = [
+  ['todos', 'Todos'],
+  ['atencao', 'Precisam de atenção'],
+  ['analisar', 'Check-in para analisar'],
+  ['ck_atrasado', 'Check-in atrasado'],
+  ['treino', 'Treino vencido ou vencendo'],
+  ['contrato', 'Contrato vencido ou vencendo'],
+  ['reavaliacao', 'Reavaliação próxima'],
+  ['sem_treino', 'Sem treino entregue'],
+];
+const matchFilter = (r, f) => {
+  const ks = r.flags.map((x) => x.k);
+  if (f === 'todos') return true;
+  if (f === 'atencao') return ks.length > 0;
+  if (f === 'treino') return ks.includes('treino_vencido') || ks.includes('treino_vencendo');
+  if (f === 'contrato') return ks.includes('contrato_vencido') || ks.includes('contrato_vencendo');
+  return ks.includes(f);
+};
+const brs = (d) => (d ? br(d).slice(0, 5) : '');
 
-function StudentRow({ c, onSet, onCheckin, onReview, onEdit, onLink }) {
+function Situation({ c }) {
+  if (!c.flags.length) return <span className="badge ok">Em dia</span>;
+  const f = c.flags[0];
+  return (
+    <span title={c.flags.map((x) => x.l).join('\n')} className="nowrap">
+      <span className={`badge ${f.tone}`}>{f.l}</span>
+      {c.flags.length > 1 && <span className="cs-more">+{c.flags.length - 1}</span>}
+    </span>
+  );
+}
+
+function StudentRow({ c, onReview, onEdit, onLink }) {
   const nav = useNavigate();
-  const [what] = NEXT[c.step] || [''];
-  const late = c.alerts.some(isLate);
+  const t = new Date().toISOString().slice(0, 10);
   const wa = waLink(c.phone);
   const stop = (e) => e.stopPropagation();
+  const late = (d) => (d && d < t ? 'txt-danger' : '');
   return (
-    <tr className={`clickable ${late ? 'cs-row-late' : ''}`} onClick={() => nav(`/alunos/${c.student_id}`)}>
-      <td>
+    <tr className="clickable cs-lean" onClick={() => nav(`/alunos/${c.student_id}`)}>
+      <td className="cs-who">
         <strong>{c.full_name}</strong>
-        <div className="small muted">{c.program_name || <button className="linkish" onClick={(e) => { stop(e); onEdit(c); }}>definir programa</button>}</div>
+        <div className="small muted">{c.program_name || <button className="linkish" onClick={(e) => { stop(e); onEdit(c); }}>definir plano</button>}</div>
       </td>
-      <td style={{ minWidth: 170 }} onClick={stop}>
-        <div className="small"><strong>{c.step}/{CONSULTING_STEPS.length}</strong> · {CONSULTING_STEPS[c.step - 1]}</div>
-        <StepBar c={c} onSet={onSet} />
+      <td><Situation c={c} /></td>
+      <td className="nowrap">{brs(c.last_checkin) || <span className="muted">—</span>}{c.checkins_pending > 0 && <span className="cs-more" title="Check-ins aguardando análise"> · {c.checkins_pending} novo(s)</span>}</td>
+      <td className={`nowrap ${late(c.next_checkin)}`}>{brs(c.next_checkin) || <span className="muted">—</span>}</td>
+      <td className="cs-plan">
+        {c.plan_name
+          ? <><div className="cs-ell" title={c.plan_name}>{c.plan_name}</div><div className={`small ${late(c.plan_end) || 'muted'}`}>{c.plan_end ? `vence ${brs(c.plan_end)}` : c.plan_delivered ? `entregue ${brs(c.plan_delivered)}` : ''}</div></>
+          : <span className="muted">—</span>}
       </td>
-      <td className="nowrap">
-        {c.phone || <span className="muted">—</span>}
-        {wa && <a className="st-wa" href={wa} target="_blank" rel="noreferrer" onClick={stop} title="Abrir no WhatsApp">WhatsApp</a>}
-      </td>
-      <td className="nowrap">{br(c.last_checkin) || <span className="muted">—</span>}{c.checkins_pending > 0 && <div className="small txt-warn">{c.checkins_pending} para analisar</div>}</td>
-      <td className="cs-sit" title={c.alerts.join('\n')}>
-        {c.alerts.length
-          ? <><span className={`badge ${late ? 'danger' : 'warn'}`}>{c.alerts[0]}</span>{c.alerts.length > 1 && <span className="small muted"> +{c.alerts.length - 1}</span>}</>
-          : <span className="badge ok">Em dia</span>}
-        {what && <div className="small muted">Próximo: {what}</div>}
-      </td>
+      <td className={`nowrap ${late(c.end_date)}`}>{brs(c.end_date) || <span className="muted">—</span>}</td>
+      <td className="nowrap">{brs(c.next_reassessment) || <span className="muted">—</span>}</td>
       <td className="actions" onClick={stop}>
-        <div className="row" style={{ gap: 6, justifyContent: 'flex-end', flexWrap: 'nowrap' }}>
-          <NextAction c={c} onCheckin={onCheckin} onReview={onReview} onEdit={onEdit} />
-          {c.step < CONSULTING_STEPS.length
-            ? <button className="btn sm primary" onClick={() => onSet(c, c.step + 1)} title={`Concluir etapa e avançar para: ${CONSULTING_STEPS[c.step]}`}>✓</button>
-            : <button className="btn sm primary" onClick={() => onSet(c, 9)} title="Novo ciclo: volta para os check-ins semanais">↻</button>}
+        <div className="cs-acts">
+          {c.checkins_pending > 0 && <button className="btn sm primary" onClick={() => onReview(c.student_id)}>Analisar</button>}
+          {wa && <a className="icon-btn" href={wa} target="_blank" rel="noreferrer" title="WhatsApp">💬</a>}
           <button className="icon-btn" title="Link do check-in para enviar ao aluno" onClick={() => onLink(c)}>🔗</button>
-          <button className="icon-btn" title="Editar" onClick={() => onEdit(c)}>✎</button>
+          <button className="icon-btn" title="Editar consultoria (plano, contrato, frequência do check-in…)" onClick={() => onEdit(c)}>✎</button>
         </div>
       </td>
     </tr>
@@ -203,7 +228,7 @@ function Board() {
   const [linkFor, setLinkFor] = useState(null);
   const [filter, setFilter] = useState('todos');
   const [q, setQ] = useState('');
-  const [sort, setSort] = useState(['alerts_n', -1]);
+  const [sort, setSort] = useState(['flags_n', -1]);
   async function setStep(c, step) {
     try {
       await api(`/consulting/${c.id}/step`, { method: 'POST', body: { step } });
@@ -213,27 +238,24 @@ function Board() {
       toast(e.message, 'error');
     }
   }
-  const cardProps = { onSet: setStep, onCheckin: setCheckinFor, onReview: setReviewFor, onEdit: setEdit, onLink: setLinkFor };
+  const cardProps = { onReview: setReviewFor, onEdit: setEdit, onLink: setLinkFor };
   return (
     <>
     <Loading state={state}>
       {(rows) => {
-        const in7 = new Date(Date.now() + 7 * 864e5).toISOString().slice(0, 10);
-        const att = rows.filter((r) => r.alerts.length);
+        const att = rows.filter((r) => r.flags.length);
         const toReview = rows.reduce((n, r) => n + (r.checkins_pending || 0), 0);
-        const lateCk = rows.filter((r) => r.alerts.some((a) => a.startsWith('Check-in atrasado'))).length;
-        const reav = rows.filter((r) => r.next_reassessment && r.next_reassessment <= in7).length;
-        const ending = rows.filter((r) => r.alerts.some((a) => a.startsWith('Contrato termina'))).length;
-        let list = rows;
-        if (filter === 'atencao') list = att;
-        else if (filter !== 'todos') { const [, , a, b] = PHASES.find(([k]) => k === filter); list = rows.filter((r) => r.step >= a && r.step <= b); }
+        const lateCk = rows.filter((r) => matchFilter(r, 'ck_atrasado')).length;
+        const treino = rows.filter((r) => matchFilter(r, 'treino')).length;
+        const contrato = rows.filter((r) => matchFilter(r, 'contrato')).length;
+        let list = rows.filter((r) => matchFilter(r, filter));
         if (q.trim()) {
           const k = q.trim().toLowerCase();
           const digits = k.replace(/\D/g, '');
           list = list.filter((r) => r.full_name.toLowerCase().includes(k) || String(r.program_name || '').toLowerCase().includes(k) || (digits.length >= 3 && String(r.phone || '').replace(/\D/g, '').includes(digits)));
         }
         const [sk, sd] = sort;
-        const val = (r) => (sk === 'alerts_n' ? r.alerts.length * 2 + (r.alerts.some(isLate) ? 1 : 0) : r[sk] ?? '');
+        const val = (r) => (sk === 'flags_n' ? r.flags.filter((x) => x.tone === 'danger').length * 10 + r.flags.length : r[sk] ?? '');
         list = [...list].sort((a, b) => {
           const va = val(a), vb = val(b);
           if (va === vb) return a.full_name.localeCompare(b.full_name);
@@ -246,16 +268,15 @@ function Board() {
             <div className="kpi-row">
               <Kpi label="Alunos na consultoria" value={rows.length} onClick={() => setFilter('todos')} />
               <Kpi label="Precisam de atenção" value={att.length} tone={att.length ? 'warn' : ''} onClick={() => setFilter('atencao')} />
-              <Kpi label="Check-ins para analisar" value={toReview} tone={lateCk ? 'danger' : toReview ? 'warn' : ''} sub={lateCk ? `${lateCk} aluno(s) com check-in atrasado` : null} />
-              <Kpi label="Reavaliação ou renovação" value={reav + ending} sub={reav + ending ? `${reav} reavaliação(ões) em 7 dias · ${ending} contrato(s) terminando` : null} onClick={() => setFilter('renovacao')} />
+              <Kpi label="Check-ins para analisar" value={toReview} tone={toReview ? 'warn' : ''} sub={lateCk ? `${lateCk} com check-in atrasado` : null} onClick={() => setFilter(toReview ? 'analisar' : 'ck_atrasado')} />
+              <Kpi label="Treino para trocar" value={treino} tone={treino ? 'warn' : ''} onClick={() => setFilter('treino')} />
+              <Kpi label="Contratos para renovar" value={contrato} tone={contrato ? 'warn' : ''} onClick={() => setFilter('contrato')} />
             </div>
             <div className="card flush">
               <div className="st-toolbar">
                 <input className="st-search" placeholder="Buscar por nome, telefone ou programa…" value={q} onChange={(e) => setQ(e.target.value)} />
                 <select className="st-select" value={filter} onChange={(e) => setFilter(e.target.value)} title="Mostrar">
-                  <option value="todos">Todos ({rows.length})</option>
-                  <option value="atencao">Precisam de atenção ({att.length})</option>
-                  {PHASES.map(([k, l, a, b]) => <option key={k} value={k}>{l} ({rows.filter((r) => r.step >= a && r.step <= b).length})</option>)}
+                  {FILTERS.map(([k, l]) => <option key={k} value={k}>{l} ({rows.filter((r) => matchFilter(r, k)).length})</option>)}
                 </select>
               </div>
               {!rows.length ? <div className="empty">Nenhum aluno com consultoria ativa. Todo aluno cadastrado com a classificação "Consultoria online" aparece aqui automaticamente (presenciais ficam de fora).</div> : (
@@ -294,7 +315,7 @@ export default function Consulting() {
   const [tab, setTab] = useState('pendencias');
   return (
     <div>
-      <PageHead title="Consultoria online" sub="Alunos da consultoria online e em que etapa cada um está. Use ✓ Concluir etapa para avançar; clique na barrinha para escolher outra etapa." />
+      <PageHead title="Consultoria online" sub="Seus alunos da consultoria online: situação, check-ins, treino e contrato de cada um." />
       <Tabs tabs={[['pendencias', 'Painel'], ['checkins', 'Check-ins'], ['cadastro', 'Contratos de consultoria']]} value={tab} onChange={setTab} />
       {tab === 'pendencias' && <Board />}
       {tab === 'checkins' && <EntityTable entity="checkins" createLabel="Novo check-in" />}

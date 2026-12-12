@@ -1212,3 +1212,10 @@ table.table { width: 100%; border-collapse: collapse; }
 .btn.danger-ghost { color: var(--danger); border-color: transparent; background: transparent; }
 .btn.danger-ghost:hover { background: rgba(200,40,40,.07); }
 .pt-sec > .spread, .pt-sec.pt-off > .small { grid-column: 1 / -1; }
+.cs-lean td { padding-top: 8px; padding-bottom: 8px; vertical-align: middle; font-size: 13.5px; }
+.cs-who { min-width: 170px; }
+.cs-plan { max-width: 190px; }
+.cs-ell { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 190px; }
+.cs-more { font-size: 12px; color: var(--muted); margin-left: 4px; }
+.cs-acts { display: flex; gap: 4px; justify-content: flex-end; align-items: center; flex-wrap: nowrap; }
+.txt-danger { color: var(--danger); font-weight: 600; }
