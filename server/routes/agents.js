@@ -3,7 +3,8 @@ import { db } from '../db.js';
 import { HttpError, list, create, update, remove } from '../crud.js';
 import { audit } from '../db.js';
 import { requireModule, requireRole } from '../auth.js';
-import { AGENTS, agentByKey, aiStatus, setApiKey, runAgent, chatView } from '../agents.js';
+import { AGENTS, agentByKey, aiStatus, setApiKey, runAgent, chatView, memoriesOf } from '../agents.js';
+import { dayFacts } from '../automations.js';
 import { ENTITIES } from '../../shared/schema.js';
 import { canAccess } from '../auth.js';
 
@@ -21,8 +22,34 @@ const ownChat = (req) => {
 r.get('/', (req, res) => {
   res.json({
     status: aiStatus(),
-    agents: available(req.user).map(({ key, name, icon, role, starters }) => ({ key, name, icon, role, starters })),
+    agents: available(req.user).map(({ key, name, short, humano, icon, role, starters }) => ({ key, name, short, humano, icon, role, starters })),
     chats: db.prepare('SELECT id, agent, title, updated_at FROM agent_chats WHERE user_id = ? ORDER BY updated_at DESC LIMIT 100').all(req.user.id),
+  });
+});
+
+// Memória da Sol: cada pessoa vê e apaga só o que é dela.
+r.get('/memoria', (req, res) => res.json(memoriesOf(req.user.id)));
+r.delete('/memoria/:id', (req, res) => {
+  db.prepare('DELETE FROM agent_memory WHERE id = ? AND user_id = ?').run(Number(req.params.id), req.user.id);
+  res.status(204).end();
+});
+
+// Saudação da Sol ao abrir a conversa (sem custo de IA): o resumo do dia em números.
+r.get('/saudacao', (req, res) => {
+  const now = new Date(Date.now() - 3 * 3600 * 1000);
+  const day = now.toISOString().slice(0, 10);
+  const hm = now.toISOString().slice(11, 16);
+  const f = dayFacts(day);
+  const next = f.events.find((e) => (e.start_at.slice(11, 16) || '00:00') >= hm);
+  res.json({
+    firstName: String(req.user.name || '').trim().split(/\s+/)[0] || '',
+    hour: now.getUTCHours(),
+    events: f.events.length,
+    next: next ? { time: next.start_at.slice(11, 16), title: next.title } : null,
+    tasksToday: f.tasks.filter((t) => t.due_date === day).length,
+    tasksLate: f.tasks.filter((t) => t.due_date < day).length,
+    bills: f.bills.filter((b) => b.due_date <= day).length,
+    memories: memoriesOf(req.user.id).length,
   });
 });
 

@@ -5,6 +5,33 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import { api } from '../api.js';
 import { can } from '../auth.js';
 import { KeyModal, RoomChat } from './AgentChat.jsx';
+import { Modal, useToast } from './ui.jsx';
+
+// O que a Sol guardou sobre a pessoa: dá para ver e apagar cada item.
+export function MemoryModal({ onClose }) {
+  const toast = useToast();
+  const [items, setItems] = useState(null);
+  const load = () => api('/agentes/memoria').then(setItems).catch((e) => toast(e.message, 'error'));
+  useEffect(() => { load(); }, []);
+  const del = async (m) => {
+    await api(`/agentes/memoria/${m.id}`, { method: 'DELETE' }).catch((e) => toast(e.message, 'error'));
+    load();
+  };
+  return (
+    <Modal title="🧠 O que a Sol sabe sobre você" onClose={onClose}>
+      <p className="muted small">Quando você conta algo duradouro (rotina, preferências, pessoas próximas), a Sol guarda aqui para lembrar nas próximas conversas. Só você vê esta lista. Para ela aprender algo, é só dizer, por exemplo: "Sol, lembra que eu treino às 6h".</p>
+      {!items ? <div className="muted">Carregando…</div>
+        : !items.length ? <div className="muted" style={{ padding: '12px 0' }}>Ela ainda não guardou nada. Vá conversando que ela aprende.</div>
+        : (
+          <ul className="mem-list">
+            {items.map((m) => (
+              <li key={m.id}><span className="grow">{m.text}</span><button className="btn sm ghost danger" title="Esquecer" aria-label="Esquecer" onClick={() => del(m)}>🗑</button></li>
+            ))}
+          </ul>
+        )}
+    </Modal>
+  );
+}
 
 const HIDDEN_ON = ['/agentes', '/escritorio-3d'];
 
@@ -16,6 +43,7 @@ export default function SecretaryBubble({ user }) {
   const [ai, setAi] = useState(null);
   const [error, setError] = useState('');
   const [keyModal, setKeyModal] = useState(false);
+  const [memOpen, setMemOpen] = useState(false);
   const allowed = user && user.role !== 'aluno' && can(user, 'agentes');
 
   const load = () => api('/agentes').then((d) => { setAi(d); setError(''); }).catch((e) => setError(e.message));
@@ -36,11 +64,12 @@ export default function SecretaryBubble({ user }) {
       {started && (
         <section className={`sec-panel ${open ? 'open' : ''}`} aria-label="Secretária Pessoal" aria-hidden={!open}>
           <header className="sec-head">
-            <span className="sec-avatar" aria-hidden="true">🗂️</span>
+            <span className="sec-avatar" aria-hidden="true">👩‍💼{ai?.status?.configured && <i className="sec-online" />}</span>
             <div className="grow">
-              <strong>Secretária Pessoal</strong>
-              <span>{ai?.status?.configured ? 'Passe as demandas por texto ou áudio 🎤' : 'IA desligada'}</span>
+              <strong>Sol · sua secretária</strong>
+              <span>{ai?.status?.configured ? 'Online · fale por texto, 🎤 ou 📞' : 'IA desligada'}</span>
             </div>
+            <button className="sec-hbtn" title="O que a Sol sabe sobre você" onClick={() => setMemOpen(true)}>🧠</button>
             <button className="sec-hbtn" title="Ver tarefas" onClick={() => { nav('/tarefas'); setOpen(false); }}>📋</button>
             <button className="sec-hbtn" title="Ver agenda" onClick={() => { nav('/agenda'); setOpen(false); }}>📅</button>
             <button className="sec-hbtn" title="Minimizar" aria-label="Minimizar" onClick={() => setOpen(false)}>—</button>
@@ -53,7 +82,7 @@ export default function SecretaryBubble({ user }) {
                 <>
                   {!ai.status.configured && (
                     <div className="sec-off">
-                      <div>A IA ainda não está ligada, então a Secretária não consegue responder.</div>
+                      <div>A IA ainda não está ligada, então a Sol ainda não consegue responder.</div>
                       {user.role === 'admin'
                         ? <button className="btn primary sm" onClick={() => setKeyModal(true)}>⚡ Ligar a IA</button>
                         : <div className="small muted">Peça para a administradora ligar a IA.</div>}
@@ -65,10 +94,11 @@ export default function SecretaryBubble({ user }) {
           </div>
         </section>
       )}
-      <button className={`sec-bubble ${open ? 'open' : ''}`} onClick={toggle} title={open ? 'Fechar a Secretária' : 'Falar com a Secretária'} aria-label={open ? 'Fechar a Secretária' : 'Falar com a Secretária'} aria-expanded={open}>
-        {open ? '✕' : <span aria-hidden="true">🗂️</span>}
-        {!open && <span className="sec-bubble-tip">Secretária</span>}
+      <button className={`sec-bubble ${open ? 'open' : ''}`} onClick={toggle} title={open ? 'Fechar a conversa com a Sol' : 'Falar com a Sol, sua secretária'} aria-label={open ? 'Fechar a conversa com a Sol' : 'Falar com a Sol, sua secretária'} aria-expanded={open}>
+        {open ? '✕' : <span aria-hidden="true">👩‍💼</span>}
+        {!open && <span className="sec-bubble-tip">Fale com a Sol</span>}
       </button>
+      {memOpen && <MemoryModal onClose={() => setMemOpen(false)} />}
       {keyModal && ai && <KeyModal status={ai.status} onClose={() => setKeyModal(false)} onSaved={() => { setKeyModal(false); load(); }} />}
     </>
   );

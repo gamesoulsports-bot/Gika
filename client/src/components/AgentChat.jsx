@@ -6,7 +6,7 @@ import { api, brDateTime } from '../api.js';
 import { Modal, useToast } from './ui.jsx';
 import { DraftCard, useMsgStatus } from './Messaging.jsx';
 
-export const TOOL_LABEL = { listar_registros: 'consultando cadastros', resumir_registros: 'calculando totais', criar_tarefa: 'criando tarefa', agendar_compromisso: 'agendando', criar_anotacao: 'salvando anotação', criar_registro: 'registrando', atualizar_registro: 'atualizando', preparar_mensagem: 'escrevendo mensagem', ver_agenda: 'consultando a agenda e o Google Agenda', excluir_registro: 'excluindo' };
+export const TOOL_LABEL = { listar_registros: 'consultando cadastros', resumir_registros: 'calculando totais', criar_tarefa: 'criando tarefa', agendar_compromisso: 'agendando', criar_anotacao: 'salvando anotação', criar_registro: 'registrando', atualizar_registro: 'atualizando', preparar_mensagem: 'escrevendo mensagem', ver_agenda: 'consultando a agenda e o Google Agenda', excluir_registro: 'excluindo', lembrar_sobre_ela: 'guardando na memória', esquecer: 'esquecendo', ver_conexoes: 'conferindo as conexões' };
 
 // Markdown simples e seguro (sem HTML): títulos, listas, negrito.
 function inline(text) {
@@ -114,6 +114,7 @@ function speak(text, onEnd) {
 /** Conversa com o agente de IA da sala. */
 // Itens que o agente apagou nesta resposta, com botão para desfazer cada um.
 function DeletedCard({ items, onRestored }) {
+  const toast = useToast();
   const [back, setBack] = useState({});
   const undo = async (it) => {
     try {
@@ -135,6 +136,30 @@ function DeletedCard({ items, onRestored }) {
   );
 }
 
+// Saudação da Sol (sem IA): resumo do dia com jeito de conversa.
+function Greeting({ agent }) {
+  const [g, setG] = useState(null);
+  useEffect(() => { api('/agentes/saudacao').then(setG).catch(() => setG(false)); }, []);
+  if (!g) return <div className="sol-greet"><div className="sol-av" aria-hidden="true">👩‍💼</div><p>Oi! Aqui é a {agent.short || agent.name}. Me conta, em que posso te ajudar?</p></div>;
+  const nome = g.firstName ? `, ${g.firstName}` : '';
+  const ola = g.hour < 12 ? 'Bom dia' : g.hour < 18 ? 'Boa tarde' : 'Boa noite';
+  const parts = [];
+  if (g.events) parts.push(g.next ? `você tem ${g.events} compromisso${g.events > 1 ? 's' : ''} hoje, o próximo às ${g.next.time} (${g.next.title})` : `seus ${g.events} compromisso${g.events > 1 ? 's' : ''} de hoje já passaram`);
+  if (g.tasksToday) parts.push(`${g.tasksToday} tarefa${g.tasksToday > 1 ? 's' : ''} para hoje`);
+  if (g.tasksLate) parts.push(`${g.tasksLate} atrasada${g.tasksLate > 1 ? 's' : ''}`);
+  if (g.bills) parts.push(`${g.bills} conta${g.bills > 1 ? 's' : ''} vencendo`);
+  const resumo = parts.length ? `Dei uma olhada: ${parts.join(', ')}.` : 'Sua agenda e suas tarefas de hoje estão tranquilas.';
+  return (
+    <div className="sol-greet">
+      <div className="sol-av" aria-hidden="true">👩‍💼</div>
+      <div>
+        <p><strong>{ola}{nome}!</strong> Aqui é a {agent.short || agent.name}. {resumo}</p>
+        <p className="muted small">Pode falar comigo do seu jeito, por texto ou no 📞. Eu organizo agenda, tarefas e rotina, e vou guardando o que você me contar.</p>
+      </div>
+    </div>
+  );
+}
+
 export function RoomChat({ agent, ai, onChanged }) {
   const toast = useToast();
   const nav = useNavigate();
@@ -148,8 +173,58 @@ export function RoomChat({ agent, ai, onChanged }) {
   const [listening, setListening] = useState(false);
   const [speaking, setSpeaking] = useState(null);
   const [voiceReply, setVoiceReply] = useState(() => localStorage.getItem('agent_voice') === '1');
+  const [convo, setConvo] = useState(false); // conversa por voz, mãos livres
+  const convoRef = useRef(false);
+  const silent = useRef(0);
+  const sendRef = useRef(null);
+  const who = agent.short || agent.name;
   useEffect(() => { setChatId(null); setMsgs([]); setText(''); }, [agent.key]);
-  useEffect(() => () => { rec.current?.abort(); window.speechSynthesis?.cancel(); }, []);
+  useEffect(() => () => { convoRef.current = false; rec.current?.abort(); window.speechSynthesis?.cancel(); }, []);
+  // Escuta uma fala (para sozinha na pausa) e envia; usada na conversa por voz.
+  function listenOnce() {
+    if (!convoRef.current || rec.current) return;
+    const r = new SR();
+    r.lang = 'pt-BR';
+    r.continuous = false;
+    r.interimResults = true;
+    let finalText = '';
+    r.onresult = (e) => {
+      let interim = '';
+      for (let i = e.resultIndex; i < e.results.length; i++) {
+        if (e.results[i].isFinal) finalText += e.results[i][0].transcript;
+        else interim += e.results[i][0].transcript;
+      }
+      setText(finalText + interim);
+    };
+    r.onerror = (e) => {
+      if (e.error === 'not-allowed' || e.error === 'service-not-allowed') { toast('Libere o microfone para o site nas permissões do navegador.', 'error'); stopConvo(); }
+    };
+    r.onend = () => {
+      setListening(false);
+      rec.current = null;
+      if (!convoRef.current) return;
+      const q = finalText.trim();
+      if (q) { silent.current = 0; sendRef.current?.(q, true); return; }
+      silent.current += 1;
+      if (silent.current >= 3) { stopConvo(); toast(`Encerrei a conversa por voz. É só tocar no 📞 para falar com a ${who} de novo.`); return; }
+      setTimeout(listenOnce, 300);
+    };
+    rec.current = r;
+    setListening(true);
+    try { r.start(); } catch { setListening(false); rec.current = null; }
+  }
+  function startConvo() {
+    if (!SR) { toast('A conversa por voz funciona no Chrome, Edge ou Safari.', 'error'); return; }
+    window.speechSynthesis?.cancel(); setSpeaking(null);
+    rec.current?.abort(); rec.current = null;
+    convoRef.current = true; silent.current = 0; setConvo(true);
+    listenOnce();
+  }
+  function stopConvo() {
+    convoRef.current = false; setConvo(false);
+    rec.current?.abort(); rec.current = null; setListening(false);
+    window.speechSynthesis?.cancel(); setSpeaking(null);
+  }
   const say = (i, t) => {
     if (speaking === i) { window.speechSynthesis?.cancel(); setSpeaking(null); return; }
     if (speak(t, () => setSpeaking((x) => (x === i ? null : x)))) setSpeaking(i);
@@ -216,7 +291,9 @@ export function RoomChat({ agent, ai, onChanged }) {
         if (ev === 'done') {
           setChatId(d.chatId);
           setMsgs((m) => {
-            if ((byVoice || voiceReply) && d.text) { const idx = m.length; if (speak(d.text, () => setSpeaking((x) => (x === idx ? null : x)))) setSpeaking(idx); }
+            const idx = m.length;
+            const after = () => { setSpeaking((x) => (x === idx ? null : x)); if (convoRef.current) setTimeout(listenOnce, 250); };
+            if ((byVoice || voiceReply || convoRef.current) && d.text) { if (speak(d.text, after)) setSpeaking(idx); else after(); } else if (convoRef.current) after();
             return [...m, { role: 'assistant', text: d.text, tools: [...tools], drafts: d.drafts, deleted: d.deleted }];
           });
           if (d.created?.length) toast(`Criado: ${d.created.map((c) => `${c.kind} "${c.title}"`).join(', ')}.`);
@@ -226,6 +303,7 @@ export function RoomChat({ agent, ai, onChanged }) {
       });
     } catch (e) {
       toast(e.message, 'error');
+      if (convoRef.current) stopConvo();
       if (wasNew) setChatId(null);
       setMsgs((m) => [...m, { role: 'error', text: e.message }]);
     } finally {
@@ -233,6 +311,9 @@ export function RoomChat({ agent, ai, onChanged }) {
       onChanged();
     }
   }
+
+  sendRef.current = send;
+  const convoState = listening ? 'Ouvindo… pode falar' : busy ? `${who} está pensando…` : speaking !== null ? `${who} está falando…` : 'Um instante…';
 
   return (
     <div className="ro-chat">
@@ -243,11 +324,19 @@ export function RoomChat({ agent, ai, onChanged }) {
         </select>
         {chatId && <button className="btn sm ghost" onClick={delChat} title="Apagar conversa">🗑</button>}
         <button className={`btn sm ${voiceReply ? 'primary' : ''}`} onClick={toggleVoice} title="Ler as respostas em voz alta">{voiceReply ? '🔊 Voz ligada' : '🔈 Voz'}</button>
+        <button className={`btn sm ${convo ? 'danger' : ''}`} onClick={convo ? stopConvo : startConvo} disabled={!configured} title={convo ? 'Encerrar a conversa por voz' : `Conversar por voz com ${who}, sem precisar tocar em nada`}>{convo ? '⏹ Encerrar' : '📞 Conversar'}</button>
       </div>
+      {convo && (
+        <div className={`convo-bar ${listening ? 'listening' : ''}`} role="status">
+          <span className="convo-wave" aria-hidden="true"><i /><i /><i /><i /></span>
+          <span className="grow">{convoState}</span>
+          <button className="btn sm" onClick={stopConvo}>Encerrar</button>
+        </div>
+      )}
       <div className="agent-msgs">
         {!msgs.length && (
           <div className="agent-empty">
-            <div className="muted small">Converse com: <strong>{agent.name}</strong>. Lê os dados do sistema e cria tarefas, compromissos e anotações quando você pedir.</div>
+            {agent.humano ? <Greeting agent={agent} /> : <div className="muted small">Converse com: <strong>{agent.name}</strong>. Lê os dados do sistema e cria tarefas, compromissos e anotações quando você pedir.</div>}
             <div className="agent-starters">
               {agent.starters.map((st) => <button key={st} className="btn sm" disabled={!configured || !!busy} onClick={() => send(st)}>{st}</button>)}
             </div>
@@ -268,14 +357,14 @@ export function RoomChat({ agent, ai, onChanged }) {
             )}
           </div>
         ))}
-        {busy && <div className="agent-msg assistant muted"><span className="agent-dots" /> {agent.name} está {busy}</div>}
+        {busy && <div className="agent-msg assistant muted"><span className="agent-dots" /> {who} está {busy}</div>}
         <div ref={end} />
       </div>
       <form className="agent-input" onSubmit={(e) => { e.preventDefault(); send(); }}>
-        <button type="button" className={`mic-btn ${listening ? 'on' : ''}`} onClick={mic} disabled={!configured || !!busy} title={listening ? 'Parar e enviar' : 'Falar com o agente'} aria-label={listening ? 'Parar e enviar' : 'Falar com o agente'}>
+        <button type="button" className={`mic-btn ${listening ? 'on' : ''}`} onClick={mic} disabled={!configured || !!busy || convo} title={listening ? 'Parar e enviar' : 'Falar com o agente'} aria-label={listening ? 'Parar e enviar' : 'Falar com o agente'}>
           {listening ? '■' : '🎤'}
         </button>
-        <textarea rows={2} value={text} placeholder={!configured ? 'A IA ainda não está ligada.' : listening ? 'Ouvindo… fale e clique em ■ para enviar' : `Escreva para ${agent.name} ou toque no 🎤 para falar…`} disabled={!configured}
+        <textarea rows={2} value={text} placeholder={!configured ? 'A IA ainda não está ligada.' : listening ? (convo ? 'Ouvindo…' : 'Ouvindo… fale e clique em ■ para enviar') : `Escreva para ${who} ou toque no 🎤 para falar…`} disabled={!configured}
           onChange={(e) => setText(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(); } }} />
         <button className="btn primary" disabled={!text.trim() || !!busy || !configured}>Enviar</button>
       </form>

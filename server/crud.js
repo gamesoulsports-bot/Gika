@@ -307,7 +307,29 @@ export function registerStudentPayment(studentId, user, paidDate = today()) {
   })();
 }
 
+// Próxima data de uma tarefa que se repete.
+export function nextRepeatDate(from, repeat) {
+  const d = new Date(`${from}T12:00:00Z`);
+  if (repeat === 'diaria') d.setUTCDate(d.getUTCDate() + 1);
+  else if (repeat === 'dias_uteis') { do d.setUTCDate(d.getUTCDate() + 1); while ([0, 6].includes(d.getUTCDay())); }
+  else if (repeat === 'semanal') d.setUTCDate(d.getUTCDate() + 7);
+  else if (repeat === 'mensal') d.setUTCMonth(d.getUTCMonth() + 1);
+  else return null;
+  return d.toISOString().slice(0, 10);
+}
+
 const afterHooks = {
+  // Tarefa que se repete: ao concluir, a próxima já fica criada como pendente.
+  tasks(before, after) {
+    if (!before || !after || before.status === 'concluida' || after.status !== 'concluida' || !after.repeat || after.repeat === 'nao') return;
+    const base = after.due_date && after.due_date > today() ? after.due_date : today();
+    const next = nextRepeatDate(base, after.repeat);
+    if (!next) return;
+    const exists = db.prepare("SELECT 1 FROM tasks WHERE title = ? AND business IS ? AND due_date = ? AND status = 'pendente'").get(after.title, after.business, next);
+    if (exists) return;
+    const cols = ['business', 'area', 'title', 'priority', 'repeat', 'student_id', 'responsible', 'process_id', 'notes'].filter((c) => c in after);
+    db.prepare(`INSERT INTO tasks (${cols.join(', ')}, due_date, status) VALUES (${cols.map(() => '?').join(', ')}, ?, 'pendente')`).run(...cols.map((c) => after[c]), next);
+  },
   // Pedido do titular: prazo de resposta de 15 dias (LGPD art. 19, II) se não informado.
   data_requests(before, after) {
     if (after && ['concluida', 'negada'].includes(after.status) && !after.closed_date) db.prepare("UPDATE data_requests SET closed_date = date('now','localtime') WHERE id = ?").run(after.id);

@@ -104,7 +104,7 @@ function endRun(id, status, summary, detail = null) {
 }
 
 // ---------- 1. Resumo da manhã ----------
-function dayFacts(day) {
+export function dayFacts(day) {
   const tomorrow = addDays(day, 1);
   const events = db.prepare(`SELECT e.title, e.start_at, s.full_name student, e.feed_id FROM events e LEFT JOIN students s ON s.id = e.student_id
     WHERE e.status = 'pendente' AND substr(e.start_at,1,10) = ? ORDER BY e.start_at`).all(day);

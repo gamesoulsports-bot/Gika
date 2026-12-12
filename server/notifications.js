@@ -2,6 +2,14 @@
 import { db } from './db.js';
 
 export function migrateNotifications() {
+  // Memória da Secretária: o que ela aprendeu sobre cada pessoa (preferências, rotina, contatos).
+  db.exec(`CREATE TABLE IF NOT EXISTS agent_memory (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER NOT NULL,
+    text TEXT NOT NULL,
+    created_at TEXT DEFAULT (datetime('now'))
+  )`);
+  db.exec('CREATE INDEX IF NOT EXISTS idx_agent_memory_user ON agent_memory(user_id)');
   db.exec(`
   CREATE TABLE IF NOT EXISTS notifications (
     id INTEGER PRIMARY KEY AUTOINCREMENT,

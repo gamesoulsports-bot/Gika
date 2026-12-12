@@ -396,6 +396,52 @@ test('Secretária Pessoal: agenda compromisso e salva anotação', async () => {
   await admin('PUT', '/agentes/key', { key: '' });
 });
 
+test('Sol: memória, rotina que se repete, conexões e saudação', async () => {
+  const agents = await import('../server/agents.js');
+  let n = 0;
+  let sys2 = '';
+  agents.setClientFactory(() => ({ beta: { messages: { create: async (params) => {
+    n++;
+    if (n === 1) return { stop_reason: 'tool_use', content: [
+      { type: 'tool_use', id: 'm1', name: 'lembrar_sobre_ela', input: { fato: 'Treina às 6h de segunda a sexta' } },
+      { type: 'tool_use', id: 'm2', name: 'criar_tarefa', input: { titulo: 'Beber 2 litros de água', empresa: 'pessoal', prazo: '2030-03-04', repetir: 'dias_uteis' } },
+      { type: 'tool_use', id: 'm3', name: 'ver_conexoes', input: {} },
+    ] };
+    if (n === 2) return { stop_reason: 'end_turn', content: [{ type: 'text', text: 'Combinado, vou lembrar!' }] };
+    sys2 = params.system;
+    return { stop_reason: 'end_turn', content: [{ type: 'text', text: 'Oi de novo.' }] };
+  } } } }));
+  await admin('PUT', '/agentes/key', { key: 'sk-ant-api03-' + 'z'.repeat(40) });
+  const sol = (await admin('GET', '/agentes')).body.agents.find((a) => a.key === 'secretaria');
+  assert.equal(sol.short, 'Sol');
+  const ask = (text) => fetch(base + '/agentes/secretaria/ask', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'gika', cookie: admin.cookie() }, body: JSON.stringify({ text }) }).then((r) => r.text());
+  const body = await ask('Lembra que eu treino às 6h e cria a rotina de beber água');
+  const done = JSON.parse(body.match(/event: done\ndata: (.*)/)[1]);
+  assert.equal(done.created.length, 2);
+  const mem = (await admin('GET', '/agentes/memoria')).body;
+  assert.equal(mem.length, 1);
+  assert.equal(mem[0].text, 'Treina às 6h de segunda a sexta');
+  // A memória entra no contexto da próxima conversa.
+  await ask('Oi Sol');
+  assert.ok(sys2.includes('Treina às 6h de segunda a sexta'));
+  assert.ok(sys2.includes('Você é a Sol'));
+  // Tarefa da rotina: ao concluir, nasce a próxima (dias úteis: quarta 04/03/2030 -> quinta 05/03).
+  const t = (await admin('GET', '/data/tasks?q=Beber')).body.find((x) => x.title === 'Beber 2 litros de água');
+  assert.equal(t.repeat, 'dias_uteis');
+  assert.equal((await admin('PUT', `/data/tasks/${t.id}`, { ...t, status: 'concluida' })).status, 200);
+  const all = (await admin('GET', '/data/tasks?q=Beber')).body.filter((x) => x.title === 'Beber 2 litros de água');
+  const nova = all.find((x) => x.status === 'pendente');
+  assert.equal(nova.due_date, '2030-03-05');
+  assert.equal(nova.repeat, 'dias_uteis');
+  // Saudação e memória: cada um vê e apaga só a sua.
+  const g = (await admin('GET', '/agentes/saudacao')).body;
+  assert.equal(typeof g.events, 'number');
+  assert.equal(g.memories, 1);
+  assert.equal((await admin('DELETE', `/agentes/memoria/${mem[0].id}`)).status, 204);
+  assert.equal((await admin('GET', '/agentes/memoria')).body.length, 0);
+  await admin('PUT', '/agentes/key', { key: '' });
+});
+
 test('Check-in: aluno usa o mesmo link várias vezes e cada envio vira check-in', async () => {
   const st = (await admin('POST', '/data/students', { full_name: 'Aluna Checkin', status: 'ativo', category: 'presencial' })).body;
   const link = await admin('POST', '/protocol-links', { student_id: st.id, kind: 'checkin' });

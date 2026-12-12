@@ -651,6 +651,7 @@ export const ENTITIES = {
       { name: 'title', label: 'Tarefa', type: 'text', required: true, list: true },
       { name: 'due_date', label: 'Prazo', type: 'date', list: true },
       { name: 'priority', label: 'Prioridade', type: 'select', options: [['alta', 'Alta'], ['media', 'Média'], ['baixa', 'Baixa']], default: 'media', list: true, filter: true },
+      { name: 'repeat', label: 'Repetir', type: 'select', options: [['nao', 'Não repete'], ['diaria', 'Todo dia'], ['dias_uteis', 'Dias úteis (seg a sex)'], ['semanal', 'Toda semana'], ['mensal', 'Todo mês']], default: 'nao', filter: true },
       { name: 'status', label: 'Situação', type: 'select', options: [['pendente', 'Pendente'], ['concluida', 'Concluída']], default: 'pendente', required: true, list: true, filter: true },
       { name: 'student_id', label: 'Aluno relacionado', type: 'ref', ref: 'students', list: true },
       { name: 'responsible', label: 'Responsável', type: 'text', list: true },

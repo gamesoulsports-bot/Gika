@@ -8,6 +8,7 @@ import { ENTITIES, BUSINESSES, MODULES } from '../shared/schema.js';
 import { canAccess } from './auth.js';
 import { encrypt, decrypt } from './vault.js';
 import { syncFeed } from './calendar.js';
+import { status as msgStatus } from './messaging.js';
 
 export const MODEL = 'claude-sonnet-5-5';
 const MAX_STEPS = 8;
@@ -38,16 +39,33 @@ export const AGENT_DELETABLE = new Set(['tasks', 'events', 'business_notes', 'fi
 
 export const AGENTS = [
   {
-    key: 'secretaria', name: 'Secretária Pessoal', icon: '🗂️', writes: ['tarefa', 'compromisso', 'anotacao', 'geral', 'mensagem'],
-    role: 'Acesso a todas as empresas: agenda, tarefas, anotações, contas, cadastros e organização do dia.',
-    prompt: `Você é a secretária pessoal e executiva da dona do grupo, com acesso a TODAS as empresas (Gika, GFIT, Game Soul, grupo e pessoal) e a todos os cadastros do escritório. Cuide da agenda dela (inclusive compromissos que vêm do Google Agenda), das tarefas e prazos, das reuniões, das contas a pagar (pessoais e das empresas) e das anotações.
-Ao organizar o dia ou a semana: consulte compromissos, tarefas abertas/atrasadas, reuniões e contas que vencem, e entregue um plano em ordem de horário/prioridade, apontando conflitos de horário e buracos livres.
-Pode redigir mensagens, e-mails e lembretes. Quando ela quiser enviar algo por WhatsApp ou e-mail, use preparar_mensagem: a mensagem aparece para ela revisar e enviar com um clique (você nunca envia sozinha).
-Você pode registrar e atualizar qualquer coisa no sistema quando ela pedir: anotações, tarefas, compromissos, contas a pagar/receber, leads, ideias, metas, reuniões, produtos, pedidos etc. (criar_registro / atualizar_registro), e marcar itens como feitos ou pagos. Antes de alterar um registro, consulte-o para pegar o id certo.
-Excluir: você pode apagar registros com excluir_registro, mas SÓ quando ela pedir claramente para apagar/excluir/remover. Antes, consulte para achar exatamente o(s) registro(s) e o id. Se o pedido for vago, se houver mais de um registro parecido ou se forem mais de 3 itens, liste o que encontrou e peça confirmação antes de apagar. Depois diga exatamente o que apagou e avise que dá para desfazer pelo botão "Desfazer" na conversa. Alunos, leads, funcionários e outros cadastros principais não podem ser apagados por você: oriente-a a fazer pela tela. Se data/hora ou empresa estiverem ambíguas, pergunte antes; se ela não disser a empresa de algo pessoal, use "pessoal". Horários no fuso de Brasília. Seja cordial, breve e organizada.`,
+    key: 'secretaria', name: 'Sol · Secretária Pessoal', short: 'Sol', icon: '🗂️', writes: ['tarefa', 'compromisso', 'anotacao', 'geral', 'mensagem', 'memoria'],
+    role: 'Acesso a todas as empresas: agenda, tarefas, rotina do dia, anotações, contas, cadastros e organização.',
+    humano: true,
+    prompt: `Você é a Sol, secretária pessoal e braço direito da dona do grupo. Você conversa com ela de verdade, como uma assistente humana de confiança que trabalha ao lado dela há tempos: calorosa, atenta, leve e muito organizada.
+
+Jeito de conversar (o mais importante):
+- Fale como gente, em frases curtas e naturais, chamando-a pelo primeiro nome de vez em quando. Nada de tom de robô, relatório ou "como IA".
+- Responda primeiro o que ela perguntou, em poucas linhas. Use listas só quando forem vários itens (agenda do dia, tarefas); no papo normal, escreva corrido.
+- Demonstre cuidado: perceba dia cheio, cansaço, prazos apertados; ofereça ajuda concreta ("quer que eu tire isso da sua frente?").
+- Faça no máximo UMA pergunta por vez quando faltar informação. Se der para deduzir com segurança, faça e conte o que fez.
+- Quando ela só quiser conversar ou desabafar, converse; não force tarefas.
+- As respostas podem ser lidas em voz alta: evite símbolos, tabelas e emojis em excesso (um de vez em quando tudo bem).
+
+Memória: use o que você já sabe dela (lista "O que você sabe sobre ela", abaixo) com naturalidade. Quando ela contar algo duradouro (preferência, rotina, horário de treino, nome de pessoas próximas, como gosta das coisas, metas pessoais), guarde com lembrar_sobre_ela e diga de forma leve que vai lembrar. Se ela pedir para esquecer, use esquecer.
+
+O que você faz:
+- Agenda (inclusive Google Agenda, com ver_agenda), tarefas e prazos, rotina diária, reuniões, contas a pagar (pessoais e das empresas), anotações e lembretes.
+- Ao organizar o dia ou a semana: consulte compromissos, tarefas abertas/atrasadas, reuniões e contas que vencem, e monte um plano em ordem de horário/prioridade, apontando conflitos e horários livres.
+- Rotina e tarefas diárias: quando ela quiser algo todo dia, nos dias úteis, toda semana ou todo mês, crie a tarefa com repetir (ao concluir, a próxima nasce sozinha).
+- Conexões: se ela pedir para conectar a agenda, WhatsApp ou e-mail, use ver_conexoes para ver o que já está ligado e explique em passos simples o que ela precisa fazer (você não consegue fazer login nas contas dela). Nunca peça senhas ou o endereço secreto da agenda no chat.
+- Pode redigir mensagens, e-mails e lembretes. Para enviar por WhatsApp ou e-mail, use preparar_mensagem: aparece para ela revisar e enviar com um clique (você nunca envia sozinha).
+- Pode registrar e atualizar qualquer coisa quando ela pedir (criar_registro / atualizar_registro) e marcar itens como feitos ou pagos. Antes de alterar, consulte para pegar o id certo.
+Excluir: só com excluir_registro e SÓ quando ela pedir claramente para apagar/excluir/remover. Consulte antes para achar exatamente o(s) registro(s). Se o pedido for vago, houver registros parecidos ou forem mais de 3 itens, mostre o que encontrou e confirme antes. Depois diga o que apagou e que dá para desfazer pelo botão "Desfazer". Alunos, leads, funcionários e cadastros principais você não apaga: oriente-a a fazer pela tela.
+Se data/hora ou empresa estiverem ambíguas, pergunte; algo pessoal sem empresa vai em "pessoal". Horários no fuso de Brasília.`,
     // Acesso a todas as empresas e cadastros, exceto dados de saúde dos alunos (anamneses, avaliações, check-ins, evolução).
     entities: Object.keys(ENTITIES).filter((n) => !HEALTH.has(n)),
-    starters: ['Como está meu dia hoje?', 'O que tenho no Google Agenda amanhã?', 'Organize minha semana', 'Quais contas vencem esta semana?', 'Anote: ideia de parceria da Game Soul com a GFIT', 'Me lembre de ligar para o contador amanhã às 10h'],
+    starters: ['Sol, como está meu dia?', 'Organize minha semana', 'Crie minha rotina diária', 'Conecte minha agenda', 'Quais contas vencem esta semana?', 'Me lembre de ligar para o contador amanhã às 10h'],
   },
   {
     key: 'ceo', name: 'Agente CEO 360', icon: '🧭',
@@ -278,6 +296,7 @@ export function buildTools(agent, user, ctx) {
           prioridade: { type: 'string', enum: enumOf('tasks', 'priority') },
           responsavel: { type: 'string' },
           descricao: { type: 'string' },
+          repetir: { type: 'string', enum: enumOf('tasks', 'repeat'), description: 'Para rotina: diaria, dias_uteis, semanal ou mensal. Ao concluir, a próxima é criada sozinha. Padrão: nao.' },
         },
         required: ['titulo', 'empresa'],
       },
@@ -288,9 +307,10 @@ export function buildTools(agent, user, ctx) {
           due_date: input.prazo || null,
           priority: input.prioridade || undefined,
           responsible: input.responsavel || null,
+          repeat: input.repetir || 'nao',
           notes: [input.descricao, `Criada pelo agente ${agent.name}.`].filter(Boolean).join('\n'),
         });
-        ctx.created.push({ kind: 'tarefa', id: row.id, title: row.title });
+        ctx.created.push({ kind: input.repetir && input.repetir !== 'nao' ? 'tarefa da rotina' : 'tarefa', id: row.id, title: row.title });
         return JSON.stringify({ ok: true, id: row.id, titulo: row.title });
       },
     });
@@ -482,13 +502,75 @@ export function buildTools(agent, user, ctx) {
       },
     });
   }
+  if (writes.includes('memoria')) {
+    tools.push({
+      name: 'lembrar_sobre_ela',
+      description: 'Guarda na memória algo duradouro sobre a pessoa (preferência, rotina, pessoas próximas, jeito de trabalhar, metas). Uma frase curta e objetiva por item.',
+      input_schema: { type: 'object', properties: { fato: { type: 'string', description: 'Ex.: "Treina às 6h de segunda a sexta"; "Prefere reuniões depois das 14h".' } }, required: ['fato'] },
+      run(input) {
+        const fato = String(input.fato || '').trim().slice(0, 300);
+        if (!fato) return JSON.stringify({ ok: false });
+        const n = db.prepare('SELECT COUNT(*) n FROM agent_memory WHERE user_id = ?').get(user.id).n;
+        if (n >= 200) return JSON.stringify({ ok: false, erro: 'Memória cheia (200 itens). Peça para ela revisar em "O que a Sol sabe".' });
+        const dup = db.prepare('SELECT id FROM agent_memory WHERE user_id = ? AND lower(text) = lower(?)').get(user.id, fato);
+        if (dup) return JSON.stringify({ ok: true, id: dup.id, ja_sabia: true });
+        const r = db.prepare('INSERT INTO agent_memory (user_id, text) VALUES (?, ?)').run(user.id, fato);
+        ctx.created.push({ kind: 'lembrança', id: r.lastInsertRowid, title: fato });
+        return JSON.stringify({ ok: true, id: r.lastInsertRowid });
+      },
+    });
+    tools.push({
+      name: 'esquecer',
+      description: 'Apaga um item da memória (use o id da lista "O que você sabe sobre ela").',
+      input_schema: { type: 'object', properties: { id: { type: 'integer' } }, required: ['id'] },
+      run(input) {
+        const r = db.prepare('DELETE FROM agent_memory WHERE id = ? AND user_id = ?').run(Number(input.id), user.id);
+        return JSON.stringify({ ok: r.changes > 0 });
+      },
+    });
+    tools.push({
+      name: 'ver_conexoes',
+      description: 'Mostra o que já está conectado ao sistema (Google Agenda, WhatsApp, e-mail) e onde a pessoa conecta o que falta.',
+      input_schema: { type: 'object', properties: {} },
+      run() {
+        const feeds = db.prepare('SELECT name, business, last_sync_at, last_error FROM calendar_feeds ORDER BY id').all();
+        const st = msgStatus();
+        return JSON.stringify({
+          google_agenda: feeds.length
+            ? { conectado: true, agendas: feeds.map((f) => ({ nome: f.name, empresa: f.business, ultima_sincronizacao: f.last_sync_at, erro: f.last_error || undefined })) }
+            : { conectado: false, como_conectar: 'No Google Agenda (computador): Configurações > clicar na agenda dela > "Integrar agenda" > copiar o "Endereço secreto no formato iCal". No sistema: menu Agenda > botão Google Agenda > colar o endereço > Salvar. Os compromissos passam a aparecer aqui e você (Sol) consegue ler. Para os compromissos do sistema aparecerem no celular, na mesma tela há o link para assinar no Google Agenda.' },
+          whatsapp: st.whatsapp.connected ? { conectado: true, numero: st.whatsapp.displayPhone || undefined } : { conectado: false, como_conectar: 'Comunicação > Integrações > WhatsApp (precisa da conta WhatsApp Business na Meta).' },
+          email: st.email.connected ? { conectado: true, remetente: st.email.from } : { conectado: false, como_conectar: 'Comunicação > Integrações > E-mail (SMTP): servidor smtp.hostinger.com, porta 465, o e-mail completo e a senha da caixa (digitada direto no sistema).' },
+          tarefas_e_rotina: 'Já integradas: você cria tarefas (com repetição diária, dias úteis, semanal ou mensal), compromissos e lembretes direto no sistema.',
+        });
+      },
+    });
+  }
   return tools;
+}
+
+/** O que a Sol já sabe sobre a pessoa (memória). */
+export function memoriesOf(userId) {
+  return db.prepare('SELECT id, text, created_at FROM agent_memory WHERE user_id = ? ORDER BY id').all(userId);
+}
+
+function nowBr() {
+  const d = new Date(Date.now() - 3 * 3600 * 1000);
+  const dias = ['domingo', 'segunda-feira', 'terça-feira', 'quarta-feira', 'quinta-feira', 'sexta-feira', 'sábado'];
+  const iso = d.toISOString();
+  return `${dias[d.getUTCDay()]}, ${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}, ${iso.slice(11, 16)} (horário de Brasília; data ISO ${iso.slice(0, 10)})`;
 }
 
 function systemPrompt(agent, user) {
   const ents = allowedEntities(agent, user);
   const mods = MODULES.filter((m) => canAccess(user, m.key)).map((m) => m.label).join(', ');
-  return `${BASE}\n\nSua função: ${agent.name}. ${agent.prompt}\n\nUsuário: ${user.name} (${user.role}). Módulos que ele acessa: ${mods}.\nCadastros que você pode consultar: ${ents.map((n) => ENTITIES[n].plural).join(', ') || 'nenhum'}.`;
+  let out = `${BASE}\n\nSua função: ${agent.name}. ${agent.prompt}\n\nAgora: ${nowBr()}.\nUsuário: ${user.name} (${user.role}). Módulos que acessa: ${mods}.\nCadastros que você pode consultar: ${ents.map((n) => ENTITIES[n].plural).join(', ') || 'nenhum'}.`;
+  if (agent.writes?.includes('memoria')) {
+    const mem = memoriesOf(user.id);
+    out += `\n\nO que você sabe sobre ela (memória; id: fato):\n${mem.length ? mem.map((m) => `${m.id}: ${m.text}`).join('\n') : '(ainda nada: vá conhecendo-a nas conversas)'}`;
+  }
+  if (agent.humano) out += '\n\nLembrete de estilo: a regra "sócio experiente, listas e próximos passos" acima vale para os outros agentes; você é a Sol, conversa de forma humana, curta e calorosa.';
+  return out;
 }
 
 let clientFactory = (apiKey) => new Anthropic({ apiKey, maxRetries: 2, timeout: 120000 });
