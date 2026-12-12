@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { CATEGORIES, ENTITIES, STUDENT_STATUS, optionLabel } from '@shared/schema.js';
-import { api, data, br, brDateTime, todayStr, addDays } from '../api.js';
+import { api, data, br, todayStr, addDays } from '../api.js';
 import { Badge, EntityForm, EntityTable, Loading, Modal, PageHead, Tabs, useLoad, useToast, formatValue } from '../components/ui.jsx';
 import { useAuth } from '../auth.js';
 import { AssessmentCompare } from './Assessments.jsx';
@@ -14,10 +14,8 @@ const TABS = [
   ['dados', 'Dados pessoais'],
   ['avaliacoes', 'Anamnese e avaliações'],
   ['evolucao', 'Acompanhamento e evolução'],
-  ['relatorios', 'Relatórios'],
   ['comunicacao', 'Comunicação'],
   ['documentos', 'Documentos'],
-  ['historico', 'Histórico de acompanhamento'],
 ];
 
 function RenewModal({ student, onClose, onDone }) {
@@ -171,34 +169,24 @@ function Reports({ s }) {
   );
 }
 
-function History({ s }) {
-  const state = useLoad(() => Promise.all([api(`/students/${s.id}/history`), data.list('checkins', { student_id: s.id })]), [s.id]);
+function Checkins({ s }) {
+  const state = useLoad(() => data.list('checkins', { student_id: s.id }), [s.id]);
   return (
     <Loading state={state}>
-      {([hist, checkins]) => (
-        <div className="grid g2">
-          <div className="card">
-            <h3>Check-ins e acompanhamentos</h3>
-            <ul className="plist">
-              {checkins.map((c) => (
-                <li key={c.id} style={{ flexDirection: 'column', alignItems: 'flex-start' }}>
-                  <div className="spread" style={{ width: '100%' }}><strong>{br(c.date)}</strong><Badge value={c.status}>{c.status === 'pendente' ? 'Aguardando análise' : 'Analisado'}</Badge></div>
-                  {c.feedback && <div className="pre">{c.feedback}</div>}
-                  {c.difficulties && <div className="pre muted">Dificuldades: {c.difficulties}</div>}
-                  {c.adjustments && <div className="pre muted">Ajustes: {c.adjustments}</div>}
-                </li>
-              ))}
-              {!checkins.length && <li className="muted small">Nenhum check-in registrado.</li>}
-            </ul>
-          </div>
-          <div className="card">
-            <h3>Histórico de alterações</h3>
-            <ul className="plist">
-              {hist.map((h) => (
-                <li key={h.id}><span>{h.summary}<span className="muted small"> — {h.user_name}</span></span><span className="muted small nowrap">{brDateTime(h.at.replace(' ', 'T'))}</span></li>
-              ))}
-            </ul>
-          </div>
+      {(checkins) => (
+        <div className="card">
+          <h3>Check-ins e acompanhamentos</h3>
+          <ul className="plist">
+            {checkins.map((c) => (
+              <li key={c.id} style={{ flexDirection: 'column', alignItems: 'flex-start' }}>
+                <div className="spread" style={{ width: '100%' }}><strong>{br(c.date)}</strong><Badge value={c.status}>{c.status === 'pendente' ? 'Aguardando análise' : 'Analisado'}</Badge></div>
+                {c.feedback && <div className="pre">{c.feedback}</div>}
+                {c.difficulties && <div className="pre muted">Dificuldades: {c.difficulties}</div>}
+                {c.adjustments && <div className="pre muted">Ajustes: {c.adjustments}</div>}
+              </li>
+            ))}
+            {!checkins.length && <li className="muted small">Nenhum check-in registrado.</li>}
+          </ul>
         </div>
       )}
     </Loading>
@@ -208,7 +196,9 @@ function History({ s }) {
 export default function StudentProfile() {
   const { id } = useParams();
   const [params, setParams] = useSearchParams();
-  const tab = params.get('tab') || 'dados';
+  const raw = params.get('tab') || 'dados';
+  // Abas antigas (Relatórios e Histórico) agora ficam dentro de Acompanhamento e evolução.
+  const tab = raw === 'relatorios' || raw === 'historico' ? 'evolucao' : raw;
   const state = useLoad(() => data.get('students', id), [id]);
   return (
     <Loading state={state}>
@@ -232,9 +222,10 @@ export default function StudentProfile() {
             <div className="stack">
               <ProgressCharts studentId={s.id} />
               <EntityTable entity="progress" params={{ student_id: s.id }} createLabel="Novo registro" />
+              <Checkins s={s} />
+              <Reports s={s} />
             </div>
           )}
-          {tab === 'relatorios' && <Reports s={s} />}
           {tab === 'comunicacao' && (
             <div className="stack">
               <TemplateSender student={s} />
@@ -242,7 +233,6 @@ export default function StudentProfile() {
             </div>
           )}
           {tab === 'documentos' && <DocumentsPanel studentId={s.id} />}
-          {tab === 'historico' && <History s={s} />}
         </div>
       )}
     </Loading>
