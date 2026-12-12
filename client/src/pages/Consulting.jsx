@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { CONSULTING_STEPS } from '@shared/schema.js';
 import { api, data, br } from '../api.js';
 import { EntityForm, EntityTable, Kpi, Loading, Modal, PageHead, Tabs, useLoad, useToast } from '../components/ui.jsx';
@@ -145,29 +145,47 @@ function NextAction({ c, onCheckin, onReview, onEdit }) {
   return <Link className="btn sm" to={`/alunos/${c.student_id}`}>Abrir aluno</Link>;
 }
 
+const COLS = [
+  ['full_name', 'Aluno'],
+  ['step', 'Etapa'],
+  ['phone', 'Telefone'],
+  ['last_checkin', 'Último check-in'],
+  ['alerts_n', 'Situação'],
+];
+
 function StudentRow({ c, onSet, onCheckin, onReview, onEdit, onLink }) {
+  const nav = useNavigate();
   const [what] = NEXT[c.step] || [''];
   const late = c.alerts.some(isLate);
+  const wa = waLink(c.phone);
+  const stop = (e) => e.stopPropagation();
   return (
-    <tr className={late ? 'cs-row-late' : ''}>
+    <tr className={`clickable ${late ? 'cs-row-late' : ''}`} onClick={() => nav(`/alunos/${c.student_id}`)}>
       <td>
-        <Link to={`/alunos/${c.student_id}`} className="cs-name">{c.full_name}</Link>
-        <div className="small muted">{c.program_name || <button className="linkish" onClick={() => onEdit(c)}>definir programa</button>}</div>
+        <strong>{c.full_name}</strong>
+        <div className="small muted">{c.program_name || <button className="linkish" onClick={(e) => { stop(e); onEdit(c); }}>definir programa</button>}</div>
       </td>
-      <td style={{ minWidth: 190 }}>
+      <td style={{ minWidth: 170 }} onClick={stop}>
         <div className="small"><strong>{c.step}/{CONSULTING_STEPS.length}</strong> · {CONSULTING_STEPS[c.step - 1]}</div>
         <StepBar c={c} onSet={onSet} />
       </td>
-      <td>
-        <div className="small">{what}</div>
-        {c.alerts.length > 0 && <div className="cs-alerts">{c.alerts.map((a) => <span key={a} className={`badge ${isLate(a) ? 'danger' : 'warn'}`}>{a}</span>)}</div>}
+      <td className="nowrap">
+        {c.phone || <span className="muted">—</span>}
+        {wa && <a className="st-wa" href={wa} target="_blank" rel="noreferrer" onClick={stop} title="Abrir no WhatsApp">WhatsApp</a>}
       </td>
-      <td className="actions">
+      <td className="nowrap">{br(c.last_checkin) || <span className="muted">—</span>}{c.checkins_pending > 0 && <div className="small txt-warn">{c.checkins_pending} para analisar</div>}</td>
+      <td className="cs-sit" title={c.alerts.join('\n')}>
+        {c.alerts.length
+          ? <><span className={`badge ${late ? 'danger' : 'warn'}`}>{c.alerts[0]}</span>{c.alerts.length > 1 && <span className="small muted"> +{c.alerts.length - 1}</span>}</>
+          : <span className="badge ok">Em dia</span>}
+        {what && <div className="small muted">Próximo: {what}</div>}
+      </td>
+      <td className="actions" onClick={stop}>
         <div className="row" style={{ gap: 6, justifyContent: 'flex-end', flexWrap: 'nowrap' }}>
           <NextAction c={c} onCheckin={onCheckin} onReview={onReview} onEdit={onEdit} />
           {c.step < CONSULTING_STEPS.length
-            ? <button className="btn sm primary" onClick={() => onSet(c, c.step + 1)} title={`Avançar para: ${CONSULTING_STEPS[c.step]}`}>✓ Concluir etapa</button>
-            : <button className="btn sm primary" onClick={() => onSet(c, 9)} title="Volta para os check-ins semanais">↻ Novo ciclo</button>}
+            ? <button className="btn sm primary" onClick={() => onSet(c, c.step + 1)} title={`Concluir etapa e avançar para: ${CONSULTING_STEPS[c.step]}`}>✓</button>
+            : <button className="btn sm primary" onClick={() => onSet(c, 9)} title="Novo ciclo: volta para os check-ins semanais">↻</button>}
           <button className="icon-btn" title="Link do check-in para enviar ao aluno" onClick={() => onLink(c)}>🔗</button>
           <button className="icon-btn" title="Editar" onClick={() => onEdit(c)}>✎</button>
         </div>
@@ -183,10 +201,9 @@ function Board() {
   const [reviewFor, setReviewFor] = useState(null);
   const [edit, setEdit] = useState(null);
   const [linkFor, setLinkFor] = useState(null);
-  const [filter, setFilter] = useState('atencao');
+  const [filter, setFilter] = useState('todos');
   const [q, setQ] = useState('');
-  const [view, setView] = useState(() => localStorage.getItem('consult_view') || 'lista');
-  const changeView = (v) => { setView(v); localStorage.setItem('consult_view', v); };
+  const [sort, setSort] = useState(['alerts_n', -1]);
   async function setStep(c, step) {
     try {
       await api(`/consulting/${c.id}/step`, { method: 'POST', body: { step } });
@@ -210,8 +227,20 @@ function Board() {
         let list = rows;
         if (filter === 'atencao') list = att;
         else if (filter !== 'todos') { const [, , a, b] = PHASES.find(([k]) => k === filter); list = rows.filter((r) => r.step >= a && r.step <= b); }
-        if (q.trim()) { const k = q.trim().toLowerCase(); list = list.filter((r) => r.full_name.toLowerCase().includes(k)); }
-        list = [...list].sort((a, b) => (b.alerts.some(isLate) - a.alerts.some(isLate)) || (b.alerts.length - a.alerts.length) || a.full_name.localeCompare(b.full_name));
+        if (q.trim()) {
+          const k = q.trim().toLowerCase();
+          const digits = k.replace(/\D/g, '');
+          list = list.filter((r) => r.full_name.toLowerCase().includes(k) || String(r.program_name || '').toLowerCase().includes(k) || (digits.length >= 3 && String(r.phone || '').replace(/\D/g, '').includes(digits)));
+        }
+        const [sk, sd] = sort;
+        const val = (r) => (sk === 'alerts_n' ? r.alerts.length * 2 + (r.alerts.some(isLate) ? 1 : 0) : r[sk] ?? '');
+        list = [...list].sort((a, b) => {
+          const va = val(a), vb = val(b);
+          if (va === vb) return a.full_name.localeCompare(b.full_name);
+          if (va === '') return 1;
+          if (vb === '') return -1;
+          return (typeof va === 'number' && typeof vb === 'number' ? va - vb : String(va).localeCompare(String(vb))) * sd;
+        });
                 return (
           <div className="stack">
             <div className="kpi-row">
@@ -220,43 +249,35 @@ function Board() {
               <Kpi label="Check-ins para analisar" value={toReview} tone={lateCk ? 'danger' : toReview ? 'warn' : ''} sub={lateCk ? `${lateCk} aluno(s) com check-in atrasado` : null} />
               <Kpi label="Reavaliação ou renovação" value={reav + ending} sub={reav + ending ? `${reav} reavaliação(ões) em 7 dias · ${ending} contrato(s) terminando` : null} onClick={() => setFilter('renovacao')} />
             </div>
-            <div className="cs-toolbar">
-              <input className="cs-search" placeholder="Buscar aluno…" value={q} onChange={(e) => setQ(e.target.value)} />
-              <select className="st-select" value={filter} onChange={(e) => setFilter(e.target.value)} title="Mostrar">
-                <option value="atencao">Precisam de atenção ({att.length})</option>
-                <option value="todos">Todos ({rows.length})</option>
-                {PHASES.map(([k, l, a, b]) => <option key={k} value={k}>{l} ({rows.filter((r) => r.step >= a && r.step <= b).length})</option>)}
-              </select>
-              <div className="seg" style={{ marginLeft: 'auto' }}>
-                <button className={view === 'lista' ? 'on' : ''} onClick={() => changeView('lista')}>Lista</button>
-                <button className={view === 'quadro' ? 'on' : ''} onClick={() => changeView('quadro')}>Quadro</button>
+            <div className="card flush">
+              <div className="st-toolbar">
+                <input className="st-search" placeholder="Buscar por nome, telefone ou programa…" value={q} onChange={(e) => setQ(e.target.value)} />
+                <select className="st-select" value={filter} onChange={(e) => setFilter(e.target.value)} title="Mostrar">
+                  <option value="todos">Todos ({rows.length})</option>
+                  <option value="atencao">Precisam de atenção ({att.length})</option>
+                  {PHASES.map(([k, l, a, b]) => <option key={k} value={k}>{l} ({rows.filter((r) => r.step >= a && r.step <= b).length})</option>)}
+                </select>
               </div>
-            </div>
-            {!rows.length ? <div className="card empty">Nenhum aluno com consultoria ativa. Todo aluno cadastrado com a classificação "Consultoria online" aparece aqui automaticamente (presenciais ficam de fora).</div>
-              : !list.length ? <div className="card empty">{filter === 'atencao' ? 'Nenhum aluno precisa de atenção agora. ✓' : 'Nenhum aluno neste filtro.'}</div>
-              : view === 'quadro' ? (
-                <div className="cs-kanban">
-                  {PHASES.map(([k, l, a, b]) => {
-                    const col = list.filter((r) => r.step >= a && r.step <= b);
-                    return (
-                      <div key={k} className="cs-col">
-                        <div className="cs-col-head"><strong>{l}</strong><span className="muted small">{col.length}</span></div>
-                        {col.map((c) => <StudentCard key={c.id} c={c} compact {...cardProps} />)}
-                        {!col.length && <div className="muted small" style={{ padding: 8 }}>Ninguém nesta fase.</div>}
-                      </div>
-                    );
-                  })}
-                </div>
-              ) : (
-                <div className="card flush">
-                  <div className="table-wrap">
-                    <table className="table cs-table">
-                      <thead><tr><th>Aluno</th><th>Etapa</th><th>Próximo passo</th><th /></tr></thead>
-                      <tbody>{list.map((c) => <StudentRow key={c.id} c={c} {...cardProps} />)}</tbody>
-                    </table>
-                  </div>
+              {!rows.length ? <div className="empty">Nenhum aluno com consultoria ativa. Todo aluno cadastrado com a classificação "Consultoria online" aparece aqui automaticamente (presenciais ficam de fora).</div> : (
+                <div className="table-wrap">
+                  <table className="table st-table cs-table">
+                    <thead>
+                      <tr>
+                        {COLS.map(([k, l]) => (
+                          <th key={k} className="sortable" onClick={() => setSort(([x, d]) => [k, x === k ? -d : 1])}>
+                            {l}{sk === k ? (sd > 0 ? ' ▲' : ' ▼') : ''}
+                          </th>
+                        ))}
+                        <th />
+                      </tr>
+                    </thead>
+                    <tbody>{list.map((c) => <StudentRow key={c.id} c={c} {...cardProps} />)}</tbody>
+                  </table>
+                  {!list.length && <div className="empty">{filter === 'atencao' ? 'Nenhum aluno precisa de atenção agora. ✓' : 'Nenhum aluno com esses filtros.'}</div>}
                 </div>
               )}
+              <div className="st-foot small muted">{list.length} aluno(s) na lista</div>
+            </div>
           </div>
         );
       }}

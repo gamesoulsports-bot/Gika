@@ -1154,3 +1154,7 @@ table.table { width: 100%; border-collapse: collapse; }
 .wk-report { margin: 0 14px 10px; padding: 10px 12px; border-radius: 12px; border: 1.5px solid #111; background: #fffdf3; max-height: 55vh; overflow-y: auto; }
 .wk-report-head { display: flex; justify-content: space-between; align-items: center; gap: 6px; margin-bottom: 6px; }
 .wk-report-text { white-space: pre-wrap; font-family: inherit; font-size: 12.5px; line-height: 1.5; margin: 0 0 8px; }
+
+.cs-table .cs-sit { min-width: 180px; max-width: 300px; }
+.cs-table .cs-sit .badge { white-space: normal; text-align: left; }
+.cs-table td.actions { width: 1%; }
