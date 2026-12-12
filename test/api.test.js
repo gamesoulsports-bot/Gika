@@ -1266,3 +1266,16 @@ test('Resumo da evolução do aluno: dados do período e PDF para entregar', asy
   assert.equal((await admin('GET', `/reports/evolution/${st.id}/resumo?from=2026-12-01&to=2026-06-01`)).status, 400);
   assert.equal((await client()('GET', `/reports/evolution/${st.id}/resumo`)).status, 401);
 });
+
+test('Envio para vários alunos: validações e canal desconectado', async () => {
+  const st = (await admin('POST', '/data/students', { full_name: 'Aluno Envio', status: 'cancelado', phone: '11999990000', email: 'a@b.com', category: 'presencial', start_date: '2026-01-01' })).body;
+  assert.ok(st.id, JSON.stringify(st));
+  assert.equal((await admin('POST', '/mensagens/bulk', { student_ids: [], channels: ['email'], text: 'oi' })).status, 400);
+  assert.equal((await admin('POST', '/mensagens/bulk', { student_ids: [st.id], channels: [], text: 'oi' })).status, 400);
+  assert.equal((await admin('POST', '/mensagens/bulk', { student_ids: [st.id], channels: ['whatsapp'], text: '' })).status, 400);
+  const r = await admin('POST', '/mensagens/bulk', { student_ids: [st.id], channels: ['whatsapp'], text: 'Oi {{nome}}' });
+  assert.equal(r.status, 400);
+  assert.match(r.body.error, /não está conectado/);
+  const list = await admin('GET', '/data/students?status=cancelado');
+  assert.ok(list.body.some((x) => x.id === st.id));
+});
