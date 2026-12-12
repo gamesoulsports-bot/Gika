@@ -333,7 +333,8 @@ r.get('/escritorio-virtual', (req, res, next) => (canAccess(req.user, 'agentes')
     {
       key: 'avaliacoes', module: 'alunos', name: 'Ana', role: 'Avaliações', link: '/alunos',
       items: [
-        ...p.pendingAssessments.map((s) => item(`Avaliar ${s.full_name}`, s.scheduled ? `agendada ${brd(s.scheduled)}` : 'ainda não agendada', `/alunos/${s.id}?tab=avaliacoes`, !s.scheduled)),
+        // Só avaliações com data marcada (os alunos sem avaliação cadastrada não entram na fila).
+        ...p.pendingAssessments.filter((s) => s.scheduled).map((s) => item(`Avaliar ${s.full_name}`, `agendada ${brd(s.scheduled)}`, `/alunos/${s.id}?tab=avaliacoes`, s.scheduled < t)),
         ...p.reassessments.map((s) => item(`Reavaliar ${s.full_name}`, `prevista ${brd(s.due)}`, `/alunos/${s.id}?tab=avaliacoes`, s.due < t)),
       ],
     },
