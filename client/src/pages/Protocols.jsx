@@ -143,20 +143,22 @@ const LINK_TEXT = {
     rule: 'O link é só deste aluno, vale 30 dias e pode ser enviado uma vez. Gerar um novo link cancela o anterior.',
   },
   checkin: {
-    title: 'Link do check-in',
-    subject: 'Check-in do treino',
+    title: 'Link do check-in semanal',
+    subject: 'Check-in semanal do treino',
     msg: (first, url) => `Oi, ${first}! Este é o seu link de check-in do treino. Sempre que for dia de check-in, abra e conte como foram os treinos (leva 2 minutos). Guarde este link, ele é o mesmo para todos os check-ins: ${url}`,
     where: <>cada envio vira um check-in <strong>Aguardando análise</strong> na Consultoria Online</>,
     rule: 'O link é só deste aluno e serve para todos os check-ins durante 1 ano. Gerar um novo link cancela o anterior.',
   },
 };
 
-export function StudentLinkModal({ s, kind = 'anamnese', onClose }) {
+export function StudentLinkModal({ s, kind: kind0 = 'anamnese', switchable = false, onClose }) {
+  const [kind, setKind] = useState(kind0);
   const toast = useToast();
   const [url, setUrl] = useState('');
   const [err, setErr] = useState('');
   const T = LINK_TEXT[kind];
   useEffect(() => {
+    setUrl(''); setErr('');
     api('/protocol-links', { method: 'POST', body: { student_id: s.id, kind } })
       .then((r) => setUrl(window.location.origin + r.path))
       .catch((e) => setErr(e.message));
@@ -170,7 +172,13 @@ export function StudentLinkModal({ s, kind = 'anamnese', onClose }) {
     try { await navigator.clipboard.writeText(url); toast('Link copiado.'); } catch { toast('Selecione o link e copie.', 'error'); }
   }
   return (
-    <Modal title={`${T.title} — ${s.full_name}`} onClose={onClose} footer={<button className="btn" onClick={onClose}>Fechar</button>}>
+    <Modal title={`${switchable ? 'Links para o aluno' : T.title} — ${s.full_name}`} onClose={onClose} footer={<button className="btn" onClick={onClose}>Fechar</button>}>
+      {switchable && (
+        <div className="seg" style={{ marginBottom: 14 }}>
+          <button className={kind === 'anamnese' ? 'on' : ''} onClick={() => setKind('anamnese')}>📋 Anamnese</button>
+          <button className={kind === 'checkin' ? 'on' : ''} onClick={() => setKind('checkin')}>📲 Check-in semanal</button>
+        </div>
+      )}
       {err ? <div className="alert error">{err}</div> : !url ? <div className="muted">Gerando o link…</div> : (
         <div className="stack" style={{ gap: 12 }}>
           <div className="small">Envie este link para o aluno. Ele abre no celular, sem login, e {T.where}.</div>
@@ -205,7 +213,8 @@ export function ProtocolsPanel({ s, kinds }) {
       <div className="spread" style={{ marginBottom: 10, flexWrap: 'wrap', gap: 8 }}>
         <h2 style={{ margin: 0 }}>Protocolos de avaliação</h2>
         <div className="row" style={{ gap: 6 }}>
-          {kinds.includes('anamnese') && canEdit && <button className="btn sm" onClick={() => setLinkOpen(true)} title="Gerar um link para o aluno preencher a anamnese">🔗 Link para o aluno</button>}
+          {kinds.includes('anamnese') && canEdit && <button className="btn sm" onClick={() => setLinkOpen('anamnese')} title="Gerar um link para o aluno preencher a anamnese">🔗 Link da anamnese</button>}
+          {kinds.includes('anamnese') && canEdit && <button className="btn sm" onClick={() => setLinkOpen('checkin')} title="Link para o aluno responder o check-in semanal">📲 Check-in semanal</button>}
           {kinds.map((k) => <button key={k} className="btn primary sm" onClick={() => setForm({ kind: k })}>＋ {PROTOCOLS[k].short}</button>)}
         </div>
       </div>
@@ -238,7 +247,7 @@ export function ProtocolsPanel({ s, kinds }) {
         }}
       </Loading>
       {form && <ProtocolForm kind={form.kind} student={s} initial={form.initial} onClose={() => setForm(null)} onSaved={(row) => { setForm(null); state.reload(); setView(row); }} />}
-      {linkOpen && <StudentLinkModal s={s} onClose={() => { setLinkOpen(false); state.reload(); }} />}
+      {linkOpen && <StudentLinkModal s={s} kind={linkOpen} switchable onClose={() => { setLinkOpen(false); state.reload(); }} />}
       {view && <ProtocolView row={view} student={s} onClose={() => setView(null)} onEdit={() => { setForm({ kind: view.kind, initial: view }); setView(null); }} />}
     </div>
   );
