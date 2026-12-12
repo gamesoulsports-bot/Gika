@@ -589,6 +589,19 @@ export const ENTITIES = {
       { name: 'notes', label: 'Observações', type: 'textarea' },
     ],
   },
+  client_emails: {
+    label: 'E-mail do onboarding de clientes', plural: 'Onboarding de clientes (e-mails)', module: 'onboarding', title: 'subject', order: 'step, id',
+    fields: [
+      BUSINESS('gamesoul'),
+      { name: 'step', label: 'Ordem', type: 'number', required: true, list: true },
+      { name: 'phase', label: 'Fase', type: 'text', required: true, list: true },
+      { name: 'trigger_when', label: 'Quando disparar', type: 'text', list: true },
+      { name: 'goal', label: 'Objetivo', type: 'text', list: true },
+      { name: 'subject', label: 'Assunto', type: 'text', required: true, list: true },
+      { name: 'body', label: 'Texto do e-mail', type: 'textarea', required: true },
+      { name: 'active', label: 'Em uso', type: 'bool', default: true, list: true },
+    ],
+  },
   onboarding_tracks: {
     label: 'Trilha de onboarding', plural: 'Trilhas de onboarding', module: 'onboarding', title: 'name', order: 'id',
     fields: [

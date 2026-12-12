@@ -1,3 +1,4 @@
+import { seedClientEmails } from './client-emails.js';
 import { SYSTEM_PAGES } from '../shared/schema.js';
 import { db, getSettings, setSetting } from './db.js';
 import { create, syncAllConsulting } from './crud.js';
@@ -175,6 +176,12 @@ function upgrades() {
     db.transaction(() => {
       seedOwnerTasks();
       setSetting('seed_version', 23);
+    })();
+  }
+  if (version < 24) {
+    db.transaction(() => {
+      seedClientEmails();
+      setSetting('seed_version', 24);
     })();
   }
 }

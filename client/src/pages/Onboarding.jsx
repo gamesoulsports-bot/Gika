@@ -5,6 +5,7 @@ import { data, todayStr } from '../api.js';
 import { useAuth, can } from '../auth.js';
 import { Badge, EntityForm, Kpi, Loading, PageHead, Tabs, useLoad, useToast } from '../components/ui.jsx';
 import OnboardingTeam, { MyTasks } from './OnboardingTeam.jsx';
+import ClientEmails from './ClientEmails.jsx';
 import { BusinessTabs, Progress, useBusiness } from '../components/office.jsx';
 import { companyTourSteps, taskTourSteps, useTour } from '../components/Tour.jsx';
 
@@ -41,7 +42,7 @@ export default function Onboarding() {
     n.set('trilha', id);
     setParams(n, { replace: true });
   };
-  const view = ['equipe', 'minhas'].includes(params.get('aba')) ? params.get('aba') : 'tarefas';
+  const view = ['equipe', 'minhas', 'clientes'].includes(params.get('aba')) ? params.get('aba') : 'tarefas';
   const setView = (v) => {
     const n = new URLSearchParams(params);
     if (v === 'tarefas') n.delete('aba');
@@ -53,9 +54,10 @@ export default function Onboarding() {
   return (
     <div className="stack">
       <PageHead title="Onboarding Equipe" sub="Cada colaborador entende a função, as responsabilidades e exatamente o que fazer, como fazer e quando entregar." />
-      <Tabs tabs={[['tarefas', '📋 Trilhas e tarefas'], ['equipe', '👥 Equipe'], ['minhas', '✅ Minhas tarefas']]} value={view} onChange={setView} />
+      <Tabs tabs={[['tarefas', '📋 Trilhas e tarefas'], ['equipe', '👥 Equipe'], ['minhas', '✅ Minhas tarefas'], ['clientes', '✉️ Onboarding de clientes']]} value={view} onChange={setView} />
       <BusinessTabs value={biz} onChange={(v) => { setBusiness(v); const n = new URLSearchParams(params); n.delete('trilha'); n.set('empresa', v); setParams(n, { replace: true }); }} include={COMPANIES} />
 
+      {view === 'clientes' && <ClientEmails biz={biz} />}
       {view === 'equipe' && <OnboardingTeam biz={biz} reloadAll={reload} onOpenTrack={(row) => { const n = new URLSearchParams(params); n.delete('aba'); n.set('trilha', row.id); n.set('empresa', row.business); setParams(n, { replace: true }); if (row.business !== biz) setBusiness(row.business); }} />}
       {view === 'minhas' && <MyTasks />}
       {view === 'tarefas' && (
