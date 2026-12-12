@@ -841,7 +841,8 @@ test('Segurança: sessões, bloqueio imediato, tentativas de login e auditoria i
   const s3 = client();
   await s3('POST', '/auth/login', { email: 'seg@example.com', password: 'senha1234' });
   assert.equal((await s3('GET', '/security/overview')).status, 403);
-  // Encerramento por inatividade.
+  // Encerramento por inatividade (quando ligado; o padrão é desligado).
+  setSetting('session_idle_minutes', '30');
   db.prepare(`UPDATE user_sessions SET last_seen_at = datetime('now', '-2 hours') WHERE user_id = ? AND revoked_at IS NULL`).run(u.id);
   const idle = await s3('GET', '/auth/me');
   assert.equal(idle.status, 401);
@@ -854,7 +855,7 @@ test('Segurança: sessões, bloqueio imediato, tentativas de login e auditoria i
   assert.throws(() => db.prepare('DELETE FROM security_events').run());
   const ov = (await admin('GET', '/security/overview')).body;
   assert.ok(typeof ov.score === 'number' && Array.isArray(ov.checks));
-  setSetting('session_idle_minutes', '30');
+  setSetting('session_idle_minutes', '0');
 });
 
 test('Segurança: funcionário restrito a uma empresa não vê dados das outras', async () => {

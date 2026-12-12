@@ -178,7 +178,7 @@ function App() {
   };
   // Encerramento automático por inatividade (o servidor também encerra; isto limpa a tela mesmo com a aba aberta).
   useEffect(() => {
-    if (!user || user.role === 'aluno') return undefined;
+    if (!user || user.role === 'aluno' || user.idle_minutes === 0) return undefined; // 0 = desligado
     const limit = (user.idle_minutes || 30) * 60000;
     let last = Date.now();
     const touch = () => { last = Date.now(); };

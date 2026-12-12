@@ -70,7 +70,7 @@ function Overview({ go }) {
               <div className="sec-score"><strong>{o.score}</strong><span>/100</span></div>
               <div>
                 <h2 style={{ margin: 0 }}>{o.score >= 85 ? 'Segurança em dia' : o.score >= 60 ? 'Atenção a alguns pontos' : 'Pontos importantes a resolver'}</h2>
-                <div className="small" style={{ opacity: 0.85 }}>{o.checks.filter((c) => c.ok).length} de {o.checks.length} verificações em ordem. Sessões sem uso fecham após {o.idle_minutes} min.</div>
+                <div className="small" style={{ opacity: 0.85 }}>{o.checks.filter((c) => c.ok).length} de {o.checks.length} verificações em ordem. {o.idle_minutes ? `Sessões sem uso fecham após ${o.idle_minutes} min.` : 'Sem encerramento por inatividade.'}</div>
               </div>
               <button className="btn sm" onClick={state.reload}>↻ Atualizar</button>
             </div>
@@ -497,7 +497,7 @@ function Config() {
             <div className="card stack" style={{ gap: 12 }}>
               <h2 style={{ margin: 0 }}>Configurações de segurança</h2>
               <div className="grid g2">
-                <label className="field"><span>Encerrar sessão sem uso após (minutos)</span><input type="number" min={5} max={480} value={v.session_idle_minutes} onChange={set('session_idle_minutes')} /><small className="muted">Recomendado: 30. Vale para todos, inclusive você.</small></label>
+                <label className="field"><span>Encerrar sessão sem uso após (minutos)</span><input type="number" min={0} max={480} value={v.session_idle_minutes} onChange={set('session_idle_minutes')} /><small className="muted">0 = desligado (a sessão só fecha 12 horas depois do login ou ao clicar em Sair). Vale para todos, inclusive você.</small></label>
                 <label className="field"><span>Quantos backups automáticos guardar</span><input type="number" min={3} max={90} value={v.backup_keep} onChange={set('backup_keep')} /></label>
                 <label className="field"><span>Razão social ou nome completo do responsável</span><input value={v.privacy_company} onChange={set('privacy_company')} placeholder="Aparece na política de privacidade" /></label>
                 <label className="field"><span>CNPJ ou CPF</span><input value={v.privacy_doc} onChange={set('privacy_doc')} /></label>

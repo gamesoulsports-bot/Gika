@@ -100,7 +100,11 @@ export function publicUser(u) {
 const sha = (t) => crypto.createHash('sha256').update(String(t)).digest('hex');
 const clientIp = (req) => String(req?.ip || '').replace(/^::ffff:/, '').slice(0, 64) || null;
 const clientUa = (req) => String(req?.get?.('user-agent') || '').slice(0, 300) || null;
-export const idleMinutes = () => Math.max(5, Math.min(480, Number(getSettings().session_idle_minutes) || 30));
+// 0 = desligado: a sessão não fecha por falta de uso (continua valendo o limite de 12 horas do login).
+export const idleMinutes = () => {
+  const n = Number(getSettings().session_idle_minutes);
+  return n === 0 ? 0 : Math.max(5, Math.min(480, n || 30));
+};
 
 /** Registra um evento de segurança (login, falha, bloqueio, sessão encerrada...). A tabela não aceita alteração. */
 export function logSecurity(req, type, { user = null, email = null, severity = 'info', detail = null } = {}) {
@@ -158,7 +162,7 @@ export function authenticate(req, res, next) {
     const now = Date.now();
     if (new Date(sess.expires_at.replace(' ', 'T') + 'Z').getTime() < now) throw new Error('expirada');
     const idleMs = now - new Date(sess.last_seen_at.replace(' ', 'T') + 'Z').getTime();
-    if (idleMs > idleMinutes() * 60000) {
+    if (idleMinutes() > 0 && idleMs > idleMinutes() * 60000) {
       db.prepare("UPDATE user_sessions SET revoked_at = datetime('now'), revoked_reason = 'inatividade' WHERE id = ?").run(sess.id);
       logSecurity(req, 'session_idle', { user: { id: uid }, detail: `Sessão encerrada após ${idleMinutes()} min sem uso` });
       message = 'Sua sessão foi encerrada por inatividade. Entre novamente.';

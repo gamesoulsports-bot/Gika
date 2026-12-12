@@ -86,7 +86,7 @@ function overview(req) {
     { key: 'audit', ok: chain.ok, label: 'Auditoria íntegra', detail: chain.ok ? `${chain.checked} registros conferidos, nenhum alterado.` : `Registro #${chain.broken_id} foi alterado fora do sistema.` },
     { key: 'backup', ok: lastAgeH != null && lastAgeH < 36, label: 'Backup recente', detail: last ? `Último em ${last.created_at} (UTC).` : 'Nenhum backup encontrado.' },
     { key: 'restore', ok: !!lastTested?.test_ok, label: 'Teste de restauração', detail: lastTested ? lastTested.test_detail : 'Ainda não testado.' },
-    { key: 'idle', ok: idleMinutes() <= 60, label: 'Encerramento por inatividade', detail: `Sessões sem uso fecham após ${idleMinutes()} minutos.` },
+    { key: 'idle', ok: idleMinutes() > 0 && idleMinutes() <= 60, label: 'Encerramento por inatividade', detail: idleMinutes() ? `Sessões sem uso fecham após ${idleMinutes()} minutos.` : 'Desligado: a sessão só fecha 12 horas depois do login ou quando a pessoa clica em Sair.' },
     { key: 'alerts', ok: !al.some((a) => a.level === 'alto' && a.at >= new Date(Date.now() - 864e5).toISOString().slice(0, 19).replace('T', ' ')), label: 'Sem alertas graves nas últimas 24h', detail: `${al.length} alerta(s) nos últimos 7 dias.` },
     { key: 'lgpd', ok: lateRequests === 0, label: 'Pedidos LGPD no prazo', detail: lateRequests ? `${lateRequests} pedido(s) de titular com prazo vencido.` : `${openRequests} pedido(s) em aberto.` },
     { key: 'incidents', ok: openIncidents === 0, label: 'Sem incidentes abertos', detail: openIncidents ? `${openIncidents} incidente(s) em aberto.` : 'Nenhum incidente aberto.' },
@@ -101,7 +101,7 @@ function overview(req) {
       pending: users.filter((u) => u.invite_pending).length,
       admins: users.filter((u) => u.role === 'admin' && u.active).length,
     },
-    sessions: db.prepare("SELECT COUNT(*) c FROM user_sessions WHERE revoked_at IS NULL AND expires_at > datetime('now') AND last_seen_at > datetime('now', ?)").get(`-${idleMinutes()} minutes`).c,
+    sessions: db.prepare("SELECT COUNT(*) c FROM user_sessions WHERE revoked_at IS NULL AND expires_at > datetime('now') AND last_seen_at > datetime('now', ?)").get(`-${idleMinutes() || 30} minutes`).c,
     failed24h: db.prepare("SELECT COUNT(*) c FROM security_events WHERE type = 'login_fail' AND at >= datetime('now','-1 day')").get().c,
     alerts: al.slice(0, 20),
     idle_minutes: idleMinutes(),
@@ -115,7 +115,7 @@ r.get('/sessions', (req, res) => {
   res.json(db.prepare(`SELECT s.id, s.user_id, u.name, u.email, s.created_at, s.last_seen_at, s.ip, s.user_agent
     FROM user_sessions s JOIN users u ON u.id = s.user_id
     WHERE s.revoked_at IS NULL AND s.expires_at > datetime('now') AND s.last_seen_at > datetime('now', ?)
-    ORDER BY s.last_seen_at DESC`).all(`-${idleMinutes()} minutes`).map((s) => ({ ...s, current: s.id === req.sessionId })));
+    ORDER BY s.last_seen_at DESC`).all(`-${idleMinutes() || 30} minutes`).map((s) => ({ ...s, current: s.id === req.sessionId })));
 });
 r.post('/sessions/:id/revoke', (req, res) => {
   const s = db.prepare('SELECT s.*, u.email FROM user_sessions s JOIN users u ON u.id = s.user_id WHERE s.id = ?').get(Number(req.params.id));
@@ -139,7 +139,7 @@ r.get('/users', (req, res) => {
   res.json(db.prepare(`SELECT u.id, u.name, u.email, u.role, u.access_level, u.active, u.invite_pending, u.is_owner, u.grants, u.businesses, u.sector, u.job_title, u.last_login_at,
     (SELECT COUNT(*) FROM security_events e WHERE e.email = u.email AND e.type = 'login_fail' AND e.at >= datetime('now','-7 days')) fails7d,
     (SELECT COUNT(*) FROM user_sessions s WHERE s.user_id = u.id AND s.revoked_at IS NULL AND s.expires_at > datetime('now') AND s.last_seen_at > datetime('now', ?)) sessions
-    FROM users u WHERE u.role <> 'aluno' ORDER BY u.is_owner DESC, u.active DESC, u.name`).all(`-${idleMinutes()} minutes`));
+    FROM users u WHERE u.role <> 'aluno' ORDER BY u.is_owner DESC, u.active DESC, u.name`).all(`-${idleMinutes() || 30} minutes`));
 });
 r.get('/events', (req, res) => {
   const where = [];
@@ -186,15 +186,15 @@ r.post('/backups/:id/download', (req, res) => {
 // Configurações de segurança e política de privacidade
 r.get('/settings', (req, res) => {
   const s = getSettings();
-  res.json({ session_idle_minutes: Number(s.session_idle_minutes) || 30, backup_keep: Number(s.backup_keep) || 14, privacy_contact: s.privacy_contact || '', privacy_company: s.privacy_company || '', privacy_doc: s.privacy_doc || '', privacy_address: s.privacy_address || '', privacy_policy: s.privacy_policy || '', privacy_policy_version: s.privacy_policy_version || '1', default_policy: privacyPolicy().text });
+  res.json({ session_idle_minutes: Number(s.session_idle_minutes) === 0 ? 0 : Number(s.session_idle_minutes) || 30, backup_keep: Number(s.backup_keep) || 14, privacy_contact: s.privacy_contact || '', privacy_company: s.privacy_company || '', privacy_doc: s.privacy_doc || '', privacy_address: s.privacy_address || '', privacy_policy: s.privacy_policy || '', privacy_policy_version: s.privacy_policy_version || '1', default_policy: privacyPolicy().text });
 });
 r.put('/settings', (req, res) => {
   const b = req.body || {};
   const changed = [];
   if (b.session_idle_minutes !== undefined) {
     const n = Math.trunc(Number(b.session_idle_minutes));
-    if (!(n >= 5 && n <= 480)) throw new HttpError(400, 'O tempo de inatividade deve ficar entre 5 e 480 minutos.');
-    setSetting('session_idle_minutes', n); changed.push(`inatividade ${n} min`);
+    if (!(n === 0 || (n >= 5 && n <= 480))) throw new HttpError(400, 'O tempo de inatividade deve ser 0 (desligado) ou ficar entre 5 e 480 minutos.');
+    setSetting('session_idle_minutes', n); changed.push(n ? `inatividade ${n} min` : 'encerramento por inatividade desligado');
   }
   if (b.backup_keep !== undefined) {
     const n = Math.trunc(Number(b.backup_keep));

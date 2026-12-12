@@ -29,6 +29,11 @@ export function openDb(file = DB_PATH) {
   migrateMessaging();
   migrateSecurity();
   migrateNotifications();
+  // Dez/2026: a proprietária pediu para tirar o encerramento por 30 min sem uso.
+  if (!db.prepare("SELECT 1 FROM settings WHERE key = 'idle_off_2026'").get()) {
+    setSetting('session_idle_minutes', '0');
+    setSetting('idle_off_2026', '1');
+  }
   // Política de privacidade completa (dez/2026): quem usa o texto padrão passa para a versão 2.
   const pv = db.prepare("SELECT value FROM settings WHERE key = 'privacy_policy_version'").get()?.value || '1';
   const custom = db.prepare("SELECT value FROM settings WHERE key = 'privacy_policy'").get()?.value || '';
@@ -298,7 +303,7 @@ export const DEFAULT_SETTINGS = {
   checkin_overdue_days: '7',
   student_area_enabled: 'false',
   backup_keep: '14',
-  session_idle_minutes: '30',
+  session_idle_minutes: '0',
   privacy_policy_version: '1',
   privacy_policy: '',
   privacy_contact: '',
