@@ -6,6 +6,7 @@ import { db, getSettings } from '../db.js';
 import { create, HttpError } from '../crud.js';
 import { requireModule } from '../auth.js';
 import { PROTOCOLS } from '../../shared/protocols.js';
+import { notify } from '../notifications.js';
 
 let ready = false;
 function ensureTable() {
@@ -63,18 +64,34 @@ formAdminRoutes.post('/', (req, res, next) => {
   if (!STUDENT_FORMS.includes(kind)) return next(new HttpError(400, 'Esse protocolo não pode ser preenchido pelo aluno.'));
   return requireModule(MODULE_OF[kind], 'cadastrar')(req, res, next);
 }, (req, res) => {
-  ensureTable();
   const studentId = Number(req.body?.student_id);
   const kind = String(req.body?.kind || 'anamnese');
   if (!db.prepare('SELECT id FROM students WHERE id = ?').get(studentId)) throw new HttpError(404, 'Aluno não encontrado.');
-  // um link aberto por aluno e protocolo: o novo substitui o anterior
+  res.status(201).json(createFormLink(studentId, kind));
+});
+
+/** Gera o link pessoal do aluno. Um link aberto por aluno e protocolo: o novo substitui o anterior. */
+export function createFormLink(studentId, kind) {
+  ensureTable();
   db.prepare('DELETE FROM student_form_links WHERE student_id = ? AND kind = ? AND used_at IS NULL').run(studentId, kind);
   if (REUSABLE[kind]) db.prepare('DELETE FROM student_form_links WHERE student_id = ? AND kind = ?').run(studentId, kind);
   const token = crypto.randomBytes(24).toString('base64url');
   const expires = new Date(Date.now() + DAYS[kind] * 864e5).toISOString();
   db.prepare('INSERT INTO student_form_links (student_id, kind, token_hash, expires_at) VALUES (?, ?, ?, ?)').run(studentId, kind, hash(token), expires);
-  res.status(201).json({ path: `/ficha/${token}`, expires_at: expires });
-});
+  return { path: `/ficha/${token}`, expires_at: expires };
+}
+
+/** O aluno respondeu o check-in pelo link: avisa a gestão e marca o pedido do mês como respondido. */
+function onCheckinAnswered(studentId, name, checkinId) {
+  try {
+    const first = String(name || '').split(' ')[0];
+    notify({ kind: 'checkin', title: `✅ ${first || 'Aluno'} respondeu o check-in`, body: `${name} enviou o check-in. Ele está em Consultoria Online aguardando a sua análise.`, link: '/consultoria', dedupe: `checkin:${checkinId}` });
+    const has = db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'automation_items'").get();
+    if (has) db.prepare(`UPDATE automation_items SET status = 'respondido', answered_at = datetime('now'), text = NULL WHERE automation = 'checkin_mensal' AND student_id = ? AND answered_at IS NULL`).run(studentId);
+  } catch (e) {
+    console.error('Aviso de check-in', e);
+  }
+}
 
 // ---------- Público (aluno, sem login) ----------
 export const formPublicRoutes = express.Router();
@@ -165,6 +182,7 @@ formPublicRoutes.post('/:token', (req, res) => {
       db.prepare("UPDATE student_form_links SET used_at = datetime('now') WHERE id = ?").run(l.id);
       return c;
     })();
+    onCheckinAnswered(l.student_id, l.student.full_name, row.id);
     return res.status(201).json({ ok: true, id: row.id });
   }
   const row = db.transaction(() => {
@@ -172,5 +190,12 @@ formPublicRoutes.post('/:token', (req, res) => {
     db.prepare("UPDATE student_form_links SET used_at = datetime('now'), protocol_id = ? WHERE id = ?").run(p.id, l.id);
     return p;
   })();
+  try {
+    const first = String(l.student.full_name || '').split(' ')[0];
+    const label = l.kind === 'anamnese' ? 'a anamnese' : 'a ficha';
+    notify({ kind: 'ficha', title: `📋 ${first || 'Aluno'} respondeu ${label}`, body: `${l.student.full_name} preencheu ${label} pelo link. Ela está na ficha do aluno, em Anamnese e avaliações.`, link: `/alunos/${l.student_id}?tab=avaliacoes`, dedupe: `protocolo:${row.id}` });
+  } catch (e) {
+    console.error('Aviso de ficha', e);
+  }
   res.status(201).json({ ok: true, id: row.id });
 });

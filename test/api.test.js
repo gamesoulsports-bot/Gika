@@ -945,3 +945,112 @@ test('Publicação: headers de segurança, limite de requisições, armadilha an
   const prot = (await admin('GET', `/data/protocols?student_id=${st.id}`)).body;
   assert.equal((prot.rows || prot).length, 0);
 });
+
+test('Automações: check-in mensal pelo WhatsApp, aviso de resposta, lembretes, resumo da manhã e agendador', async () => {
+  const msg = await import('../server/messaging.js');
+  const auto = await import('../server/automations.js');
+  const sent = [];
+  msg._setTestDoubles({
+    fetch: async (url, opts) => { sent.push({ wa: JSON.parse(opts.body) }); return { ok: true, json: async () => ({ messages: [{ id: 'wamid.AUTO' }] }) }; },
+    transport: () => ({ sendMail: async (m) => { sent.push({ mail: m }); return { messageId: '<a@b>' }; } }),
+  });
+  await admin('PUT', '/mensagens/config', { whatsapp: { token: 'EAAGtoken', phoneId: '1234567890', appSecret: 'segredo' }, email: { host: 'smtp.example.com', port: 465, user: 'contato@example.com', pass: 'senha' } });
+
+  // Só administradores.
+  const list = await admin('GET', '/automacoes');
+  assert.equal(list.status, 200);
+  assert.deepEqual(list.body.items.map((i) => i.key), ['resumo_manha', 'lembretes', 'checkin_mensal']);
+  assert.equal(list.body.channels.whatsapp, true);
+
+  // Configuração validada.
+  assert.equal((await admin('PUT', '/automacoes/resumo_manha', { time: '25:00' })).status, 400);
+  assert.equal((await admin('PUT', '/automacoes/checkin_mensal', { options: { template: 'Modelo Inválido!' } })).status, 400);
+  const cfg = await admin('PUT', '/automacoes/checkin_mensal', { time: '10:30', options: { day: '5', template: 'checkin_mensal', campo_inventado: 'x' } });
+  assert.equal(cfg.status, 200);
+  assert.equal(cfg.body.time, '10:30');
+  assert.equal(cfg.body.options.day, '5');
+  assert.equal(cfg.body.options.campo_inventado, undefined);
+
+  // Check-in mensal: aluno ativo da consultoria com telefone recebe o modelo do WhatsApp com o link.
+  const st = (await admin('POST', '/data/students', { full_name: 'Bruna Automação', phone: '11988887777', category: 'presencial', status: 'ativo' })).body;
+  await admin('POST', '/data/consulting', { student_id: st.id, status: 'ativo' });
+  const run = await admin('POST', '/automacoes/checkin_mensal/executar');
+  assert.equal(run.status, 200);
+  const wa = sent.find((s) => s.wa?.to === '5511988887777');
+  assert.ok(wa, 'mandou pelo WhatsApp');
+  assert.equal(wa.wa.type, 'template');
+  assert.equal(wa.wa.template.name, 'checkin_mensal');
+  const [nome, url] = wa.wa.template.components[0].parameters.map((p) => p.text);
+  assert.equal(nome, 'Bruna');
+  assert.match(url, /\/ficha\/[A-Za-z0-9_-]{20,}$/);
+  let ov = (await admin('GET', '/automacoes')).body;
+  const item = ov.checkin.rows.find((r) => r.student_id === st.id);
+  assert.equal(item.status, 'enviado');
+  assert.equal(item.channel, 'whatsapp');
+
+  // O aluno responde pelo link: aviso ✅ no sino e item marcado como respondido.
+  const token = url.split('/ficha/')[1];
+  const resp = await fetch(base + `/public/ficha/${token}`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'gika' }, body: JSON.stringify({ answers: { sessions_done: '4', feedback: 'Tudo certo' }, consent: true }) });
+  assert.equal(resp.status, 201);
+  const notes = (await admin('GET', '/avisos')).body;
+  assert.ok(notes.unread > 0);
+  assert.ok(notes.items.some((n) => n.title.includes('Bruna respondeu o check-in')));
+  ov = (await admin('GET', '/automacoes')).body;
+  assert.equal(ov.checkin.rows.find((r) => r.student_id === st.id).status, 'respondido');
+  assert.equal((await admin('POST', '/avisos/lidas')).status, 200);
+  assert.equal((await admin('GET', '/avisos')).body.unread, 0);
+
+  // Sem WhatsApp nem e-mail: fica na lista "Para enviar" com o botão pronto (wa.me).
+  const { db } = await import('../server/db.js');
+  db.prepare("DELETE FROM settings WHERE key = 'msg_config'").run();
+  assert.equal((await admin('GET', '/mensagens/status')).body.whatsapp.connected, false);
+  {
+    const st2 = (await admin('POST', '/data/students', { full_name: 'Carla Manual', phone: '11977776666', category: 'presencial', status: 'ativo' })).body;
+    await admin('POST', '/data/consulting', { student_id: st2.id, status: 'ativo' });
+    await admin('POST', '/automacoes/checkin_mensal/executar');
+    ov = (await admin('GET', '/automacoes')).body;
+    const manual = ov.checkin.rows.find((r) => r.student_id === st2.id);
+    assert.equal(manual.status, 'manual');
+    assert.match(manual.wa, /^https:\/\/wa\.me\/5511977776666\?text=/);
+    assert.equal((await admin('POST', `/automacoes/itens/${manual.id}/enviado`)).status, 200);
+  }
+
+  // Lembretes: compromisso na próxima hora e conta que vence hoje; não repete na segunda rodada.
+  const { toLocal } = await import('../server/calendar.js');
+  const soon = toLocal(new Date(Date.now() + 30 * 60000));
+  await admin('POST', '/data/events', { title: 'Reunião automação', type: 'compromisso', start_at: soon, status: 'pendente' });
+  await admin('POST', '/data/finance_entries', { business: 'pessoal', kind: 'despesa', description: 'Conta automação', category: 'outros', amount: 99, due_date: soon.slice(0, 10), paid: false });
+  await admin('POST', '/automacoes/lembretes/executar');
+  let n = (await admin('GET', '/avisos')).body.items;
+  assert.ok(n.some((x) => x.title.includes('Reunião automação')));
+  const before = n.length;
+  await admin('POST', '/automacoes/lembretes/executar');
+  assert.equal((await admin('GET', '/avisos')).body.items.length, before);
+
+  // Resumo da manhã sem IA: monta o resumo com os dados e guarda no histórico da Secretária.
+  const r = await admin('POST', '/automacoes/resumo_manha/executar');
+  assert.equal(r.status, 200);
+  assert.match(r.body.detail, /Bom dia/);
+  n = (await admin('GET', '/avisos')).body.items;
+  assert.ok(n.some((x) => x.kind === 'resumo'));
+  const chats = (await admin('GET', '/agentes')).body.chats;
+  assert.ok(chats.some((c) => c.agent === 'secretaria' && String(c.title).startsWith('Resumo da manhã')));
+
+  // Agendador: roda só no horário e uma vez por período.
+  const c = auto.getConfig('resumo_manha');
+  assert.equal(auto.duePeriod('resumo_manha', { ...c, time: '07:00', last_period: null }, '2027-01-04T06:59'), null);
+  assert.equal(auto.duePeriod('resumo_manha', { ...c, time: '07:00', last_period: null }, '2027-01-04T07:00'), '2027-01-04');
+  assert.equal(auto.duePeriod('resumo_manha', { ...c, time: '07:00', last_period: '2027-01-04' }, '2027-01-04T07:30'), null);
+  assert.equal(auto.duePeriod('resumo_manha', { ...c, time: '07:00', last_period: null }, '2027-01-04T15:00'), null);
+  const ck = auto.getConfig('checkin_mensal');
+  assert.equal(auto.duePeriod('checkin_mensal', { ...ck, time: '09:00', options: { ...ck.options, day: 'ultimo' }, last_period: null }, '2027-02-28T09:05'), '2027-02');
+  assert.equal(auto.duePeriod('checkin_mensal', { ...ck, time: '09:00', options: { ...ck.options, day: 'ultimo' }, last_period: null }, '2027-02-27T09:05'), null);
+  assert.equal(auto.duePeriod('checkin_mensal', { ...ck, enabled: false, time: '09:00', last_period: null }, '2027-02-28T09:05'), null);
+
+  // Funcionário não mexe nas automações.
+  const pro = client();
+  await admin('POST', '/admin/users', { name: 'Func Auto', email: 'func.auto@example.com', password: 'senha-forte-123', role: 'profissional', grants: { agentes: ['ver'] } });
+  await pro('POST', '/auth/login', { email: 'func.auto@example.com', password: 'senha-forte-123' });
+  assert.equal((await pro('GET', '/automacoes')).status, 403);
+  assert.equal((await pro('GET', '/avisos')).status, 200);
+});

@@ -11,6 +11,7 @@ const Invite = lazy(() => import('./pages/Invite.jsx'));
 const PrivacyPolicy = lazy(() => import('./pages/PrivacyPolicy.jsx'));
 const Security = lazy(() => import('./pages/Security.jsx'));
 const SecretaryBubble = lazy(() => import('./components/SecretaryBubble.jsx'));
+import NoticeBell from './components/NoticeBell.jsx';
 const StudentForm = lazy(() => import('./pages/StudentForm.jsx'));
 import { AuthCtx, can } from './auth.js';
 import './styles.css';
@@ -19,6 +20,7 @@ const pages = {
   ceo: lazy(() => import('./pages/office/Ceo.jsx')),
   escritorio_virtual: () => <Navigate to="/agentes?tab=escritorio" replace />,
   agentes: lazy(() => import('./pages/office/Agents.jsx')),
+  automacoes: lazy(() => import('./pages/Automations.jsx')),
   escritorio_3d: () => <Navigate to="/agentes" replace />,
   tarefas: lazy(() => import('./pages/office/Tasks.jsx')),
   onboarding: lazy(() => import('./pages/Onboarding.jsx')),
@@ -141,6 +143,7 @@ function Shell({ user, logout }) {
         <div className="topbar">
           <button className="btn sm burger" onClick={() => setOpen(true)} aria-label="Abrir menu">☰</button>
           <strong>{current?.label || ''}</strong>
+          <NoticeBell />
         </div>
         <div className="content">
           <Suspense fallback={<div className="empty">Carregando…</div>}>

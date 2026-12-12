@@ -6,6 +6,7 @@ import { ENTITIES } from '../shared/schema.js';
 import { migrateVault } from './vault.js';
 import { migrateCalendar } from './calendar.js';
 import { migrateMessaging } from './messaging.js';
+import { migrateNotifications } from './notifications.js';
 
 export const DATA_DIR = path.resolve(process.env.DATA_DIR || 'data');
 export const UPLOAD_DIR = path.join(DATA_DIR, 'uploads');
@@ -27,6 +28,7 @@ export function openDb(file = DB_PATH) {
   migrateCalendar();
   migrateMessaging();
   migrateSecurity();
+  migrateNotifications();
   // Política de privacidade completa (dez/2026): quem usa o texto padrão passa para a versão 2.
   const pv = db.prepare("SELECT value FROM settings WHERE key = 'privacy_policy_version'").get()?.value || '1';
   const custom = db.prepare("SELECT value FROM settings WHERE key = 'privacy_policy'").get()?.value || '';

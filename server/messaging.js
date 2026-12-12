@@ -117,7 +117,7 @@ export async function sendWhatsApp({ to, text, template, user, student_id = null
   if (!w.token || !w.phoneId) throw new HttpError(400, 'O WhatsApp Business ainda não está conectado (Comunicação → Integrações).');
   const phone = normalizePhone(to);
   const body = template
-    ? { messaging_product: 'whatsapp', to: phone, type: 'template', template: { name: template.name, language: { code: template.language || 'pt_BR' } } }
+    ? { messaging_product: 'whatsapp', to: phone, type: 'template', template: { name: template.name, language: { code: template.language || 'pt_BR' }, ...(template.params?.length ? { components: [{ type: 'body', parameters: template.params.map((t) => ({ type: 'text', text: String(t).slice(0, 1000) })) }] } : {}) } }
     : { messaging_product: 'whatsapp', to: phone, type: 'text', text: { body: String(text || '').slice(0, 4096), preview_url: true } };
   if (!template && !String(text || '').trim()) throw new HttpError(400, 'Escreva a mensagem.');
   let res, json;
@@ -127,7 +127,7 @@ export async function sendWhatsApp({ to, text, template, user, student_id = null
   } catch {
     throw new HttpError(502, 'Não foi possível falar com o WhatsApp agora. Tente de novo.');
   }
-  const base = { channel: 'whatsapp', direction: 'out', contact: phone, contact_name: name, body: template ? `[modelo ${template.name}]` : text, user_id: user?.id ?? null, student_id, lead_id };
+  const base = { channel: 'whatsapp', direction: 'out', contact: phone, contact_name: name, body: template ? `[modelo ${template.name}]${template.params?.length ? ' ' + template.params.join(' · ') : ''}` : text, user_id: user?.id ?? null, student_id, lead_id };
   if (!res.ok) {
     const code = json?.error?.code;
     const msg = WA_ERRORS[code] || `O WhatsApp recusou o envio: ${json?.error?.message || res.status}`;

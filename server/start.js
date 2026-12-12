@@ -4,6 +4,7 @@ import { seed } from './seed.js';
 import { createApp } from './index.js';
 import { syncAll } from './calendar.js';
 import { autoRollFinance } from './finance-roll.js';
+import { startScheduler } from './automations.js';
 
 openDb();
 seed();
@@ -32,6 +33,9 @@ const runRoll = () => {
 };
 runRoll();
 setInterval(runRoll, 60 * 60 * 1000).unref();
+
+// Automações: resumo da manhã, lembretes e check-in mensal dos alunos (confere a cada minuto).
+startScheduler();
 
 process.on('SIGTERM', () => {
   db.close();

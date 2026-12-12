@@ -1,5 +1,6 @@
 import { formAdminRoutes, formPublicRoutes } from './routes/forms.js';
 import securityRoutes from './routes/security.js';
+import automationRoutes, { noticeRoutes } from './routes/automations.js';
 import { privacyPolicy } from './privacy.js';
 import { rateLimit } from './ratelimit.js';
 import express from 'express';
@@ -124,6 +125,8 @@ export function createApp() {
   app.use('/api/me', studentRoutes);
   app.use('/api/admin', adminRoutes);
   app.use('/api/security', securityRoutes);
+  app.use('/api/automacoes', automationRoutes);
+  app.use('/api/avisos', noticeRoutes);
   app.use('/api/documents', documentRoutes);
   app.use('/api/calendar', calendarRoutes);
   // IA tem custo por uso: no máximo 20 mensagens por minuto e 300 por dia por usuário.

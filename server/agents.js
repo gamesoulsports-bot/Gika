@@ -574,3 +574,17 @@ export async function runAgent({ agent, user, chatId, text, ctx, onStep }) {
   })();
   return { text: final, created: ctx.created, drafts: ctx.drafts, deleted: ctx.deleted || [] };
 }
+
+/** Uma pergunta simples para a IA, sem ferramentas (usada pelas automações, ex.: resumo da manhã). */
+export async function aiComplete({ system, text, maxTokens = 2000 }) {
+  const apiKey = getApiKey();
+  if (!apiKey) throw new HttpError(400, 'A IA não está ligada.');
+  try {
+    const res = await clientFactory(apiKey).messages.create({ model: MODEL, max_tokens: maxTokens, system, messages: [{ role: 'user', content: text }] });
+    return res.content.filter((b) => b.type === 'text').map((b) => b.text).join('\n').trim();
+  } catch (e) {
+    if (e instanceof Anthropic.APIError && /credit balance/i.test(e.message || '')) throw new HttpError(402, 'Os créditos da IA acabaram.');
+    if (e instanceof Anthropic.AuthenticationError) throw new HttpError(400, 'A chave da IA é inválida.');
+    throw new HttpError(502, 'A IA não respondeu agora.');
+  }
+}
