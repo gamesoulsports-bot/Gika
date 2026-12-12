@@ -6,7 +6,8 @@ import { db, getSettings, setSetting } from './db.js';
 import { toLocal } from './calendar.js';
 import { addDays } from './metrics.js';
 import { notify, adminIds, pruneNotifications } from './notifications.js';
-import { pruneWeekly } from './weekly.js';
+import { pruneWeekly, weekStart } from './weekly.js';
+import { weeklyReport, reportText } from './weekly-report.js';
 import { createFormLink } from './routes/forms.js';
 import { status as channelStatus, sendWhatsApp, sendEmail, normalizePhone } from './messaging.js';
 import { aiComplete, aiStatus } from './agents.js';
@@ -32,6 +33,13 @@ export const DEFS = {
     about: 'No dia escolhido, cada aluno ativo da consultoria recebe pelo WhatsApp o link do check-in do mês. Se o WhatsApp falhar e o aluno tiver e-mail, vai por e-mail. Quando ele responde, você recebe o aviso ✅.',
     usesAi: false,
     defaults: { enabled: true, time: '09:00', options: { day: 'ultimo', template: '', language: 'pt_BR', fallback_email: true } },
+  },
+  relatorio_semanal: {
+    label: 'Relatório da semana',
+    icon: '📊',
+    about: 'No fim de cada semana, no dia e horário escolhidos, a Sol junta o que foi feito: afazeres concluídos (com as contas pagas), tarefas do sistema, agenda, check-ins e alunos novos, o financeiro das empresas e o que ficou para a semana seguinte. O relatório chega no sino 🔔, fica na conversa com a Sol e, se o e-mail estiver conectado, vai para o seu e-mail.',
+    usesAi: true,
+    defaults: { enabled: true, time: '18:00', options: { day: 'sex', use_ai: true, email: true } },
   },
   onboarding_gfit: {
     label: 'Onboarding GFIT por e-mail',
@@ -80,6 +88,7 @@ export function saveConfig(key, body = {}) {
   for (const k of Object.keys(options)) {
     if (k.startsWith('link_') && options[k] && !/^https?:\/\/\S+$/i.test(options[k])) throw Object.assign(new Error('Os links precisam começar com https://'), { status: 400 });
   }
+  if (key === 'relatorio_semanal' && !['sex', 'sab', 'dom'].includes(options.day)) options.day = 'sex';
   if (key === 'checkin_mensal' && options.day !== 'ultimo') {
     const n = Number(options.day);
     options.day = Number.isInteger(n) && n >= 1 && n <= 28 ? String(n) : 'ultimo';
@@ -331,7 +340,45 @@ async function runOnboardingGfit(cfg) {
   return { status: fail ? 'parcial' : 'ok', summary, detail: lines.join('\n') || null };
 }
 
-const RUNNERS = { resumo_manha: runResumo, lembretes: runLembretes, checkin_mensal: runCheckin, onboarding_gfit: runOnboardingGfit };
+async function runRelatorio(cfg) {
+  const owner = ownerUser();
+  if (!owner) return { status: 'ok', summary: 'Sem conta de administrador para receber o relatório.' };
+  const wk = weekStart();
+  const data = weeklyReport(owner.id, wk);
+  let text = reportText(data);
+  let usedAi = false;
+  let aiError = null;
+  if (cfg.options.use_ai && aiStatus().configured) {
+    try {
+      text = await aiComplete({
+        system: 'Você é a Sol, secretária pessoal da Gika (Gika Treinadora, GFIT Trainer e Game Soul Sports). Reescreva o relatório da semana em português do Brasil, em tom caloroso e direto, como uma pessoa falando com ela (até 300 palavras). Comece reconhecendo o que ela conquistou, depois o que foi feito, os números da semana, o que fica para a próxima (em ordem de prioridade) e termine com uma sugestão curta para a semana que vem. Use só os dados recebidos; não invente nada. Pode usar emojis com moderação e listas curtas.',
+        text: reportText(data),
+      });
+      usedAi = true;
+    } catch (e) {
+      aiError = e.message;
+    }
+  }
+  const title = `📊 Relatório da semana — ${brd(wk).slice(0, 5)} a ${brd(addDays(wk, 6)).slice(0, 5)}`;
+  notify({ userIds: [owner.id], kind: 'resumo', title, body: text, link: '/agentes', dedupe: `relatorio:${wk}` });
+  const chat = db.prepare(`INSERT INTO agent_chats (agent, user_id, title) VALUES ('secretaria', ?, ?)`).run(owner.id, title.replace('📊 ', '')).lastInsertRowid;
+  const ins = db.prepare('INSERT INTO agent_messages (chat_id, role, content) VALUES (?, ?, ?)');
+  ins.run(chat, 'user', JSON.stringify([{ type: 'text', text: 'Relatório da semana (automático)' }]));
+  ins.run(chat, 'assistant', JSON.stringify([{ type: 'text', text }]));
+  const sent = ['avisos do sistema', 'conversa com a Sol'];
+  const errors = [];
+  if (cfg.options.email && channelStatus().email.connected && owner.email) {
+    try { await sendEmail({ to: owner.email, subject: title.replace('📊 ', ''), text, name: owner.name }); sent.push('e-mail'); } catch (e) { errors.push(`e-mail: ${e.message}`); }
+  }
+  const summary = `${data.done.length} afazer(es) feito(s), ${data.open.length} para a próxima semana, ${data.tasksDone.length} tarefa(s) concluída(s). Relatório ${usedAi ? 'escrito pela IA' : 'montado sem IA'} e entregue em: ${sent.join(', ')}.${aiError ? ` (IA indisponível: ${aiError})` : ''}${errors.length ? ` Falhas: ${errors.join(' · ')}` : ''}`;
+  return { status: errors.length ? 'parcial' : 'ok', summary, detail: text };
+}
+
+const WEEKDAY = { sex: 5, sab: 6, dom: 0 };
+const WEEKDAY_LABEL = { sex: 'sexta', sab: 'sábado', dom: 'domingo' };
+const weekdayOf = (day) => new Date(`${day}T12:00:00Z`).getUTCDay();
+
+const RUNNERS = { resumo_manha: runResumo, lembretes: runLembretes, checkin_mensal: runCheckin, relatorio_semanal: runRelatorio, onboarding_gfit: runOnboardingGfit };
 
 export async function runAutomation(key, { trigger = 'agenda', period = null } = {}) {
   if (!DEFS[key]) throw Object.assign(new Error('Automação desconhecida.'), { status: 404 });
@@ -378,6 +425,10 @@ export function duePeriod(key, cfg, now = nowLocal()) {
     return Number(day.slice(8, 10)) === target && cfg.last_period !== month ? month : null;
   }
   if (key === 'onboarding_gfit') return cfg.last_period !== day ? day : null;
+  if (key === 'relatorio_semanal') {
+    const wk = weekStart(new Date(`${day}T12:00:00Z`));
+    return weekdayOf(day) === (WEEKDAY[cfg.options.day] ?? 5) && cfg.last_period !== wk ? wk : null;
+  }
   return null;
 }
 
@@ -446,6 +497,16 @@ function nextRun(key, cfg) {
   const day = now.slice(0, 10);
   if (key === 'lembretes') return 'a cada 15 minutos (das 6h às 22h)';
   if (key === 'onboarding_gfit') return `${cfg.last_period === day || now.slice(11, 16) > cfg.time ? brd(addDays(day, 1)) : brd(day)} às ${cfg.time}`;
+  if (key === 'relatorio_semanal') {
+    const target = WEEKDAY[cfg.options.day] ?? 5;
+    let d = day;
+    const doneToday = cfg.last_period === weekStart(new Date(`${day}T12:00:00Z`)) || now.slice(11, 16) > cfg.time;
+    for (let i = 0; i < 8; i++) {
+      if (weekdayOf(d) === target && !(d === day && doneToday)) break;
+      d = addDays(d, 1);
+    }
+    return `${WEEKDAY_LABEL[cfg.options.day] || 'sexta'}, ${brd(d)} às ${cfg.time}`;
+  }
   if (key === 'resumo_manha') return `${cfg.last_period === day || now.slice(11, 16) > cfg.time ? brd(addDays(day, 1)) : brd(day)} às ${cfg.time}`;
   if (key === 'checkin_mensal') {
     const month = day.slice(0, 7);

@@ -6,7 +6,7 @@ import { api, brDateTime } from '../api.js';
 import { Modal, useToast } from './ui.jsx';
 import { DraftCard, useMsgStatus } from './Messaging.jsx';
 
-export const TOOL_LABEL = { listar_registros: 'consultando cadastros', resumir_registros: 'calculando totais', criar_tarefa: 'criando tarefa', agendar_compromisso: 'agendando', criar_anotacao: 'salvando anotação', criar_registro: 'registrando', atualizar_registro: 'atualizando', preparar_mensagem: 'escrevendo mensagem', ver_agenda: 'consultando a agenda e o Google Agenda', excluir_registro: 'excluindo', lembrar_sobre_ela: 'guardando na memória', esquecer: 'esquecendo', ver_conexoes: 'conferindo as conexões' };
+export const TOOL_LABEL = { listar_registros: 'consultando cadastros', resumir_registros: 'calculando totais', criar_tarefa: 'criando tarefa', agendar_compromisso: 'agendando', criar_anotacao: 'salvando anotação', criar_registro: 'registrando', atualizar_registro: 'atualizando', preparar_mensagem: 'escrevendo mensagem', ver_agenda: 'consultando a agenda e o Google Agenda', excluir_registro: 'excluindo', lembrar_sobre_ela: 'guardando na memória', esquecer: 'esquecendo', ver_conexoes: 'conferindo as conexões', relatorio_da_semana: 'montando o relatório da semana' };
 
 // Markdown simples e seguro (sem HTML): títulos, listas, negrito.
 function inline(text) {

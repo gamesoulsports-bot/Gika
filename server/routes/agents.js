@@ -5,7 +5,8 @@ import { audit } from '../db.js';
 import { requireModule, requireRole } from '../auth.js';
 import { AGENTS, agentByKey, aiStatus, setApiKey, runAgent, chatView, memoriesOf } from '../agents.js';
 import { dayFacts } from '../automations.js';
-import { listWeekly, addWeekly, setWeeklyDone, editWeekly, removeWeekly } from '../weekly.js';
+import { listWeekly, addWeekly, setWeeklyDone, editWeekly, removeWeekly, weekStart } from '../weekly.js';
+import { weeklyReport, reportText } from '../weekly-report.js';
 import { ENTITIES } from '../../shared/schema.js';
 import { canAccess } from '../auth.js';
 
@@ -38,6 +39,11 @@ r.delete('/memoria/:id', (req, res) => {
 // Afazeres da semana (lista pessoal; cada um mexe só na sua).
 r.get('/afazeres', (req, res) => res.json(listWeekly(req.user.id)));
 r.post('/afazeres', (req, res) => { addWeekly(req.user.id, req.body?.text, req.body?.day, { priority: req.body?.priority, amount: req.body?.amount, note: req.body?.note }); res.status(201).json(listWeekly(req.user.id)); });
+r.get('/afazeres/relatorio', (req, res) => {
+  const wk = /^\d{4}-\d{2}-\d{2}$/.test(String(req.query.semana || '')) ? weekStart(new Date(`${req.query.semana}T12:00:00Z`)) : weekStart();
+  const data = weeklyReport(req.user.id, wk);
+  res.json({ week: wk, text: reportText(data), done: data.done.length, open: data.open.length });
+});
 r.patch('/afazeres/:id', (req, res) => {
   if (req.body?.done !== undefined) setWeeklyDone(req.user.id, req.params.id, !!req.body.done);
   if (['text', 'day', 'priority', 'amount', 'note'].some((k) => req.body?.[k] !== undefined)) editWeekly(req.user.id, req.params.id, req.body);

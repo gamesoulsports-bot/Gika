@@ -11,7 +11,7 @@ const local = (s) => {
 };
 const STATUS = { ok: ['Concluída', 'ok'], parcial: ['Concluída com avisos', 'warn'], erro: ['Erro', 'danger'], rodando: ['Rodando…', 'brand'] };
 const ITEM = { respondido: ['✅ Respondeu', 'ok'], enviado: ['⏳ Aguardando resposta', 'warn'], manual: ['📲 Para enviar', 'brand'], erro: ['⚠️ Erro no envio', 'danger'] };
-const NAMES = { resumo_manha: 'Resumo da manhã', lembretes: 'Lembretes', checkin_mensal: 'Check-in mensal', onboarding_gfit: 'Onboarding GFIT' };
+const NAMES = { resumo_manha: 'Resumo da manhã', lembretes: 'Lembretes', checkin_mensal: 'Check-in mensal', relatorio_semanal: 'Relatório da semana', onboarding_gfit: 'Onboarding GFIT' };
 
 export default function Automations() {
   const state = useLoad(() => api('/automacoes'), []);
@@ -129,6 +129,19 @@ function AutoCard({ it, channels, onSaved }) {
             <Check v={o.email} on={(v) => set('email', v)} label="Mandar também para o meu e-mail" warn={o.email && !channels.email ? 'e-mail não conectado' : null} />
             <Check v={o.whatsapp} on={(v) => set('whatsapp', v)} label="Mandar também para o meu WhatsApp" warn={o.whatsapp && !channels.whatsapp ? 'WhatsApp não conectado' : null} />
             {o.whatsapp && <label className="auto-row">Meu WhatsApp <input value={o.owner_phone || ''} onChange={(e) => set('owner_phone', e.target.value)} placeholder="(11) 99999-9999" /></label>}
+          </>
+        )}
+        {it.key === 'relatorio_semanal' && (
+          <>
+            <label className="auto-row">Dia
+              <select value={o.day} onChange={(e) => set('day', e.target.value)}>
+                <option value="sex">Toda sexta</option>
+                <option value="sab">Todo sábado</option>
+                <option value="dom">Todo domingo</option>
+              </select>
+            </label>
+            <Check v={o.use_ai} on={(v) => set('use_ai', v)} label="Escrito pela Sol com a IA (quando ligada; sem IA sai em lista)" warn={o.use_ai && !channels.ai ? 'IA desligada: vai em lista' : null} />
+            <Check v={o.email} on={(v) => set('email', v)} label="Mandar também para o meu e-mail" warn={o.email && !channels.email ? 'e-mail não conectado' : null} />
           </>
         )}
         {it.key === 'lembretes' && (

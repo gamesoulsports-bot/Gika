@@ -36,6 +36,8 @@ export default function WeeklyTodos() {
   const [amount, setAmount] = useState('');
   const [note, setNote] = useState('');
   const [closed, setClosed] = useState({});
+  const [report, setReport] = useState(null);
+  const openReport = () => api('/agentes/afazeres/relatorio').then(setReport).catch((e) => toast(e.message, 'error'));
 
   const call = async (fn) => {
     try {
@@ -73,7 +75,21 @@ export default function WeeklyTodos() {
       <div className="wk-head">
         <div><strong>Afazeres da semana</strong> <span className="muted small">desde seg {brd(data.week)}</span></div>
         <span className="muted small">{open.length} pra fazer · {done.length} feito{done.length === 1 ? '' : 's'}</span>
+        <button type="button" className="btn sm wk-report-btn" onClick={openReport}>📊 Relatório da semana</button>
       </div>
+      {report && (
+        <div className="wk-report" role="dialog" aria-label="Relatório da semana">
+          <div className="wk-report-head">
+            <strong>📊 Relatório até agora</strong>
+            <span>
+              <button type="button" className="btn sm ghost" onClick={() => { navigator.clipboard?.writeText(report.text); toast('Relatório copiado'); }}>📋 Copiar</button>
+              <button type="button" className="btn sm ghost" onClick={() => setReport(null)} aria-label="Fechar relatório">✕</button>
+            </span>
+          </div>
+          <pre className="wk-report-text">{report.text}</pre>
+          <div className="muted small">Toda sexta às 18h o relatório completo chega sozinho no sino 🔔 e na conversa com a Sol. Dá para mudar o dia em Automações.</div>
+        </div>
+      )}
       <form className="wk-add" onSubmit={add}>
         <div className="wk-add-row">
           <input value={text} onChange={(e) => setText(e.target.value)} placeholder={group === 'contas' ? 'Conta (ex.: Fies)' : 'Ex.: ligar pra Vivo, ir ao banco…'} aria-label="Novo afazer" maxLength={200} />

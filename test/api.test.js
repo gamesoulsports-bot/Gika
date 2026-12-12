@@ -1088,7 +1088,7 @@ test('Automações: check-in mensal pelo WhatsApp, aviso de resposta, lembretes,
   // Só administradores.
   const list = await admin('GET', '/automacoes');
   assert.equal(list.status, 200);
-  assert.deepEqual(list.body.items.map((i) => i.key), ['resumo_manha', 'lembretes', 'checkin_mensal', 'onboarding_gfit']);
+  assert.deepEqual(list.body.items.map((i) => i.key), ['resumo_manha', 'lembretes', 'checkin_mensal', 'relatorio_semanal', 'onboarding_gfit']);
   assert.equal(list.body.channels.whatsapp, true);
 
   // Configuração validada.
@@ -1175,6 +1175,28 @@ test('Automações: check-in mensal pelo WhatsApp, aviso de resposta, lembretes,
   assert.equal(auto.duePeriod('checkin_mensal', { ...ck, time: '09:00', options: { ...ck.options, day: 'ultimo' }, last_period: null }, '2027-02-28T09:05'), '2027-02');
   assert.equal(auto.duePeriod('checkin_mensal', { ...ck, time: '09:00', options: { ...ck.options, day: 'ultimo' }, last_period: null }, '2027-02-27T09:05'), null);
   assert.equal(auto.duePeriod('checkin_mensal', { ...ck, enabled: false, time: '09:00', last_period: null }, '2027-02-28T09:05'), null);
+
+  // Relatório da semana: sexta às 18h por padrão, uma vez por semana; também pela aba Semana.
+  const rs = auto.getConfig('relatorio_semanal');
+  assert.equal(rs.options.day, 'sex');
+  assert.equal(auto.duePeriod('relatorio_semanal', { ...rs, last_period: null }, '2027-01-08T18:05'), '2027-01-04');
+  assert.equal(auto.duePeriod('relatorio_semanal', { ...rs, last_period: '2027-01-04' }, '2027-01-08T19:00'), null);
+  assert.equal(auto.duePeriod('relatorio_semanal', { ...rs, last_period: null }, '2027-01-07T18:05'), null);
+  assert.equal(auto.duePeriod('relatorio_semanal', { ...rs, options: { ...rs.options, day: 'dom' }, last_period: null }, '2027-01-10T18:05'), '2027-01-04');
+  assert.equal((await admin('PUT', '/automacoes/relatorio_semanal', { options: { day: 'xyz' } })).body.options?.day ?? auto.getConfig('relatorio_semanal').options.day, 'sex');
+  await admin('POST', '/agentes/afazeres', { text: 'Pagar Fies', priority: 'contas', amount: 400 });
+  const fies = (await admin('GET', '/agentes/afazeres')).body.items.find((i) => i.text === 'Pagar Fies');
+  await admin('PATCH', `/agentes/afazeres/${fies.id}`, { done: true });
+  const rep = await admin('GET', '/agentes/afazeres/relatorio');
+  assert.equal(rep.status, 200);
+  assert.match(rep.body.text, /Relatório da semana/);
+  assert.match(rep.body.text, /Pagar Fies \(R\$ 400,00\)/);
+  const rr = await admin('POST', '/automacoes/relatorio_semanal/executar');
+  assert.equal(rr.status, 200);
+  assert.match(rr.body.detail, /Feito/);
+  n = (await admin('GET', '/avisos')).body.items;
+  assert.ok(n.some((x) => x.title.startsWith('📊 Relatório da semana')));
+  await admin('DELETE', `/agentes/afazeres/${fies.id}`);
 
   // Funcionário não mexe nas automações.
   const pro = client();
