@@ -8,7 +8,7 @@ import { AssessmentCompare } from './Assessments.jsx';
 import { ProgressCharts } from './Evolution.jsx';
 import { DocumentsPanel } from './Documents.jsx';
 import { TemplateSender } from './Communication.jsx';
-import { ProtocolsPanel } from './Protocols.jsx';
+import { ProtocolsPanel, ProtocolForm } from './Protocols.jsx';
 import { StudentChecklist } from '../components/StudentChecklist.jsx';
 
 const TABS = [
@@ -174,6 +174,7 @@ function EvolutionSummary({ s }) {
   const [offAv, setOffAv] = useState([]);
   const [ckTable, setCkTable] = useState(true);
   const [tick, setTick] = useState(0);
+  const [editF, setEditF] = useState(null);
   const state = useLoad(() => api(`/reports/evolution/${s.id}/resumo?from=${from}&to=${to}`), [s.id, from, to, tick]);
   const toggleSec = (k) => setSecs((v) => {
     const n = v.includes(k) ? v.filter((x) => x !== k) : [...v, k];
@@ -184,6 +185,9 @@ function EvolutionSummary({ s }) {
   const d = state.data;
   const fisOn = d ? d.fisList.filter((f) => !offFis.includes(f.id)) : [];
   const avOn = d ? d.assessList.filter((a) => !offAv.includes(a.id)) : [];
+  async function editFicha(f) {
+    try { setEditF(await data.get('protocols', f.id)); } catch (e) { toast(e.message, 'error'); }
+  }
   async function delFicha(f) {
     if (!confirm(`Apagar a avaliação física de ${br(f.date)}? Ela sai da ficha do aluno.`)) return;
     try { await data.remove('protocols', f.id); toast('Avaliação apagada.'); setTick((t) => t + 1); } catch (e) { toast(e.message, 'error'); }
@@ -214,12 +218,14 @@ function EvolutionSummary({ s }) {
   const url = `/api/reports/evolution/${s.id}?${params.toString()}`;
   const nothing = d && !EV_SECTIONS.some(([k]) => secs.includes(k) && has[k]);
   const canDel = can(user, 'avaliacoes', 'excluir');
+  const canEd = can(user, 'avaliacoes', 'editar');
   const sub = (k) => {
     if (!secs.includes(k) || !d) return null;
     if (k === 'testes' && d.fisList.length) return (
       <div className="ev-items">{d.fisList.map((f, i) => (
         <div key={f.id} className="row" style={{ gap: 6 }}>
           <label><input type="checkbox" checked={!offFis.includes(f.id)} onChange={() => flip(setOffFis)(f.id)} /> Ficha de {br(f.date)}{i === 0 ? ' (1ª)' : ''}</label>
+          {canEd && <button className="linkish small" title="Editar as respostas desta avaliação física" onClick={() => editFicha(f)}>✎ editar</button>}
           {canDel && <button className="linkish small" style={{ color: 'var(--danger)' }} title="Apagar esta avaliação física" onClick={() => delFicha(f)}>apagar</button>}
         </div>
       ))}</div>
@@ -288,6 +294,7 @@ function EvolutionSummary({ s }) {
           <textarea rows={3} maxLength={1500} value={next} onChange={(e) => setNext(e.target.value)} placeholder={'Ex.:\nAumentar a carga no agachamento\nTreinar 4x por semana'} />
         </label>
       )}
+      {editF && <ProtocolForm kind={editF.kind} student={s} initial={editF} onClose={() => setEditF(null)} onSaved={() => { setEditF(null); setTick((t) => t + 1); toast('Avaliação atualizada.'); }} />}
       <div className="small muted">Tudo num PDF só. Marque o que quer entregar; partes sem dados ficam de fora sozinhas. Desmarque uma ficha física para tirá-la do PDF (ou use “apagar” para excluí-la de vez). Os textos que você escreve aqui não ficam salvos; só entram no PDF.</div>
     </div>
   );

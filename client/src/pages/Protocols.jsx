@@ -50,7 +50,7 @@ export function Question({ it, a, set }) {
   }
 }
 
-function ProtocolForm({ kind, student, initial, onClose, onSaved }) {
+export function ProtocolForm({ kind, student, initial, onClose, onSaved }) {
   const toast = useToast();
   const def = PROTOCOLS[kind];
   const [date, setDate] = useState(initial?.date || todayStr());
@@ -77,7 +77,7 @@ function ProtocolForm({ kind, student, initial, onClose, onSaved }) {
     }
   }
   return (
-    <Modal wide title={`${def.title} — ${student.full_name}`} onClose={onClose}
+    <Modal wide title={`${initial?.id ? `Editar ${def.short || def.title} de ${br(initial.date)}` : def.title} — ${student.full_name}`} onClose={onClose}
       footer={<><button className="btn" onClick={onClose}>Cancelar</button><button className="btn primary" disabled={busy} onClick={save}>{busy ? 'Salvando…' : 'Salvar'}</button></>}>
       <div className="stack" style={{ gap: 14 }}>
         <div className="row" style={{ gap: 10, alignItems: 'center' }}>
