@@ -24,12 +24,12 @@ export const ROOMS = [
   ['financeiro', 'Financeiro', '💰', ['financeiro', 'financeiro_grupo']],
   ['marketing', 'Marketing', '📣', ['marketing']],
   ['comercial', 'Comercial', '🤝', ['comercial', 'relacionamento']],
-  ['operacional', 'Operacional', '⚙️', ['avaliacoes', 'treinos', 'consultoria', 'processos']],
+  ['operacional', 'Operacional', '⚙️', ['avaliacoes', 'treinos', 'consultoria']],
   ['gfit', 'GFIT Trainer', '📱', ['gfit']],
   ['gamesoul', 'Game Soul Sports', '🛒', ['gamesoul']],
 ];
 export const roomOf = (key) => ROOMS.find((r) => r[3].includes(key));
-export const NAMES = { agenda: 'Sol', ceo: 'Cora', financeiro: 'Léo', financeiro_grupo: 'Nina', marketing: 'Mel', comercial: 'Bia', relacionamento: 'Rafa', avaliacoes: 'Ana', treinos: 'Téo', consultoria: 'Clara', processos: 'Davi', gfit: 'Gui', gamesoul: 'Duda' };
+export const NAMES = { agenda: 'Sol', ceo: 'Cora', financeiro: 'Léo', financeiro_grupo: 'Nina', marketing: 'Mel', comercial: 'Bia', relacionamento: 'Rafa', avaliacoes: 'Ana', treinos: 'Téo', consultoria: 'Clara', gfit: 'Gui', gamesoul: 'Duda' };
 /** Quem trabalha na sala de cada agente de IA (ex.: "Bia e Rafa"). */
 export const roomTeam = (ai) => {
   const n = (ROOMS.find((r) => r[0] === ai)?.[3] || []).map((k) => NAMES[k]);

@@ -350,13 +350,6 @@ r.get('/escritorio-virtual', (req, res, next) => (canAccess(req.user, 'agentes')
         ...todayEvents.map((e) => item(`${hm(e.start_at)} ${e.title}`, e.student_name || 'hoje', '/agenda')),
       ],
     },
-    {
-      key: 'processos', module: 'tarefas', name: 'Davi', role: 'Operações', link: '/tarefas?empresa=gika',
-      items: [
-        // Só as tarefas pendentes (os itens dos checklists diários não entram na fila).
-        ...p.tasks.map((x) => item(x.title, x.due_date ? `prazo ${brd(x.due_date)}` : 'sem prazo', '/tarefas', Boolean(x.due_date && x.due_date < t))),
-      ],
-    },
     // ---- Agentes do grupo inteiro ----
     {
       key: 'ceo', module: 'estrategia', name: 'Cora', role: 'CEO 360', link: '/estrategia',

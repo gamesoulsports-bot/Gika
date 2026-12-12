@@ -56,6 +56,4 @@ export const CHARS = [
     look: { skin: '#c68a62', hair: '#2a2a2a', shirt: '#c2543a', pants: '#1f2937' } },
   { key: 'clara', name: 'Clara', sector: 'operacoes', role: 'Consultora online', specialty: 'Check-ins e acompanhamento', ai: 'operacional', queue: 'consultoria', link: '/consultoria',
     look: { skin: '#f3d0b5', hair: '#d9a441', shirt: '#7a4fa0', pants: '#2b2f3a', long: true } },
-  { key: 'davi', name: 'Davi', sector: 'operacoes', role: 'Analista de processos', specialty: 'Processos, checklists e tarefas', ai: 'operacional', queue: 'processos', link: '/processos',
-    look: { skin: '#ecc19c', hair: '#5a5a5a', shirt: '#3d6e9c', pants: '#2b2f3a', glasses: true } },
 ];
