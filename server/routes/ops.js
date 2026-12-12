@@ -339,8 +339,8 @@ r.get('/escritorio-virtual', (req, res, next) => (canAccess(req.user, 'agentes')
     },
     {
       key: 'treinos', module: 'treinamentos', name: 'Téo', role: 'Treinos', link: '/treinamentos',
+      // Só o que está no Kanban de treinos: em montagem, em revisão, vencidos ou perto de vencer.
       items: [
-        ...p.studentsWithoutPlan.map((s) => item(`Montar treino de ${s.full_name}`, 'sem programa de treino', '/treinamentos', true)),
         ...p.plansToUpdate.map((x) => item(`${['entregue', 'vencido'].includes(x.status) ? 'Atualizar' : 'Finalizar'} treino de ${x.full_name}`, x.due ? `vence ${brd(x.due)}` : 'em montagem', `/treinamentos?plan=${x.id}`, x.expired)),
       ],
     },
