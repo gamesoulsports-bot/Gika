@@ -359,6 +359,7 @@ export const ENTITIES = {
       { name: 'specific_tests', label: 'Testes específicos da modalidade', type: 'textarea' },
       { name: 'metrics', label: 'Medições', type: 'metrics' },
       { name: 'notes', label: 'Observações técnicas', type: 'textarea' },
+      { name: 'file_link', label: 'Arquivo da avaliação (link do Drive, PDF ou Word)', type: 'url' },
       { name: 'next_reassessment', label: 'Próxima reavaliação', type: 'date', list: true },
     ],
   },

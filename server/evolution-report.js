@@ -67,7 +67,7 @@ export function evolutionData(studentId, from, to, opts = {}) {
   const compare = cmpA.length > 1 ? { dates: cmpA.map((a) => a.date), rows: [...cmpRows.values()] } : null;
   const conclusions = assessments.map((a) => ({
     date: a.date, type: a.type,
-    items: [['Objetivos', a.goals], ['Limitações funcionais', a.functional_limitations], ['Mobilidade', a.mobility], ['Estabilidade', a.stability], ['Força', a.strength], ['Controle motor', a.motor_control], ['Testes específicos', a.specific_tests], ['Conclusão / observações', a.notes]]
+    items: [['Objetivos', a.goals], ['Limitações funcionais', a.functional_limitations], ['Mobilidade', a.mobility], ['Estabilidade', a.stability], ['Força', a.strength], ['Controle motor', a.motor_control], ['Testes específicos', a.specific_tests], ['Conclusão / observações', a.notes], ['Arquivo da avaliação', a.file_link]]
       .filter(([, v]) => v && String(v).trim()),
   })).filter((c) => c.items.length);
 

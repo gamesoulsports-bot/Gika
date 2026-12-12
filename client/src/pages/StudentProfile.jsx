@@ -6,7 +6,7 @@ import { Badge, EntityForm, EntityTable, Loading, Modal, PageHead, Tabs, useLoad
 import { useAuth, can } from '../auth.js';
 import { AssessmentCompare } from './Assessments.jsx';
 import { ProgressCharts } from './Evolution.jsx';
-import { DocumentsPanel } from './Documents.jsx';
+import { DocumentsPanel, Viewer } from './Documents.jsx';
 import { TemplateSender } from './Communication.jsx';
 import { ProtocolsPanel, ProtocolForm } from './Protocols.jsx';
 import { StudentChecklist } from '../components/StudentChecklist.jsx';
@@ -126,11 +126,33 @@ function PersonalData({ s, reload }) {
 }
 
 function Assessments({ s }) {
+  const [attach, setAttach] = useState(false);
+  const [viewDoc, setViewDoc] = useState(null);
+  const toastA = useToast();
+  async function openDoc(link) {
+    const id = Number(link.match(/\/api\/documents\/(\d+)\//)[1]);
+    try {
+      const docs = await api(`/documents?student_id=${s.id}`);
+      const d = (docs.rows || docs).find((x) => x.id === id);
+      if (!d) throw new Error('Arquivo não encontrado (pode ter sido apagado em Documentos).');
+      setViewDoc(d);
+    } catch (e) { toastA(e.message, 'error'); }
+  }
   const [rk, setRk] = useState(0);
   return (
     <div className="stack">
       <EntityTable entity="assessments" params={{ student_id: s.id }} reloadKey={rk} createLabel="Nova avaliação"
-        rowActions={(r) => <a className="btn sm ghost" href={`/api/reports/assessment/${r.id}`} target="_blank" rel="noreferrer">PDF</a>} />
+        toolbar={<button className="btn" onClick={() => setAttach(true)} title="Anexar a avaliação pronta, sem digitar os resultados">📎 Anexar avaliação</button>}
+        rowActions={(r) => (
+          <>
+            {r.file_link && (/\/api\/documents\/\d+\/file/.test(r.file_link)
+              ? <button className="btn sm ghost" title="Abrir o arquivo da avaliação" onClick={(e) => { e.stopPropagation(); openDoc(r.file_link); }}>📎 Arquivo</button>
+              : <a className="btn sm ghost" href={r.file_link} target="_blank" rel="noreferrer" title="Abrir o arquivo da avaliação" onClick={(e) => e.stopPropagation()}>📎 Arquivo</a>)}
+            <a className="btn sm ghost" href={`/api/reports/assessment/${r.id}`} target="_blank" rel="noreferrer">PDF</a>
+          </>
+        )} />
+      {viewDoc && <Viewer doc={viewDoc} onClose={() => setViewDoc(null)} />}
+      {attach && <AttachAssessment s={s} onClose={() => setAttach(false)} onSaved={() => { setAttach(false); setRk((x) => x + 1); }} />}
       <AssessmentCompare studentId={s.id} key={rk} />
       <button className="btn sm" style={{ alignSelf: 'flex-start' }} onClick={() => setRk((x) => x + 1)}>Atualizar comparação</button>
     </div>
@@ -149,6 +171,63 @@ const EV_SECTIONS = [
   ['objetivos', 'Próximos objetivos'],
 ];
 const EV_ALL = EV_SECTIONS.map(([k]) => k);
+
+/** Anexar uma avaliação pronta (PDF/Word ou link do Drive) sem digitar os resultados um por um. */
+function AttachAssessment({ s, onClose, onSaved }) {
+  const toast = useToast();
+  const [date, setDate] = useState(todayStr());
+  const [type, setType] = useState('inicial');
+  const [mode, setMode] = useState('arquivo');
+  const [file, setFile] = useState(null);
+  const [link, setLink] = useState('');
+  const [notes, setNotes] = useState('');
+  const [busy, setBusy] = useState(false);
+  async function save() {
+    setBusy(true);
+    try {
+      let fileLink = link.trim();
+      if (mode === 'arquivo') {
+        if (!file) throw new Error('Escolha o arquivo da avaliação (PDF ou Word).');
+        const fd = new FormData();
+        fd.append('file', file);
+        fd.append('title', `${type === 'inicial' ? 'Avaliação inicial' : 'Reavaliação'} ${br(date)} — ${s.full_name}`);
+        fd.append('category', 'avaliacao');
+        fd.append('student_id', String(s.id));
+        fd.append('visibility', 'equipe');
+        const j = await api('/documents', { method: 'POST', form: fd });
+        fileLink = `${window.location.origin}/api/documents/${j.id}/file?inline=1`;
+      } else if (!/^https?:\/\//i.test(fileLink)) throw new Error('Cole o link do Drive (começa com https://).');
+      await data.create('assessments', { student_id: s.id, date, type, status: 'realizada', file_link: fileLink, notes: notes || null });
+      toast('Avaliação anexada.');
+      onSaved();
+    } catch (e) { toast(e.message, 'error'); } finally { setBusy(false); }
+  }
+  return (
+    <Modal title={`Anexar avaliação — ${s.full_name}`} onClose={onClose}
+      footer={<><button className="btn" onClick={onClose}>Cancelar</button><button className="btn primary" disabled={busy} onClick={save}>{busy ? 'Salvando…' : 'Salvar avaliação'}</button></>}>
+      <div className="stack" style={{ gap: 12 }}>
+        <div className="small muted">Anexe a avaliação que já está pronta. Ela entra na lista de avaliações do aluno e no relatório de evolução, sem precisar digitar os resultados.</div>
+        <div className="row" style={{ gap: 10, flexWrap: 'wrap' }}>
+          <label className="ev-field">Data <input type="date" value={date} onChange={(e) => setDate(e.target.value)} /></label>
+          <label className="ev-field">Tipo
+            <select value={type} onChange={(e) => setType(e.target.value)}><option value="inicial">Avaliação inicial</option><option value="reavaliacao">Reavaliação</option></select>
+          </label>
+        </div>
+        <div className="seg">
+          <button className={mode === 'arquivo' ? 'on' : ''} onClick={() => setMode('arquivo')}>📄 PDF ou Word</button>
+          <button className={mode === 'drive' ? 'on' : ''} onClick={() => setMode('drive')}>🔗 Link do Drive</button>
+        </div>
+        {mode === 'arquivo'
+          ? <input type="file" accept=".pdf,.doc,.docx,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document" onChange={(e) => setFile(e.target.files?.[0] || null)} />
+          : <input placeholder="https://drive.google.com/…" value={link} onChange={(e) => setLink(e.target.value)} />}
+        {mode === 'drive' && <div className="small muted">No Drive, deixe o arquivo como “Qualquer pessoa com o link pode ver” (ou compartilhado com você) para abrir pelo sistema.</div>}
+        <label className="ev-field">Conclusão / observações (opcional, entra no relatório de evolução)
+          <textarea rows={3} value={notes} onChange={(e) => setNotes(e.target.value)} />
+        </label>
+      </div>
+    </Modal>
+  );
+}
 
 function EvolutionSummary({ s }) {
   const toast = useToast();

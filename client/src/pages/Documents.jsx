@@ -69,7 +69,7 @@ h1,h2,h3{line-height:1.25;margin:1.2em 0 .5em}table{border-collapse:collapse;wid
 img{max-width:100%;height:auto}p{margin:.5em 0}a{color:#7a5d00}`;
 
 /** Abre o documento dentro do sistema (PDF, imagem, texto ou vídeo). */
-function Viewer({ doc, onClose }) {
+export function Viewer({ doc, onClose }) {
   const src = `/api/documents/${doc.id}/file?inline=1`;
   const m = doc.mime || '';
   const docx = isDocx(doc);
