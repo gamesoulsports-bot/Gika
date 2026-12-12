@@ -11,7 +11,7 @@ const local = (s) => {
 };
 const STATUS = { ok: ['Concluída', 'ok'], parcial: ['Concluída com avisos', 'warn'], erro: ['Erro', 'danger'], rodando: ['Rodando…', 'brand'] };
 const ITEM = { respondido: ['✅ Respondeu', 'ok'], enviado: ['⏳ Aguardando resposta', 'warn'], manual: ['📲 Para enviar', 'brand'], erro: ['⚠️ Erro no envio', 'danger'] };
-const NAMES = { resumo_manha: 'Resumo da manhã', lembretes: 'Lembretes', checkin_mensal: 'Check-in mensal' };
+const NAMES = { resumo_manha: 'Resumo da manhã', lembretes: 'Lembretes', checkin_mensal: 'Check-in mensal', onboarding_gfit: 'Onboarding GFIT' };
 
 export default function Automations() {
   const state = useLoad(() => api('/automacoes'), []);
@@ -156,6 +156,15 @@ function AutoCard({ it, channels, onSaved }) {
               <pre>Oi, {'{{1}}'}! 💪 Chegou a hora do check-in do mês. Responda por este link, leva uns 2 minutinhos: {'{{2}}'}  Obrigada! — Gika</pre>
               <p>Quando for aprovado, escreva o nome dele aqui e salve. O {'{{1}}'} vira o primeiro nome do aluno e o {'{{2}}'} o link dele.</p>
             </details>
+          </>
+        )}
+        {it.key === 'onboarding_gfit' && (
+          <>
+            <label className="auto-row">Link do painel / app <input value={o.link_painel || ''} onChange={(e) => set('link_painel', e.target.value)} placeholder="https://…" /></label>
+            <label className="auto-row">Link do tutorial <input value={o.link_tutorial || ''} onChange={(e) => set('link_tutorial', e.target.value)} placeholder="https://… (opcional)" /></label>
+            <label className="auto-row">Link do suporte <input value={o.link_suporte || ''} onChange={(e) => set('link_suporte', e.target.value)} placeholder="https://wa.me/… ou página de ajuda" /></label>
+            <label className="auto-row">Cupom Game Soul (20%) <input value={o.cupom_gamesoul || ''} onChange={(e) => set('cupom_gamesoul', e.target.value.toUpperCase())} placeholder="Ex.: GFIT20" /></label>
+            <p className="small muted" style={{ margin: '4px 0 0' }}>Vale para os treinadores cadastrados em <b>Assinantes GFIT</b> (com e-mail, em teste ou ativos) nos últimos 10 dias. Precisa do e-mail conectado. Os alunos ficam no app da GFIT: os e-mails deles servem de modelo para a equipe do app.</p>
           </>
         )}
       </div>

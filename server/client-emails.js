@@ -42,28 +42,51 @@ export const CLIENT_EMAILS = {
       `Oi, {{nome}}!\n\nSeu plano vai até {{data_fim_contrato}}. Que orgulho ver o quanto você evoluiu até aqui!\n\nPara a gente não perder o ritmo, já podemos combinar o próximo ciclo e as novas metas.\n\nMe chama no WhatsApp para renovar: {{link_whatsapp}}\n\n${GK}`],
   ],
   gfit: [
-    ['Boas-vindas', 'Logo após o cadastro', 'Dar as boas-vindas e apresentar a GFIT', 'Bem-vindo(a) à GFIT Trainer, {{nome}}!',
-      `Oi, {{nome}}!\n\nQue bom ter você na GFIT Trainer. Aqui você organiza seus alunos, treinos, avaliações e check-ins em um só lugar e ganha tempo para o que importa: treinar pessoas.\n\nAcesse o seu painel: {{link_painel}}\n\n${GF}`],
-    ['Conta e acesso', 'Logo após o cadastro', 'Confirmar o e-mail e mostrar o painel', 'Confirme seu e-mail e acesse o painel',
-      `Oi, {{nome}}!\n\nSua conta está criada. Confirme seu e-mail para receber os avisos da sua conta e dos seus alunos:\n\nConfirmar e-mail: {{link_confirmacao}}\n\nNo seu painel ({{link_painel}}) você pode:\n• Cadastrar alunos e montar treinos.\n• Enviar avaliações e check-ins.\n• Acompanhar a evolução de cada aluno.\n\nEsqueceu a senha? Use "Esqueci minha senha" na tela de login.\n\n${GF}`],
-    ['Primeiros passos', '1 dia após o cadastro', 'Cadastrar o primeiro aluno e montar o primeiro treino', 'Seu primeiro aluno em 5 minutos',
-      `Oi, {{nome}}!\n\nVamos colocar a GFIT para trabalhar por você? Em poucos minutos dá para:\n1. Cadastrar o seu primeiro aluno.\n2. Montar o treino dele a partir de um modelo.\n3. Enviar o acesso para ele pelo WhatsApp.\n\nVeja o passo a passo: {{link_tutorial}}\n\n${GF}`],
-    ['Assinatura ativa', 'Quando o pagamento é aprovado', 'Confirmar o plano e a próxima cobrança', 'Assinatura confirmada: plano {{plano}}',
-      `Oi, {{nome}}!\n\nSeu pagamento foi aprovado e a sua assinatura está ativa.\n• Plano: {{plano}}\n• Valor: {{valor}}\n• Próxima cobrança: {{proxima_cobranca}}\n\nObrigado por confiar na GFIT!\n\n${GF}`],
-    ['Dicas da primeira semana', '7 dias após o cadastro', 'Mostrar recursos que fazem o treinador ficar', '3 recursos que vão economizar seu tempo',
-      `Oi, {{nome}}!\n\nJá faz uma semana que você está com a gente. Separamos 3 recursos que os treinadores mais usam:\n• Check-in automático: o aluno responde sozinho e você só analisa.\n• Modelos de treino: monte uma vez e reaproveite.\n• Avaliações com histórico: a evolução do aluno em gráficos.\n\nVeja como usar: {{link_tutorial}}\n\n${GF}`],
-    ['Pagamento pendente', 'Quando a cobrança não passa', 'Evitar o cancelamento da assinatura', 'Não conseguimos processar o seu pagamento',
-      `Oi, {{nome}}!\n\nTentamos cobrar a sua assinatura do plano {{plano}}, mas o pagamento não foi aprovado.\n\nPara não perder o acesso, atualize a forma de pagamento aqui:\n{{link_pagamento}}\n\nSe precisar de ajuda, é só responder este e-mail.\n\n${GF}`],
-    ['Avaliação e indicação', '30 dias após o cadastro', 'Pedir avaliação e trazer novos treinadores', '{{nome}}, como está sendo a GFIT?',
-      `Oi, {{nome}}!\n\nJá faz um mês que você usa a GFIT Trainer. Sua opinião ajuda a gente a melhorar:\n\nAvaliar a GFIT: {{link_avaliacao}}\n\nConhece outro treinador que ia gostar? Indique com o seu cupom e os dois ganham desconto: {{cupom_indicacao}}\n\n${GF}`],
+    // [para quem, fase, dia, quando, objetivo, assunto, texto]
+    ['treinador', 'Boas-vindas', 0, 'Imediato, logo após o cadastro', 'Dar as boas-vindas e mostrar o caminho', 'Bem-vindo(a) à GFIT Trainer, {{nome}}! 🎉',
+      `Oi, {{nome}}!\n\nQue bom ter você com a gente! A GFIT Trainer foi feita para você organizar seus alunos e treinos num lugar só e ganhar tempo para o que importa: treinar pessoas.\n\nNos próximos dias vou te mandar alguns e-mails curtos para você sair usando a GFIT de verdade, sem complicação.\n\nSeu painel: {{link_painel}}\n\n${GF}`],
+    ['treinador', 'Configure sua conta', 0, 'No mesmo dia', 'Configurar o perfil profissional', 'Primeiro passo: deixe seu perfil profissional pronto',
+      `Oi, {{nome}}!\n\nAntes de convidar seus alunos, reserve 5 minutos para configurar o seu perfil profissional: foto, CREF, especialidades e uma apresentação curta. É isso que o aluno vê quando recebe o seu convite.\n\nConfigurar agora: {{link_painel}}\n\n${GF}`],
+    ['treinador', 'Aprenda a usar a GFIT', 2, '2º dia', 'Cadastrar/convidar alunos e criar e publicar treinos', 'Seu primeiro aluno e seu primeiro treino em 10 minutos',
+      `Oi, {{nome}}!\n\nHoje é dia de colocar a GFIT para trabalhar por você:\n1. Cadastre ou convide seu primeiro aluno (ele recebe o link no e-mail ou WhatsApp).\n2. Crie o treino dele com os exercícios da biblioteca.\n3. Publique: o aluno já vê o treino com os vídeos no app.\n\nPasso a passo: {{link_tutorial}}\n\n${GF}`],
+    ['treinador', 'Seu 1º resultado', 3, '3º dia', 'Organizar a rotina na GFIT e acompanhar o aluno', 'Seu 1º resultado: acompanhe o treino do seu aluno',
+      `Oi, {{nome}}!\n\nCom o treino publicado, você acompanha tudo pela ficha do aluno: treinos feitos, cargas registradas e feedbacks. Aproveite para organizar sua rotina na GFIT: modelos de treino prontos para reaproveitar e os alunos separados por fase.\n\nVer meus alunos: {{link_painel}}\n\n${GF}`],
+    ['treinador', 'Precisa de ajuda? + presente', 5, '5º dia', 'Oferecer suporte e o presente da Game Soul', 'Precisa de ajuda? E um presente pra você 🎁',
+      `Oi, {{nome}}!\n\nComo estão sendo seus primeiros dias na GFIT? Se travou em alguma coisa, é só responder este e-mail ou chamar o suporte: {{link_suporte}}\n\nE para comemorar sua chegada: 20% de desconto na sua 1ª compra na Game Soul Sports com o cupom {{cupom_gamesoul}}.\n\n${GF}`],
+    ['aluno', 'Boas-vindas', 0, 'Imediato, logo após aceitar o convite', 'Dar as boas-vindas ao aluno', 'Bem-vindo(a) à GFIT, {{nome}}! 💪',
+      `Oi, {{nome}}!\n\nSeu treinador, {{nome_treinador}}, te convidou para a GFIT Trainer. É aqui que você vai encontrar seus treinos, os vídeos dos exercícios e as orientações dele.\n\nNos próximos dias te mando umas dicas rápidas para você aproveitar tudo.\n\n${GF}`],
+    ['aluno', 'Acesse sua conta', 0, 'No mesmo dia', 'Acessar a conta no app', 'Acesse sua conta no app GFIT',
+      `Oi, {{nome}}!\n\nBaixe o app GFIT Trainer e entre com o mesmo e-mail do convite. Se esquecer a senha, é só tocar em "Esqueci minha senha" na tela de login.\n\nBaixar o app: {{link_app}}\n\n${GF}`],
+    ['aluno', 'Encontre seu treino', 2, '2º dia', 'Localizar o treino e assistir aos vídeos', 'Seu treino já está te esperando',
+      `Oi, {{nome}}!\n\nNa tela inicial do app, toque em "Meus treinos": lá está o treino que o {{nome_treinador}} preparou para você. Antes de cada exercício, toque nele para assistir ao vídeo de execução.\n\nAbrir o app: {{link_app}}\n\n${GF}`],
+    ['aluno', 'Seu 1º resultado', 3, '3º dia', 'Consultar as orientações e registrar o treino', 'Seu 1º resultado: registre seu treino',
+      `Oi, {{nome}}!\n\nLeia as orientações do seu treinador em cada exercício (carga, descanso, cadência) e, ao terminar, marque o treino como concluído e registre as cargas. Assim ele acompanha sua evolução de perto.\n\n${GF}`],
+    ['aluno', 'Precisa de ajuda? + presente', 5, '5º dia', 'Oferecer suporte e o presente da Game Soul', 'Precisa de ajuda? E um presente pra você 🎁',
+      `Oi, {{nome}}!\n\nSe tiver qualquer dúvida no app, fale com o suporte: {{link_suporte}}. Dúvidas sobre o treino, fale direto com o {{nome_treinador}}.\n\nE um presente de boas-vindas: 20% de desconto na sua 1ª compra na Game Soul Sports com o cupom {{cupom_gamesoul}}.\n\n${GF}`],
   ],
 };
 
 /** Grava a régua das empresas que ainda não têm nenhum e-mail cadastrado. */
 export function seedClientEmails() {
   const ins = db.prepare('INSERT INTO client_emails (business, step, phase, trigger_when, goal, subject, body, active) VALUES (?, ?, ?, ?, ?, ?, ?, 1)');
+  const insG = db.prepare("INSERT INTO client_emails (business, audience, step, day_offset, phase, trigger_when, goal, subject, body, active) VALUES ('gfit', ?, ?, ?, ?, ?, ?, ?, ?, 1)");
+  const insGfit = ([aud, phase, day, trigger, goal, subject, body], i) => insG.run(aud, (i % 5) + 1, day, phase, trigger, goal, subject, body);
   for (const [biz, list] of Object.entries(CLIENT_EMAILS)) {
     if (db.prepare('SELECT 1 FROM client_emails WHERE business = ?').get(biz)) continue;
-    list.forEach(([phase, trigger, goal, subject, body], i) => ins.run(biz, i + 1, phase, trigger, goal, subject, body));
+    list.forEach((row, i) => {
+      if (row.length === 7) insGfit(row, i);
+      else { const [phase, trigger, goal, subject, body] = row; ins.run(biz, i + 1, phase, trigger, goal, subject, body); }
+    });
   }
+}
+
+// Régua da GFIT trocada pela automação do onboarding (folha de dez/2026). Só troca se os e-mails antigos não foram mexidos.
+const OLD_GFIT_SUBJECTS = ['Bem-vindo(a) à GFIT Trainer, {{nome}}!', 'Confirme seu e-mail e acesse o painel', 'Seu primeiro aluno em 5 minutos', 'Assinatura confirmada: plano {{plano}}', '3 recursos que vão economizar seu tempo', 'Não conseguimos processar o seu pagamento', '{{nome}}, como está sendo a GFIT?'];
+export function upgradeGfitEmails() {
+  const rows = db.prepare("SELECT subject, created_at, updated_at FROM client_emails WHERE business = 'gfit'").all();
+  const untouched = rows.every((r) => OLD_GFIT_SUBJECTS.includes(r.subject) && r.created_at === r.updated_at);
+  if (rows.length && !untouched) return false;
+  db.prepare("DELETE FROM client_emails WHERE business = 'gfit'").run();
+  seedClientEmails();
+  return true;
 }

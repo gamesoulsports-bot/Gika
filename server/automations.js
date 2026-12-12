@@ -33,6 +33,13 @@ export const DEFS = {
     usesAi: false,
     defaults: { enabled: true, time: '09:00', options: { day: 'ultimo', template: '', language: 'pt_BR', fallback_email: true } },
   },
+  onboarding_gfit: {
+    label: 'Onboarding GFIT por e-mail',
+    icon: '📱',
+    about: 'Todo dia, cada treinador novo nos Assinantes GFIT recebe o e-mail do onboarding da vez: boas-vindas e "configure sua conta" no dia do cadastro, "aprenda a usar" no 2º dia, "seu 1º resultado" no 3º e "precisa de ajuda" (com o cupom da Game Soul) no 5º. Os textos ficam em Onboarding GFIT → Onboarding de clientes.',
+    usesAi: false,
+    defaults: { enabled: false, time: '09:00', options: { link_painel: '', link_tutorial: '', link_suporte: '', cupom_gamesoul: '' } },
+  },
 };
 
 // ---------- Configuração ----------
@@ -68,7 +75,10 @@ export function saveConfig(key, body = {}) {
     const d = def.defaults.options[k];
     if (typeof d === 'boolean') options[k] = !!v;
     else if (typeof d === 'number') { const n = Number(v); if (Number.isFinite(n)) options[k] = Math.max(1, Math.min(k === 'minutos_antes' ? 240 : 30, Math.round(n))); }
-    else options[k] = String(v ?? '').trim().slice(0, 120);
+    else options[k] = String(v ?? '').trim().slice(0, k.startsWith('link_') ? 300 : 120);
+  }
+  for (const k of Object.keys(options)) {
+    if (k.startsWith('link_') && options[k] && !/^https?:\/\/\S+$/i.test(options[k])) throw Object.assign(new Error('Os links precisam começar com https://'), { status: 400 });
   }
   if (key === 'checkin_mensal' && options.day !== 'ultimo') {
     const n = Number(options.day);
@@ -276,7 +286,52 @@ async function runCheckin(cfg, { period }) {
 
 // ---------- Execução ----------
 const running = new Set();
-const RUNNERS = { resumo_manha: runResumo, lembretes: runLembretes, checkin_mensal: runCheckin };
+// Onboarding GFIT: e-mails para os treinadores (Assinantes GFIT) que entraram há até 10 dias.
+// Os alunos ficam no app da GFIT, não neste sistema: para eles os textos servem de modelo para a equipe do app.
+export function fillVars(text, vars) {
+  return String(text || '').replace(/\{\{([a-z_]+)\}\}/g, (m, k) => (vars[k] ? vars[k] : m));
+}
+async function runOnboardingGfit(cfg) {
+  const ch = channelStatus();
+  const today = nowLocal().slice(0, 10);
+  const emails = db.prepare("SELECT * FROM client_emails WHERE business = 'gfit' AND active = 1 AND audience IN ('treinador','todos') AND day_offset IS NOT NULL ORDER BY day_offset, step").all();
+  if (!emails.length) return { status: 'ok', summary: 'Nenhum e-mail de treinador ativo na régua da GFIT.' };
+  const since = addDays(today, -10);
+  const customers = db.prepare("SELECT id, name, email, start_date FROM gfit_customers WHERE email IS NOT NULL AND email <> '' AND start_date >= ? AND start_date <= ? AND status IN ('trial','ativo') ORDER BY start_date").all(since, today);
+  if (!ch.email.connected) {
+    const pend = customers.length;
+    if (pend) notify({ kind: 'automacao', title: '📱 Onboarding GFIT esperando o e-mail', body: `${pend} treinador(es) novo(s) esperando os e-mails do onboarding. Conecte o e-mail em Comunicação → Integrações.`, link: '/integracoes', dedupe: `gfit-onb-noemail:${today}` });
+    return { status: 'parcial', summary: pend ? `E-mail não conectado: ${pend} treinador(es) esperando.` : 'E-mail não conectado (nenhum treinador novo agora).' };
+  }
+  const o = cfg.options;
+  const sent = db.prepare('SELECT 1 FROM gfit_onboarding_sent WHERE customer_id = ? AND email_id = ? AND status = ?');
+  const mark = db.prepare(`INSERT INTO gfit_onboarding_sent (customer_id, email_id, status, error) VALUES (?, ?, ?, ?)
+    ON CONFLICT(customer_id, email_id) DO UPDATE SET status = excluded.status, error = excluded.error, sent_at = datetime('now')`);
+  let ok = 0;
+  let fail = 0;
+  const lines = [];
+  for (const c of customers) {
+    const days = Math.round((Date.parse(today) - Date.parse(c.start_date)) / 86400000);
+    const vars = { nome: firstName(c.name), link_painel: o.link_painel, link_tutorial: o.link_tutorial || o.link_painel, link_suporte: o.link_suporte, cupom_gamesoul: o.cupom_gamesoul };
+    for (const e of emails) {
+      if (e.day_offset > days || sent.get(c.id, e.id, 'enviado')) continue;
+      try {
+        await sendEmail({ to: c.email, subject: fillVars(e.subject, vars), text: fillVars(e.body, vars), name: c.name });
+        mark.run(c.id, e.id, 'enviado', null);
+        ok++;
+        lines.push(`${c.name}: "${e.phase}" enviado.`);
+      } catch (err) {
+        mark.run(c.id, e.id, 'erro', String(err.message).slice(0, 300));
+        fail++;
+        lines.push(`${c.name}: "${e.phase}" com erro (${err.message}).`);
+      }
+    }
+  }
+  const summary = ok || fail ? `Onboarding GFIT: ${ok} e-mail(s) enviado(s)${fail ? `, ${fail} com erro` : ''}.` : 'Onboarding GFIT: nenhum e-mail para enviar hoje.';
+  return { status: fail ? 'parcial' : 'ok', summary, detail: lines.join('\n') || null };
+}
+
+const RUNNERS = { resumo_manha: runResumo, lembretes: runLembretes, checkin_mensal: runCheckin, onboarding_gfit: runOnboardingGfit };
 
 export async function runAutomation(key, { trigger = 'agenda', period = null } = {}) {
   if (!DEFS[key]) throw Object.assign(new Error('Automação desconhecida.'), { status: 404 });
@@ -322,6 +377,7 @@ export function duePeriod(key, cfg, now = nowLocal()) {
     const month = day.slice(0, 7);
     return Number(day.slice(8, 10)) === target && cfg.last_period !== month ? month : null;
   }
+  if (key === 'onboarding_gfit') return cfg.last_period !== day ? day : null;
   return null;
 }
 
@@ -389,6 +445,7 @@ function nextRun(key, cfg) {
   const now = nowLocal();
   const day = now.slice(0, 10);
   if (key === 'lembretes') return 'a cada 15 minutos (das 6h às 22h)';
+  if (key === 'onboarding_gfit') return `${cfg.last_period === day || now.slice(11, 16) > cfg.time ? brd(addDays(day, 1)) : brd(day)} às ${cfg.time}`;
   if (key === 'resumo_manha') return `${cfg.last_period === day || now.slice(11, 16) > cfg.time ? brd(addDays(day, 1)) : brd(day)} às ${cfg.time}`;
   if (key === 'checkin_mensal') {
     const month = day.slice(0, 7);

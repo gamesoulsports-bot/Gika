@@ -484,6 +484,25 @@ test('Sol: afazeres da semana guardados pelo chat e pela tela, com o que ficou p
   await admin('PUT', '/agentes/key', { key: '' });
 });
 
+test('Onboarding GFIT: régua de treinador e aluno, brindes e automação por e-mail', async () => {
+  const emails = (await admin('GET', '/data/client_emails?business=gfit')).body;
+  assert.equal(emails.filter((e) => e.audience === 'treinador').length, 5);
+  assert.equal(emails.filter((e) => e.audience === 'aluno').length, 5);
+  assert.deepEqual(emails.filter((e) => e.audience === 'treinador').sort((a, b) => a.step - b.step).map((e) => e.day_offset), [0, 0, 2, 3, 5]);
+  const steps = (await admin('GET', '/data/app_onboarding?business=gfit')).body;
+  assert.equal(steps.filter((s) => s.section === 'brinde').length, 3);
+  assert.equal(steps.filter((s) => s.section !== 'brinde').length, 19);
+  const { fillVars } = await import('../server/automations.js');
+  assert.equal(fillVars('Oi, {{nome}}! {{cupom_gamesoul}} {{outro}}', { nome: 'Ana', cupom_gamesoul: 'GFIT20' }), 'Oi, Ana! GFIT20 {{outro}}');
+  assert.equal((await admin('PUT', '/automacoes/onboarding_gfit', { options: { link_painel: 'painel' } })).status, 400);
+  assert.equal((await admin('PUT', '/automacoes/onboarding_gfit', { options: { link_painel: 'https://app.gfit.com', cupom_gamesoul: 'GFIT20' } })).status, 200);
+  // Sem e-mail conectado, nada sai e a automação avisa.
+  await admin('POST', '/data/gfit_customers', { name: 'Treinador Novo', email: 'novo@example.com', status: 'trial' });
+  const run = await admin('POST', '/automacoes/onboarding_gfit/executar');
+  assert.equal(run.status, 200);
+  assert.match(run.body.summary, /E-mail não conectado: 1 treinador/);
+});
+
 test('Check-in: aluno usa o mesmo link várias vezes e cada envio vira check-in', async () => {
   const st = (await admin('POST', '/data/students', { full_name: 'Aluna Checkin', status: 'ativo', category: 'presencial' })).body;
   const link = await admin('POST', '/protocol-links', { student_id: st.id, kind: 'checkin' });
@@ -1048,7 +1067,7 @@ test('Automações: check-in mensal pelo WhatsApp, aviso de resposta, lembretes,
   // Só administradores.
   const list = await admin('GET', '/automacoes');
   assert.equal(list.status, 200);
-  assert.deepEqual(list.body.items.map((i) => i.key), ['resumo_manha', 'lembretes', 'checkin_mensal']);
+  assert.deepEqual(list.body.items.map((i) => i.key), ['resumo_manha', 'lembretes', 'checkin_mensal', 'onboarding_gfit']);
   assert.equal(list.body.channels.whatsapp, true);
 
   // Configuração validada.

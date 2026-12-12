@@ -1,5 +1,5 @@
-import { seedAppOnboarding } from './app-onboarding.js';
-import { seedClientEmails } from './client-emails.js';
+import { seedAppOnboarding, seedBrindes } from './app-onboarding.js';
+import { seedClientEmails, upgradeGfitEmails } from './client-emails.js';
 import { SYSTEM_PAGES } from '../shared/schema.js';
 import { db, getSettings, setSetting } from './db.js';
 import { create, syncAllConsulting } from './crud.js';
@@ -189,6 +189,13 @@ function upgrades() {
     db.transaction(() => {
       seedAppOnboarding();
       setSetting('seed_version', 25);
+    })();
+  }
+  if (version < 26) {
+    db.transaction(() => {
+      seedBrindes();
+      upgradeGfitEmails();
+      setSetting('seed_version', 26);
     })();
   }
 }

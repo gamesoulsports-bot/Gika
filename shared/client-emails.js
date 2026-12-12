@@ -11,8 +11,8 @@ export const CLIENT_EMAIL_INFO = {
     signature: 'Gika — Treinadora',
   },
   gfit: {
-    intro: 'São 7 e-mails, do cadastro do treinador até a indicação. Cada um é disparado por uma mudança na conta ou na assinatura.',
-    variables: ['nome', 'link_painel', 'link_confirmacao', 'link_tutorial', 'plano', 'valor', 'proxima_cobranca', 'link_pagamento', 'link_avaliacao', 'cupom_indicacao'],
+    intro: 'Automação do onboarding: depois do cadastro, o sistema identifica o perfil (treinador ou aluno) e cada um recebe 5 e-mails — imediato, no mesmo dia, no 2º, no 3º e no 5º dia. O 5º leva o presente da Game Soul (20% na 1ª compra).',
+    variables: ['nome', 'link_painel', 'link_app', 'link_tutorial', 'link_suporte', 'nome_treinador', 'cupom_gamesoul'],
     signature: 'Equipe GFIT Trainer',
   },
 };

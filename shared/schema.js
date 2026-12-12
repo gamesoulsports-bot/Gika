@@ -593,7 +593,9 @@ export const ENTITIES = {
     label: 'E-mail do onboarding de clientes', plural: 'Onboarding de clientes (e-mails)', module: 'onboarding', title: 'subject', order: 'step, id',
     fields: [
       BUSINESS('gamesoul'),
+      { name: 'audience', label: 'Para quem', type: 'select', options: [['todos', 'Todos'], ['treinador', 'Treinador'], ['aluno', 'Aluno']], default: 'todos', list: true, filter: true },
       { name: 'step', label: 'Ordem', type: 'number', required: true, list: true },
+      { name: 'day_offset', label: 'Dias depois do cadastro (automação)', type: 'number', min: 0, max: 60 },
       { name: 'phase', label: 'Fase', type: 'text', required: true, list: true },
       { name: 'trigger_when', label: 'Quando disparar', type: 'text', list: true },
       { name: 'goal', label: 'Objetivo', type: 'text', list: true },
@@ -606,7 +608,7 @@ export const ENTITIES = {
     label: 'Passo do onboarding do app', plural: 'Onboarding do app GFIT', module: 'onboarding', title: 'title', order: 'section, step, id',
     fields: [
       BUSINESS('gfit'),
-      { name: 'section', label: 'Etapa', type: 'select', options: [['cadastro', 'Cadastro e acesso'], ['treinador', 'Treinador'], ['aluno', 'Aluno'], ['suporte', 'Suporte']], default: 'treinador', required: true, list: true, filter: true },
+      { name: 'section', label: 'Etapa', type: 'select', options: [['cadastro', 'Cadastro e acesso'], ['treinador', 'Treinador'], ['aluno', 'Aluno'], ['suporte', 'Suporte'], ['brinde', 'Brindes e fidelidade']], default: 'treinador', required: true, list: true, filter: true },
       { name: 'step', label: 'Ordem', type: 'number', required: true, list: true },
       { name: 'title', label: 'Passo', type: 'text', required: true, list: true },
       { name: 'guide', label: 'Como fazer (passo a passo)', type: 'textarea' },

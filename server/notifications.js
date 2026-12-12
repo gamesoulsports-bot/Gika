@@ -10,6 +10,16 @@ export function migrateNotifications() {
     created_at TEXT DEFAULT (datetime('now'))
   )`);
   db.exec('CREATE INDEX IF NOT EXISTS idx_agent_memory_user ON agent_memory(user_id)');
+  // E-mails do onboarding da GFIT já enviados para cada assinante (um por passo).
+  db.exec(`CREATE TABLE IF NOT EXISTS gfit_onboarding_sent (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    customer_id INTEGER NOT NULL REFERENCES gfit_customers(id) ON DELETE CASCADE,
+    email_id INTEGER NOT NULL,
+    status TEXT NOT NULL,
+    error TEXT,
+    sent_at TEXT NOT NULL DEFAULT (datetime('now')),
+    UNIQUE (customer_id, email_id)
+  )`);
   db.exec(`
   CREATE TABLE IF NOT EXISTS notifications (
     id INTEGER PRIMARY KEY AUTOINCREMENT,

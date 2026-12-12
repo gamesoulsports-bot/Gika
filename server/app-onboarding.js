@@ -39,3 +39,14 @@ export function seedAppOnboarding() {
     for (const [section, list] of Object.entries(STEPS)) list.forEach(([title, guide], i) => ins.run(section, i + 1, title, guide));
   })();
 }
+
+const BRINDES = [
+  ['Brinde de 3 meses', 'Treinador que completa 3 meses de assinatura ganha um brinde da Game Soul (ex.: adesivo e copo).\nCombine o envio pelo WhatsApp e registre a entrega.'],
+  ['Brinde de 1 ano', 'Treinador que completa 1 ano de assinatura ganha o kit completo: bolsa, adesivo, copo e camiseta.'],
+  ['Kit de brindes (estoque)', 'Itens do kit: bolsa, adesivo, copo e camisetas. Confira o estoque na Game Soul antes de prometer o envio.'],
+];
+export function seedBrindes() {
+  if (db.prepare("SELECT 1 FROM app_onboarding WHERE business = 'gfit' AND section = 'brinde'").get()) return;
+  const ins = db.prepare("INSERT INTO app_onboarding (business, section, step, title, guide, active) VALUES ('gfit', 'brinde', ?, ?, ?, 1)");
+  BRINDES.forEach(([t, g], i) => ins.run(i + 1, t, g));
+}

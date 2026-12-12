@@ -1,6 +1,7 @@
 // Aba "Onboarding do app" (só GFIT): o caminho de quem começa a usar o app GFIT Trainer,
 // em 4 etapas — Cadastro e acesso, Treinador, Aluno e Suporte. Cada passo tem o "como fazer" para copiar e enviar.
 import { useState } from 'react';
+import { Link } from 'react-router-dom';
 import { data } from '../api.js';
 import { useAuth, can } from '../auth.js';
 import { EntityForm, Loading, useLoad, useToast } from '../components/ui.jsx';
@@ -11,6 +12,56 @@ const SECTIONS = [
   ['aluno', '📱', 'Aluno', 'Do convite até acompanhar os treinos.'],
   ['suporte', '🛟', 'Suporte', 'Quando algo der errado ou surgir dúvida.'],
 ];
+
+const TIMELINE = [['Imediato', 'Boas-vindas'], ['Mesmo dia', 'Configure sua conta'], ['2º dia', 'Aprenda a usar a GFIT'], ['3º dia', 'Seu 1º resultado'], ['5º dia', 'Precisa de ajuda? + 20% Game Soul']];
+const DIFF = [
+  ['Configurar o perfil profissional', 'Acessar a conta'],
+  ['Cadastrar ou convidar alunos', 'Localizar o treino'],
+  ['Criar e publicar treinos', 'Assistir aos vídeos'],
+  ['Organizar sua rotina na GFIT', 'Consultar as orientações'],
+];
+
+// Fluxo da automação do onboarding (folha da dona): cadastro → perfil → fluxo do treinador ou do aluno.
+function AutomationFlow() {
+  return (
+    <div className="card aob-auto">
+      <div className="spread">
+        <div>
+          <h2 style={{ margin: 0 }}>⚙️ Automação do onboarding</h2>
+          <p className="muted small" style={{ margin: '4px 0 0' }}>Depois do cadastro, o perfil é identificado e cada um segue o seu fluxo, com 5 e-mails nos primeiros 5 dias.</p>
+        </div>
+        <div className="row" style={{ gap: 6 }}>
+          <Link className="btn sm" to="/onboarding?empresa=gfit&aba=clientes">✉️ Ver os e-mails</Link>
+          <Link className="btn sm" to="/automacoes">⚙️ Ligar a automação</Link>
+        </div>
+      </div>
+      <div className="aob-tree">
+        <div className="aob-node">📝 Cadastro GFIT</div>
+        <div className="aob-arrow" aria-hidden="true">↓</div>
+        <div className="aob-node">🔎 Identificar o perfil<span>treinador ou aluno</span></div>
+        <div className="aob-branch">
+          <div className="aob-leaf"><strong>🏋️ Fluxo do treinador</strong><ul><li>Configurar</li><li>Cadastrar aluno</li><li>Publicar treinos</li></ul></div>
+          <div className="aob-leaf"><strong>📱 Fluxo do aluno</strong><ul><li>Acessar</li><li>Localizar</li><li>Realizar treinos</li></ul></div>
+        </div>
+      </div>
+      <div className="aob-two">
+        <div>
+          <h3 className="aob-h">✉️ Os 5 e-mails</h3>
+          <ol className="aob-time">
+            {TIMELINE.map(([when, what], i) => <li key={i}><span className="aob-when">E-mail {i + 1} · {when}</span>{what}</li>)}
+          </ol>
+        </div>
+        <div>
+          <h3 className="aob-h">↔️ O que muda entre treinador e aluno</h3>
+          <table className="table aob-diff">
+            <thead><tr><th>Treinador</th><th>Aluno</th></tr></thead>
+            <tbody>{DIFF.map(([t, a]) => <tr key={t}><td>{t}</td><td>{a}</td></tr>)}</tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  );
+}
 
 const asText = (title, steps) => `${title}\n\n${steps.map((s) => `${s.step}. ${s.title}${s.guide ? `\n${s.guide}` : ''}`).join('\n\n')}`;
 
@@ -28,7 +79,7 @@ export default function AppOnboarding() {
   return (
     <Loading state={state}>
       {(rows) => {
-        const active = rows.filter((r) => r.active);
+        const active = rows.filter((r) => r.active && r.section !== 'brinde');
         const bySec = (k) => rows.filter((r) => r.section === k).sort((a, b) => (a.step || 0) - (b.step || 0));
         const all = SECTIONS.map(([k, , t]) => asText(t, bySec(k).filter((r) => r.active))).join('\n\n— — —\n\n');
         return (
@@ -54,6 +105,7 @@ export default function AppOnboarding() {
               <div className="muted small" style={{ marginTop: 8 }}>{active.length} passos em uso.</div>
             </div>
 
+            <AutomationFlow />
             <div className="aob-grid">
               {SECTIONS.map(([k, icon, title, sub], i) => {
                 const list = bySec(k);
@@ -95,6 +147,25 @@ export default function AppOnboarding() {
                   </section>
                 );
               })}
+            </div>
+
+            <div className="card aob-gift">
+              <div className="spread">
+                <div>
+                  <h3 style={{ margin: 0 }}>🎁 Brindes e fidelidade</h3>
+                  <div className="muted small">Presentes para quem continua com a GFIT. Os itens do kit vêm da Game Soul.</div>
+                </div>
+                {mayEdit && <button className="btn sm ghost" title="Novo brinde" onClick={() => setEdit({ section: 'brinde', step: bySec('brinde').length + 1 })}>＋</button>}
+              </div>
+              <div className="aob-gifts">
+                {bySec('brinde').map((g) => (
+                  <div key={g.id} className={`aob-giftcard ${g.active ? '' : 'off'}`}>
+                    <div className="spread"><strong>{g.title}</strong>{mayEdit && <button className="btn sm ghost" title="Editar" onClick={() => setEdit(g)}>✎</button>}</div>
+                    {g.guide && <div className="pre small muted">{g.guide}</div>}
+                  </div>
+                ))}
+                {!bySec('brinde').length && <div className="muted small">Nenhum brinde cadastrado.</div>}
+              </div>
             </div>
 
             {edit && (

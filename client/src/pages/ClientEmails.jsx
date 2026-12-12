@@ -15,6 +15,7 @@ export default function ClientEmails({ biz }) {
   const toast = useToast();
   const [edit, setEdit] = useState(null);
   const [open, setOpen] = useState(null);
+  const [aud, setAud] = useState('treinador');
   const state = useLoad(() => (NAMES[biz] ? data.list('client_emails', { business: biz }) : Promise.resolve([])), [biz]);
   const info = CLIENT_EMAIL_INFO[biz];
   const mayEdit = can(user, 'onboarding', 'editar');
@@ -34,7 +35,8 @@ export default function ClientEmails({ biz }) {
   return (
     <Loading state={state}>
       {(rows) => {
-        const list = [...rows].sort((a, b) => (a.step || 0) - (b.step || 0));
+        const hasAud = rows.some((r) => r.audience && r.audience !== 'todos');
+        const list = [...rows].filter((r) => !hasAud || r.audience === aud || r.audience === 'todos').sort((a, b) => (a.step || 0) - (b.step || 0));
         return (
           <div className="stack">
             <div className="card">
@@ -43,8 +45,14 @@ export default function ClientEmails({ biz }) {
                   <h2 style={{ margin: 0 }}>✉️ Régua de e-mails — {NAMES[biz]}</h2>
                   <p className="muted small" style={{ margin: '4px 0 0' }}>{info?.intro}</p>
                 </div>
-                {mayEdit && <button className="btn sm primary" onClick={() => setEdit({ business: biz, step: list.length + 1 })}>+ Novo e-mail</button>}
+                {mayEdit && <button className="btn sm primary" onClick={() => setEdit({ business: biz, step: list.length + 1, audience: hasAud ? aud : undefined })}>+ Novo e-mail</button>}
               </div>
+              {hasAud && (
+                <div className="seg" style={{ marginTop: 10 }}>
+                  <button className={aud === 'treinador' ? 'on' : ''} onClick={() => setAud('treinador')}>🏋️ Fluxo do treinador</button>
+                  <button className={aud === 'aluno' ? 'on' : ''} onClick={() => setAud('aluno')}>📱 Fluxo do aluno</button>
+                </div>
+              )}
               {list.length ? (
                 <table className="table" style={{ marginTop: 12 }}>
                   <thead><tr><th>#</th><th>Fase</th><th>Quando disparar</th><th>Objetivo</th><th></th></tr></thead>
@@ -86,7 +94,7 @@ export default function ClientEmails({ biz }) {
             ))}
 
             {edit && (
-              <EntityForm entity="client_emails" initial={edit.id ? edit : null} fixed={edit.id ? {} : { business: edit.business, step: edit.step }}
+              <EntityForm entity="client_emails" initial={edit.id ? edit : null} fixed={edit.id ? {} : { business: edit.business, step: edit.step, ...(edit.audience ? { audience: edit.audience } : {}) }}
                 onClose={() => setEdit(null)} onSaved={() => { setEdit(null); state.reload(); }} onDeleted={() => { setEdit(null); state.reload(); }} />
             )}
           </div>
