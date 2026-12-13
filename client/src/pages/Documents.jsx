@@ -116,13 +116,13 @@ export function Viewer({ doc, onClose }) {
 
 const ICON = (m = '') => (m === 'application/pdf' ? '📕' : m.startsWith('image/') ? '🖼️' : m.startsWith('video/') ? '🎬' : /sheet|excel|csv/.test(m) ? '📊' : /word|text/.test(m) ? '📝' : /presentation|powerpoint/.test(m) ? '📽️' : '📄');
 
-export function DocumentsPanel({ studentId, business }) {
+export function DocumentsPanel({ studentId, business, noStudents }) {
   const [viewing, setViewing] = useState(null);
   const toast = useToast();
   const [q, setQ] = useState('');
   const [category, setCategory] = useState('');
   const [modal, setModal] = useState(null);
-  const state = useLoad(() => api(`/documents${qs({ student_id: studentId, category, q, business: studentId ? undefined : business })}`), [studentId, category, q, business]);
+  const state = useLoad(() => api(`/documents${qs({ student_id: studentId, category, q, business: studentId ? undefined : business, sem_aluno: noStudents ? '1' : undefined })}`), [studentId, category, q, business, noStudents]);
   async function del(d) {
     if (!window.confirm(`Excluir o documento "${d.title}"? O arquivo será removido definitivamente.`)) return;
     try {
@@ -148,7 +148,7 @@ export function DocumentsPanel({ studentId, business }) {
         {(rows) => rows.length === 0 ? <div className="empty">Nenhum documento.</div> : (
           <div className="table-wrap">
             <table className="table">
-              <thead><tr><th>Título</th>{!studentId && !business && <th>Empresa</th>}<th>Categoria</th>{!studentId && <th>Aluno</th>}<th>Acesso</th><th>Arquivo</th><th>Enviado</th><th /></tr></thead>
+              <thead><tr><th>Título</th>{!studentId && !business && <th>Empresa</th>}<th>Categoria</th>{!studentId && !noStudents && <th>Aluno</th>}<th>Acesso</th><th>Arquivo</th><th>Enviado</th><th /></tr></thead>
               <tbody>
                 {rows.map((d) => (
                   <tr key={d.id}>
@@ -160,7 +160,7 @@ export function DocumentsPanel({ studentId, business }) {
                     </td>
                     {!studentId && !business && <td><BizTag value={d.business} /></td>}
                     <td>{optionLabel(DOC_CATEGORIES, d.category)}</td>
-                    {!studentId && <td>{d.student_id_label || <span className="muted">Interno</span>}</td>}
+                    {!studentId && !noStudents && <td>{d.student_id_label || <span className="muted">Interno</span>}</td>}
                     <td><span className="badge">{d.visibility === 'admin' ? 'Administrador' : d.visibility === 'aluno' ? 'Equipe + aluno' : 'Equipe'}</span></td>
                     <td className="small">{d.original_name}<div className="muted">{size(d.size)}</div></td>
                     <td className="small">{br(d.created_at)}<div className="muted">{d.uploaded_by_name}</div></td>
