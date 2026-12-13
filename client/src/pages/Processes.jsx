@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Navigate, useSearchParams } from 'react-router-dom';
-import { ENTITIES, PROCESS_AREAS, optionLabel } from '@shared/schema.js';
+import { BUSINESSES, ENTITIES, PROCESS_AREAS, optionLabel } from '@shared/schema.js';
 
 const FREQ_OPTS = ENTITIES.processes.fields.find((f) => f.name === 'frequency').options;
 import { BizTag, BusinessTabs, useBusiness } from '../components/office.jsx';
@@ -184,6 +184,7 @@ export default function Processes() {
   const [params, setParams] = useSearchParams();
   const tab = params.get('tab') || 'processos';
   const [business, setBusiness] = useBusiness();
+  const only = params.get('so') === '1' && business !== 'grupo';
   const { user } = useAuth();
   if (tab === 'tarefas') return <Navigate to="/tarefas" replace />;
   if (tab === 'checklists') return <Navigate to={`/tarefas?tab=checklists${business ? `&empresa=${business}` : ''}`} replace />;
@@ -195,8 +196,10 @@ export default function Processes() {
   const isOp = OPERATIONAL_TABS.some(([k]) => k === tab);
   return (
     <div>
-      <PageHead title="Processos, Operacional & Comercial" sub="Processos, fluxogramas, operação, comercial e produto de todas as empresas." />
-      <BusinessTabs value={business} onChange={setBusiness} />
+      {only
+        ? <PageHead title={`Processos — ${BUSINESSES.find((b) => b[0] === business)?.[1] || ''}`} sub="O que é necessário em cada processo desta empresa: passo a passo, fluxograma, operação, comercial e produto." />
+        : <PageHead title="Processos, Operacional & Comercial" sub="Processos, fluxogramas, operação, comercial e produto de todas as empresas." />}
+      {!only && <BusinessTabs value={business} onChange={setBusiness} />}
       <Tabs tabs={tabs} value={tab} onChange={setTab} />
       {tab === 'processos' && <ProcessCards business={business} />}
       {tab === 'fluxograma' && <Flow business={business} />}

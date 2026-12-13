@@ -66,9 +66,9 @@ export const MODULES = [
 /** Atalhos dentro de cada seção do menu para telas do Escritório já filtradas pela empresa. */
 export const MENU_SHORTCUTS = {
   escritorio: [['comunicacao', 'WhatsApp e e-mail', '/comunicacao']],
-  gika: [['onboarding', 'Onboarding Gika', '/onboarding?empresa=gika']],
-  gfit: [['onboarding', 'Onboarding GFIT', '/onboarding?empresa=gfit']],
-  gamesoul: [['onboarding', 'Onboarding Game Soul', '/onboarding?empresa=gamesoul']],
+  gika: [['processos', 'Processos Gika', '/processos?empresa=gika&so=1'], ['onboarding', 'Onboarding Gika', '/onboarding?empresa=gika']],
+  gfit: [['processos', 'Processos GFIT', '/processos?empresa=gfit&so=1'], ['onboarding', 'Onboarding GFIT', '/onboarding?empresa=gfit']],
+  gamesoul: [['processos', 'Processos Game Soul', '/processos?empresa=gamesoul&so=1'], ['onboarding', 'Onboarding Game Soul', '/onboarding?empresa=gamesoul']],
 };
 
 /** Páginas do sistema que uma tarefa de onboarding pode mostrar no tour guiado (setinha). */
