@@ -5,7 +5,7 @@ import { EntityTable, Loading, Modal, PageHead, RefSelect, Tabs, TrashIcon, useL
 import { BizTag, BusinessTabs, useBusiness } from '../components/office.jsx';
 import { useAuth } from '../auth.js';
 
-const VIS = [['equipe', 'Equipe (administrador e profissionais)'], ['admin', 'Somente administrador'], ['aluno', 'Equipe + o próprio aluno']];
+const VIS = [['equipe', 'Equipe (administrador e profissionais)'], ['admin', 'Somente administrador']];
 const size = (n) => (n > 1048576 ? `${(n / 1048576).toFixed(1)} MB` : `${Math.ceil(n / 1024)} KB`);
 
 function UploadModal({ studentId, business, initial, onClose, onDone }) {
@@ -52,7 +52,7 @@ function UploadModal({ studentId, business, initial, onClose, onDone }) {
             {VIS.filter(([k]) => k !== 'admin' || user.role === 'admin').map(([k, l]) => <option key={k} value={k}>{l}</option>)}
           </select>
           {errors.visibility && <span className="field-error">{errors.visibility}</span>}
-          <span className="small muted">{f.visibility === 'admin' ? 'Fica só no Escritório 360 → Documentação e Links, visível apenas para você. Não aparece nos Processos das empresas.' : f.visibility === 'aluno' ? 'A equipe e o aluno vinculado podem ver.' : 'Aparece para a equipe, inclusive na aba Documentos dos Processos da empresa.'}</span>
+          <span className="small muted">{f.visibility === 'admin' ? 'Fica só no Escritório 360 → Documentação e Links, visível apenas para você. Não aparece nos Processos das empresas.' : 'Aparece para a equipe, inclusive na aba Documentos dos Processos da empresa.'}</span>
         </label>
         <label className="field full">Observações<textarea value={f.notes || ''} onChange={(e) => setF({ ...f, notes: e.target.value })} /></label>
       </div>
@@ -162,7 +162,7 @@ export function DocumentsPanel({ studentId, business, noStudents }) {
                     {!studentId && !business && <td><BizTag value={d.business} /></td>}
                     <td>{optionLabel(DOC_CATEGORIES, d.category)}</td>
                     {!studentId && !noStudents && <td>{d.student_id_label || <span className="muted">Interno</span>}</td>}
-                    <td><span className="badge">{d.visibility === 'admin' ? 'Administrador' : d.visibility === 'aluno' ? 'Equipe + aluno' : 'Equipe'}</span></td>
+                    <td><span className="badge">{d.visibility === 'admin' ? 'Administrador' : 'Equipe'}</span></td>
                     <td className="small">{d.original_name}<div className="muted">{size(d.size)}</div></td>
                     <td className="small">{br(d.created_at)}<div className="muted">{d.uploaded_by_name}</div></td>
                     <td className="actions">

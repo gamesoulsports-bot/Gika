@@ -63,11 +63,10 @@ function validateMeta(body) {
   if (!out.title) errors.title = 'Informe o título.';
   out.category = body.category;
   if (!DOC_CATEGORIES.some((c) => c[0] === out.category)) errors.category = 'Categoria inválida.';
-  out.visibility = body.visibility || 'equipe';
-  if (!['admin', 'equipe', 'aluno'].includes(out.visibility)) errors.visibility = 'Permissão inválida.';
+  // Alunos não veem nada no sistema: um documento é da equipe ou só da administradora.
+  out.visibility = body.visibility === 'admin' ? 'admin' : 'equipe';
   out.student_id = body.student_id ? Number(body.student_id) : null;
   if (out.student_id && !db.prepare('SELECT 1 FROM students WHERE id = ?').get(out.student_id)) errors.student_id = 'Aluno não encontrado.';
-  if (out.visibility === 'aluno' && !out.student_id) errors.visibility = 'Para compartilhar com o aluno, vincule o documento a um aluno.';
   out.business = body.business || (out.student_id ? 'gika' : 'grupo');
   if (!BUSINESSES.some(([k]) => k === out.business)) errors.business = 'Empresa inválida.';
   out.notes = body.notes ? String(body.notes) : null;

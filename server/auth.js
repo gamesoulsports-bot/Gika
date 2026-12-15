@@ -169,7 +169,7 @@ export function authenticate(req, res, next) {
       throw new Error('inatividade');
     }
     const user = db.prepare('SELECT * FROM users WHERE id = ?').get(uid);
-    if (!user || !user.active || user.token_version !== v) throw new Error('invalid');
+    if (!user || !user.active || user.token_version !== v || user.role === 'aluno') throw new Error('invalid');
     // Atualiza o "visto por último" no máximo 1x por minuto (pedidos automáticos de fundo não contam como uso).
     if (idleMs > 60000 && req.get('X-Background') !== '1') db.prepare("UPDATE user_sessions SET last_seen_at = datetime('now') WHERE id = ?").run(sess.id);
     req.user = publicUser(user);

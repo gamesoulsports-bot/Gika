@@ -107,20 +107,16 @@ test('profissional acessa apenas módulos autorizados', async () => {
   assert.equal((await prof('GET', '/dashboard')).status, 403);
 });
 
-test('aluno vê somente os próprios dados e só com a área habilitada', async () => {
-  const other = (await admin('POST', '/data/students', { full_name: 'Outro Aluno', category: 'presencial' })).body;
-  await admin('POST', '/data/checkins', { student_id: other.id, feedback: 'privado' });
-  await admin('POST', '/admin/users', { name: 'Aluno', email: 'aluno@example.com', password: 'senha1234', role: 'aluno', student_id: studentId });
+test('alunos não têm acesso ao sistema', async () => {
+  const r = await admin('POST', '/admin/users', { name: 'Aluno', email: 'aluno@example.com', password: 'senha1234', role: 'aluno', student_id: studentId });
+  assert.equal(r.status, 400);
+  // Mesmo um usuário de aluno antigo, vindo do banco, não consegue entrar.
+  const { db } = await import('../server/db.js');
+  const bcrypt = (await import('bcryptjs')).default;
+  db.prepare(`INSERT INTO users (name, email, password_hash, role, permissions, student_id) VALUES ('Antigo', 'antigo@example.com', ?, 'aluno', '[]', ?)`).run(bcrypt.hashSync('senha1234', 4), studentId);
   const aluno = client();
-  assert.equal((await aluno('POST', '/auth/login', { email: 'aluno@example.com', password: 'senha1234' })).status, 403);
-  await admin('PUT', '/admin/settings', { student_area_enabled: 'true' });
-  assert.equal((await aluno('POST', '/auth/login', { email: 'aluno@example.com', password: 'senha1234' })).status, 200);
-  assert.equal((await aluno('GET', '/me/profile')).body.id, studentId);
-  assert.equal((await aluno('GET', '/data/students')).status, 403);
-  assert.equal((await aluno('GET', '/data/checkins')).status, 403);
-  const c = await aluno('POST', '/me/checkins', { student_id: other.id, sessions_done: 3, feedback: 'ok' });
-  assert.equal(c.body.student_id, studentId);
-  assert.ok((await aluno('GET', '/me/checkins')).body.every((x) => x.feedback !== 'privado'));
+  assert.equal((await aluno('POST', '/auth/login', { email: 'antigo@example.com', password: 'senha1234' })).status, 403);
+  assert.equal((await aluno('GET', '/me/profile')).status, 401);
 });
 
 test('login bloqueia após tentativas repetidas', async () => {

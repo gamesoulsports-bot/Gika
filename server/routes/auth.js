@@ -44,8 +44,10 @@ r.post('/login', loginRateLimit, (req, res) => {
     logSecurity(req, 'login_blocked', { user, severity: 'aviso', detail: 'Tentativa de entrar com acesso bloqueado' });
     throw new HttpError(403, 'Seu acesso está bloqueado. Fale com a administradora.');
   }
-  if (user.role === 'aluno' && getSettings().student_area_enabled !== 'true') {
-    throw new HttpError(403, 'A área do aluno ainda não está habilitada.');
+  // Alunos não têm acesso ao sistema (o aluno só preenche os links de anamnese e check-in).
+  if (user.role === 'aluno') {
+    logSecurity(req, 'login_blocked', { user, severity: 'aviso', detail: 'Tentativa de entrar com usuário de aluno' });
+    throw new HttpError(403, 'Este sistema é só para a equipe.');
   }
   req.loginAttempt.ok();
   db.prepare(`UPDATE users SET last_login_at = datetime('now') WHERE id = ?`).run(user.id);

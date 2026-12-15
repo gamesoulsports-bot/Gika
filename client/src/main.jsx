@@ -56,7 +56,6 @@ const pages = {
   seguranca: Security,
 };
 const StudentProfile = lazy(() => import('./pages/StudentProfile.jsx'));
-const StudentArea = lazy(() => import('./pages/StudentArea.jsx'));
 const Account = lazy(() => import('./pages/Account.jsx'));
 
 
@@ -206,16 +205,7 @@ function App() {
   return (
     <AuthCtx.Provider value={{ user, setUser, logout }}>
       <BrowserRouter>
-        {user.role === 'aluno' ? (
-          <Suspense fallback={<div className="empty">Carregando…</div>}>
-            <Routes>
-              <Route path="/conta" element={<div className="content"><Account /></div>} />
-              <Route path="*" element={<StudentArea />} />
-            </Routes>
-          </Suspense>
-        ) : (
-          <TourProvider><Shell user={user} logout={() => logout()} /></TourProvider>
-        )}
+        <TourProvider><Shell user={user} logout={() => logout()} /></TourProvider>
       </BrowserRouter>
     </AuthCtx.Provider>
   );

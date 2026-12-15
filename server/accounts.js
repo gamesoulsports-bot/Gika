@@ -39,11 +39,9 @@ export function cleanAccount(body, { isNew, before } = {}) {
     if (out.sector && !SECTOR_KEYS.includes(out.sector)) errors.sector = 'Setor inválido.';
   }
   if (has('access_level') || has('role')) {
-    // Área do aluno continua existindo; funcionários são "admin" ou "profissional".
-    if (body.role === 'aluno' || (!has('access_level') && before?.role === 'aluno')) {
-      out.role = 'aluno';
-      out.access_level = null;
-    } else {
+    // Alunos não têm acesso ao sistema: só existem "admin" e "profissional".
+    if (body.role === 'aluno') errors.role = 'Alunos não têm acesso ao sistema.';
+    {
       const level = body.access_level || (body.role === 'admin' ? 'admin' : body.role === 'profissional' ? 'personalizado' : before?.access_level || 'colaborador');
       if (!LEVELS.includes(level)) errors.access_level = 'Nível de acesso inválido.';
       out.access_level = level;

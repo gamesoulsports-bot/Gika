@@ -33,6 +33,9 @@ export function openDb(file = DB_PATH) {
   migrateNotifications();
   migrateWeekly();
   migrateStudentChecklist();
+  // Alunos não têm acesso ao sistema: documentos "equipe + aluno" viram da equipe e usuários de aluno ficam bloqueados.
+  db.prepare("UPDATE documents SET visibility = 'equipe' WHERE visibility = 'aluno'").run();
+  db.prepare("UPDATE users SET active = 0, token_version = token_version + 1 WHERE role = 'aluno' AND active = 1").run();
   // Dez/2026: a proprietária pediu para tirar o encerramento por 30 min sem uso.
   if (!db.prepare("SELECT 1 FROM settings WHERE key = 'idle_off_2026'").get()) {
     setSetting('session_idle_minutes', '0');

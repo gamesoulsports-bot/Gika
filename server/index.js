@@ -16,7 +16,6 @@ import adminRoutes from './routes/admin.js';
 import opsRoutes from './routes/ops.js';
 import documentRoutes from './routes/documents.js';
 import studentChecklistRoutes from './student-checklist.js';
-import studentRoutes from './routes/student-area.js';
 import vaultRoutes from './routes/vault.js';
 import officeRoutes from './routes/office.js';
 import calendarRoutes from './routes/calendar.js';
@@ -123,7 +122,6 @@ export function createApp() {
   app.get('/api/public/privacy', (req, res) => res.json(privacyPolicy()));
   app.use('/api', authenticate);
   app.use('/api/protocol-links', formAdminRoutes);
-  app.use('/api/me', studentRoutes);
   app.use('/api/admin', adminRoutes);
   app.use('/api/security', securityRoutes);
   app.use('/api/automacoes', automationRoutes);

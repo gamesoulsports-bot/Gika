@@ -47,7 +47,6 @@ function Params() {
       <h2>Parâmetros da operação</h2>
       <div className="form-grid">
         {PARAMS.map(([k, l, t]) => <label key={k} className="field">{l}<input type={t} min="0" value={f[k] ?? ''} onChange={(e) => setF({ ...f, [k]: e.target.value })} /></label>)}
-        <label className="check"><input type="checkbox" checked={f.student_area_enabled === 'true'} onChange={(e) => setF({ ...f, student_area_enabled: e.target.checked ? 'true' : 'false' })} /> Habilitar área do aluno (login de alunos)</label>
       </div>
       <div><button className="btn primary" onClick={save}>Salvar parâmetros</button></div>
     </div>
