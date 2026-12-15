@@ -5,6 +5,7 @@ import { createApp } from './index.js';
 import { syncAll } from './calendar.js';
 import { autoRollFinance } from './finance-roll.js';
 import { startScheduler } from './automations.js';
+import { startCrmScheduler } from './crm/automations.js';
 
 openDb();
 seed();
@@ -36,6 +37,8 @@ setInterval(runRoll, 60 * 60 * 1000).unref();
 
 // Automações: resumo da manhã, lembretes e check-in mensal dos alunos (confere a cada minuto).
 startScheduler();
+// CRM Grupo G3: automações por empresa e avisos de tarefas (a cada 5 minutos).
+startCrmScheduler();
 
 process.on('SIGTERM', () => {
   db.close();

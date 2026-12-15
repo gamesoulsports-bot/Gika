@@ -21,9 +21,14 @@ import officeRoutes from './routes/office.js';
 import calendarRoutes from './routes/calendar.js';
 import agentRoutes from './routes/agents.js';
 import messagingRoutes from './routes/messaging.js';
+import crmRoutes from './routes/crm.js';
+import * as crmWa from './crm/whatsapp.js';
+import './crm/automations.js';
 import { verifyWebhook, validSignature, receiveWebhook } from './messaging.js';
 import { userByToken, buildIcs } from './calendar.js';
 import { canAccess, publicUser } from './auth.js';
+
+const isWebhook = (url) => url.startsWith('/api/whatsapp/webhook') || url.startsWith('/api/crm/whatsapp/webhook');
 
 export function createApp() {
   const app = express();
@@ -77,19 +82,34 @@ export function createApp() {
   app.use('/api', rateLimit({ name: 'api', max: 600, windowMs: 60_000, key: (req) => req.ip }));
   app.get('/robots.txt', (req, res) => res.type('text/plain').send('User-agent: *\nDisallow: /\n'));
   // Rotas públicas aceitam corpo pequeno (o resto do sistema aceita até 2 MB).
-  app.use(['/api/public', '/api/auth', '/api/whatsapp'], express.json({ limit: '100kb', verify: (req, res, buf) => { if (req.originalUrl.startsWith('/api/whatsapp/webhook')) req.rawBody = buf; } }));
+  app.use(['/api/public', '/api/auth', '/api/whatsapp', '/api/crm/whatsapp/webhook'], express.json({ limit: '100kb', verify: (req, res, buf) => { if (isWebhook(req.originalUrl)) req.rawBody = buf; } }));
   app.use(cookieParser());
-  app.use(express.json({ limit: '2mb', verify: (req, res, buf) => { if (req.originalUrl.startsWith('/api/whatsapp/webhook')) req.rawBody = buf; } }));
+  app.use(express.json({ limit: '2mb', verify: (req, res, buf) => { if (isWebhook(req.originalUrl)) req.rawBody = buf; } }));
 
   // Webhook do WhatsApp Business (chamado pela Meta, sem cookie e sem cabeçalho anti-CSRF; validado pela assinatura).
   const webhookLimit = rateLimit({ name: 'webhook', max: 300, windowMs: 60_000, key: (req) => req.ip });
+  // O endereço antigo continua valendo e também entrega ao CRM os números configurados nele (mesmo app da Meta).
   app.get('/api/whatsapp/webhook', webhookLimit, (req, res) => {
-    const challenge = verifyWebhook(req.query);
+    const challenge = verifyWebhook(req.query) ?? crmWa.verifyWebhook(req.query);
     return challenge !== null ? res.type('text/plain').send(challenge) : res.sendStatus(403);
   });
   app.post('/api/whatsapp/webhook', webhookLimit, (req, res) => {
-    if (!validSignature(req.rawBody, req.get('X-Hub-Signature-256'))) return res.sendStatus(401);
-    try { receiveWebhook(req.body); } catch (e) { console.error('Webhook WhatsApp', e); }
+    const sig = req.get('X-Hub-Signature-256');
+    const legacy = validSignature(req.rawBody, sig);
+    const crm = crmWa.validSignature(req.rawBody, sig);
+    if (!legacy && !crm) return res.sendStatus(401);
+    if (legacy) { try { receiveWebhook(req.body); } catch (e) { console.error('Webhook WhatsApp', e); } }
+    if (crm) { try { crmWa.processWebhook(req.body); } catch (e) { console.error('Webhook WhatsApp (CRM)', e); } }
+    res.sendStatus(200);
+  });
+  // Webhook do CRM Grupo G3 (três números; a empresa é identificada pelo phone_number_id de cada mensagem).
+  app.get('/api/crm/whatsapp/webhook', webhookLimit, (req, res) => {
+    const challenge = crmWa.verifyWebhook(req.query);
+    return challenge !== null ? res.type('text/plain').send(challenge) : res.sendStatus(403);
+  });
+  app.post('/api/crm/whatsapp/webhook', webhookLimit, (req, res) => {
+    if (!crmWa.validSignature(req.rawBody, req.get('X-Hub-Signature-256'))) return res.sendStatus(401);
+    try { crmWa.processWebhook(req.body); } catch (e) { console.error('Webhook WhatsApp (CRM)', e); }
     res.sendStatus(200);
   });
 
@@ -135,6 +155,8 @@ export function createApp() {
   // Envio de arquivos e mensagens: 60 por 10 minutos por usuário.
   app.post(['/api/documents', '/api/mensagens/*splat'], rateLimit({ name: 'upload-msg', max: 60, windowMs: 10 * 60_000 }));
   app.use('/api/mensagens', messagingRoutes);
+  app.post('/api/crm/whatsapp/conversations/:id/send', rateLimit({ name: 'crm-send', max: 120, windowMs: 10 * 60_000 }));
+  app.use('/api/crm', crmRoutes);
   app.use('/api/vault', vaultRoutes);
   app.use('/api/office', officeRoutes);
   app.use('/api/data', crudRouter());

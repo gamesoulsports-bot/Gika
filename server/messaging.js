@@ -17,6 +17,12 @@ function writeConfig(cfg) {
   db.prepare(`INSERT INTO settings(key, value) VALUES ('msg_config', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value`).run(JSON.stringify(encrypt(JSON.stringify(cfg))));
 }
 
+/** Credenciais do WhatsApp já salvas em Comunicação → Integrações (usadas só para copiar para o CRM, no servidor). */
+export function legacyWhatsAppConfig() {
+  const { whatsapp: w } = readConfig();
+  return { token: w.token || null, phoneId: w.phoneId || null, appSecret: w.appSecret || null, displayPhone: w.displayPhone || null };
+}
+
 export function status() {
   const { whatsapp: w, email: e } = readConfig();
   return {

@@ -9,6 +9,7 @@ import { migrateMessaging } from './messaging.js';
 import { migrateNotifications } from './notifications.js';
 import { migrateWeekly } from './weekly.js';
 import { migrateStudentChecklist } from './student-checklist-db.js';
+import { migrateCrm } from './crm/db.js';
 
 export const DATA_DIR = path.resolve(process.env.DATA_DIR || 'data');
 export const UPLOAD_DIR = path.join(DATA_DIR, 'uploads');
@@ -33,6 +34,7 @@ export function openDb(file = DB_PATH) {
   migrateNotifications();
   migrateWeekly();
   migrateStudentChecklist();
+  migrateCrm();
   // Alunos não têm acesso ao sistema: documentos "equipe + aluno" viram da equipe e usuários de aluno ficam bloqueados.
   db.prepare("UPDATE documents SET visibility = 'equipe' WHERE visibility = 'aluno'").run();
   db.prepare("UPDATE users SET active = 0, token_version = token_version + 1 WHERE role = 'aluno' AND active = 1").run();

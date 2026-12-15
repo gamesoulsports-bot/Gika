@@ -3,7 +3,8 @@
 import crypto from 'node:crypto';
 import { db, audit, getSettings } from './db.js';
 import { HttpError } from './errors.js';
-import { hashPassword, validatePassword, publicUser, cleanGrants } from './auth.js';
+import { hashPassword, validatePassword, publicUser, cleanGrants, grantsOf } from './auth.js';
+import { CRM_PROFILES } from '../shared/crm.js';
 import { ACCESS_LEVELS, SECTORS, BUSINESSES } from '../shared/schema.js';
 import { sendEmail, status as msgStatus } from './messaging.js';
 
@@ -66,6 +67,34 @@ export function cleanAccount(body, { isNew, before } = {}) {
   if ('businesses' in body) {
     const list = Array.isArray(body.businesses) ? [...new Set(body.businesses.map(String))].filter((b) => BUSINESSES.some(([k]) => k === b)) : [];
     out.businesses = list.length && list.length < BUSINESSES.length ? JSON.stringify(list) : null;
+  }
+  // Perfil do CRM Grupo G3: preenche as permissões dos módulos do CRM (as dos outros módulos continuam como estavam).
+  if ('crm_profile' in body) {
+    const prof = body.crm_profile || null;
+    const preset = CRM_PROFILES.find((p) => p[0] === prof);
+    if (prof && !preset) errors.crm_profile = 'Perfil do CRM inválido.';
+    else {
+      out.crm_profile = prof;
+      if (prof === 'admin_geral') {
+        out.role = 'admin';
+        out.access_level = 'admin';
+        out.grants = '{}';
+        out.permissions = '[]';
+      } else {
+        let base = {};
+        try { base = out.grants ? JSON.parse(out.grants) : before ? grantsOf(before) : {}; } catch { base = {}; }
+        if ((out.role ?? before?.role) === 'admin' && !prof) base = {};
+        const merged = Object.fromEntries(Object.entries(base).filter(([k]) => !k.startsWith('crm_')));
+        Object.assign(merged, preset?.[3] || {});
+        if (prof || (out.role ?? before?.role) !== 'admin') {
+          out.role = 'profissional';
+          out.access_level = 'personalizado';
+          const g = cleanGrants(merged);
+          out.grants = JSON.stringify(g);
+          out.permissions = JSON.stringify(Object.keys(g));
+        }
+      }
+    }
   }
   if (body.password) {
     const err = validatePassword(body.password);

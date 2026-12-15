@@ -4,6 +4,7 @@
 // as colunas ausentes são criadas automaticamente na próxima inicialização.
 
 export const MODULE_GROUPS = [
+  ['crm_g3', 'CRM Grupo G3'],
   ['escritorio', 'Escritório 360'],
   ['gika', 'Gika Treinadora'],
   ['gfit', 'GFIT Trainer'],
@@ -20,6 +21,14 @@ export const PLAN_SECTIONS = [
 ];
 
 export const MODULES = [
+  // CRM Grupo G3 — gestão comercial centralizada das três empresas (Gika, GFIT, Game Soul)
+  { key: 'crm_painel', label: 'Painel do grupo', path: '/g3', group: 'crm_g3' },
+  { key: 'crm_contatos', label: 'Contatos', path: '/g3-contatos', group: 'crm_g3' },
+  { key: 'crm_funil', label: 'Funil de vendas', path: '/g3-funil', group: 'crm_g3' },
+  { key: 'crm_tarefas', label: 'Tarefas e atividades', path: '/g3-tarefas', group: 'crm_g3' },
+  { key: 'crm_whatsapp', label: 'WhatsApp (central)', path: '/g3-whatsapp', group: 'crm_g3' },
+  { key: 'crm_relatorios', label: 'Relatórios', path: '/g3-relatorios', group: 'crm_g3' },
+  { key: 'crm_config', label: 'Configurações do CRM', path: '/g3-config', group: 'crm_g3' },
   // Escritório 360 — visão de todo o grupo (Gika, GFIT, Game Soul)
   { key: 'ceo', label: 'CEO 360', path: '/', group: 'escritorio' },
   { key: 'agentes', label: 'Agentes de IA', path: '/agentes', group: 'escritorio' },

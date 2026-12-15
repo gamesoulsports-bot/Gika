@@ -86,6 +86,7 @@ export function publicUser(u) {
     employee_id: u.employee_id || null,
     invite_pending: !!u.invite_pending,
     is_owner: !!u.is_owner,
+    crm_profile: u.crm_profile || (u.role === 'admin' ? 'admin_geral' : null),
     businesses: businessesOf(u),
     student_id: u.student_id,
     active: !!u.active,
