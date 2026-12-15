@@ -262,7 +262,7 @@ export const COMPANY_TOURS = {
     ['/cultura?empresa=gika', 'Cultura & Pessoas', 'Propósito, valores e o jeito de trabalhar da Gika Treinadora. Sua primeira tarefa começa aqui: leia com calma e anote as dúvidas.'],
     ['/gika', 'Dashboard Gika', 'Primeira tela do dia na Gika: mensalidades vencidas, treinos vencendo e alunos que precisam de atenção.'],
     ['/agenda', 'Agenda', 'Aulas, avaliações, check-ins e compromissos. Confira a agenda do dia logo cedo e confirme as aulas presenciais.'],
-    ['/crm', 'CRM e Comercial', 'Funil de vendas: cada contato interessado vira um lead. Arraste o cartão para a etapa certa e sempre registre a próxima ação.', 'Novo lead'],
+    ['/crm', 'CRM e Comercial', 'Lista de leads: cada contato interessado vira um lead. Clique no lead para mudar a etapa e sempre registre a próxima ação.', 'Novo lead'],
     ['/alunos', 'Alunos', 'Cadastro e ficha completa de cada aluno: dados, avaliações, treinos, evolução e pagamentos.', 'Novo aluno'],
     ['/programas', 'Programas e Serviços', 'Os programas vendidos, com valores e o que está incluído em cada um.'],
     ['/treinamentos', 'Treinamentos', 'Montagem e entrega dos treinos. Fique de olho nos que estão vencendo.'],
