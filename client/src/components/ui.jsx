@@ -252,7 +252,7 @@ export function EntityForm({ entity, initial, fixed = {}, hide = [], onSaved, on
   const [values, setValues] = useState(() => ({ ...defaults(ent), ...(initial || {}), ...fixed }));
   const [errors, setErrors] = useState({});
   const [saving, setSaving] = useState(false);
-  const fields = ent.fields.filter((f) => !f.system && !(f.name in fixed) && !hide.includes(f.name));
+  const fields = ent.fields.filter((f) => !f.system && !f.hidden && !(f.name in fixed) && !hide.includes(f.name));
 
   async function submit(e) {
     e?.preventDefault();

@@ -1367,4 +1367,24 @@ test('Alunos em dupla: links da anamnese e do check-in também para a pessoa da 
   const h = (await admin('GET', `/protocol-links/checkin-historico?mes=${new Date().toISOString().slice(0, 7)}`)).body.rows.filter((x) => x.student_id === st.id);
   assert.ok(h.find((x) => x.partner === 1 && x.full_name === 'Ana Dupla').answered_at);
   assert.ok(!h.find((x) => x.partner === 0).answered_at);
+  // Segundo cadastro: cada pessoa tem os próprios registros dentro do mesmo aluno.
+  assert.equal(prot[0].person, 'dupla');
+  assert.equal(ck[0].person, 'dupla');
+  assert.equal((await admin('GET', `/data/protocols?student_id=${st.id}&person=dupla`)).body.length, 1);
+  assert.equal((await admin('GET', `/data/protocols?student_id=${st.id}&person=titular`)).body.length, 0);
+  await admin('POST', '/data/assessments', { student_id: st.id, person: 'titular', date: '2026-11-01', type: 'inicial', status: 'realizada' });
+  assert.equal((await admin('GET', `/data/assessments?student_id=${st.id}&person=dupla`)).body.length, 0);
+  const ckT = (await admin('GET', `/aluno-checklist/${st.id}`)).body;
+  const ckD = (await admin('GET', `/aluno-checklist/${st.id}?pessoa=dupla`)).body;
+  assert.equal(ckT.items.find((i) => i.key === 'anamnese').done, false);
+  assert.equal(ckD.items.find((i) => i.key === 'anamnese').done, true);
+  assert.equal(ckD.items.find((i) => i.key === 'fisica').done, false);
+  assert.equal(ckD.items.find((i) => i.key === 'lgpd').done, true);
+  assert.equal((await admin('PUT', `/aluno-checklist/${st.id}/fotos?pessoa=dupla`, { done: true })).status, 200);
+  assert.equal((await admin('GET', `/aluno-checklist/${st.id}`)).body.items.find((i) => i.key === 'fotos').done, false);
+  const all = (await admin('GET', '/aluno-checklist')).body.students.filter((x) => x.id === st.id);
+  assert.deepEqual(all.map((x) => [x.full_name, !!x.dupla]), [['Carlos Dupla', false], ['Ana Dupla', true]]);
+  const evD = (await admin('GET', `/reports/evolution/${st.id}/resumo?pessoa=dupla&from=2026-01-01`)).body;
+  assert.equal(evD.checkins, 1);
+  assert.equal((await admin('GET', `/reports/evolution/${st.id}/resumo?from=2026-01-01`)).body.checkins, 0);
 });

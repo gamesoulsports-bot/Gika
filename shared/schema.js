@@ -310,6 +310,11 @@ export const ENTITIES = {
       { name: 'partner_birth_date', label: 'Dupla — data de nascimento', type: 'date', section: 'dupla' },
       { name: 'partner_phone', label: 'Dupla — telefone', type: 'phone', section: 'dupla' },
       { name: 'partner_email', label: 'Dupla — e-mail', type: 'email', section: 'dupla' },
+      { name: 'partner_goal', label: 'Dupla — objetivo', type: 'textarea', section: 'dupla' },
+      { name: 'partner_sport', label: 'Dupla — esporte praticado', type: 'text', section: 'dupla' },
+      { name: 'partner_sport_level', label: 'Dupla — nível esportivo', type: 'select', options: [['iniciante', 'Iniciante'], ['amador', 'Amador'], ['semiprofissional', 'Semiprofissional'], ['profissional', 'Profissional'], ['nao_atleta', 'Não atleta']], section: 'dupla' },
+      { name: 'partner_technical_notes', label: 'Dupla — observações técnicas', type: 'textarea', section: 'dupla' },
+      { name: 'partner_lgpd_consent', label: 'Dupla — consentimento LGPD registrado', type: 'bool', default: false, section: 'dupla' },
       { name: 'lgpd_consent', label: 'Consentimento LGPD registrado', type: 'bool', default: false },
       { name: 'lgpd_consent_date', label: 'Data do consentimento', type: 'date' },
       { name: 'lead_id', label: 'Lead de origem', type: 'ref', ref: 'leads', system: true },
@@ -319,6 +324,7 @@ export const ENTITIES = {
     label: 'Anamnese', plural: 'Anamneses', module: 'avaliacoes', parent: 'student_id', order: 'date DESC',
     fields: [
       { name: 'student_id', label: 'Aluno', type: 'ref', ref: 'students', required: true, list: true },
+      { name: 'person', label: 'Pessoa', type: 'select', options: [['titular', 'Titular'], ['dupla', 'Segundo cadastro']], hidden: true },
       { name: 'date', label: 'Data', type: 'date', required: true, default: 'today', list: true },
       { name: 'goals', label: 'Objetivos', type: 'textarea', list: true },
       { name: 'sport_history', label: 'Histórico esportivo', type: 'textarea' },
@@ -337,6 +343,7 @@ export const ENTITIES = {
     label: 'Protocolo de avaliação', plural: 'Protocolos de avaliação', module: 'avaliacoes', parent: 'student_id', order: 'date DESC',
     fields: [
       { name: 'student_id', label: 'Aluno', type: 'ref', ref: 'students', required: true, list: true },
+      { name: 'person', label: 'Pessoa', type: 'select', options: [['titular', 'Titular'], ['dupla', 'Segundo cadastro']], hidden: true },
       { name: 'kind', label: 'Protocolo', type: 'select', options: [['anamnese', 'Anamnese'], ['fisica', 'Avaliação física'], ['postural', 'Avaliação postural']], required: true, list: true, filter: true },
       { name: 'date', label: 'Data', type: 'date', required: true, default: 'today', list: true },
       { name: 'answers', label: 'Respostas', type: 'object' },
@@ -347,6 +354,7 @@ export const ENTITIES = {
     label: 'Avaliação', plural: 'Avaliações', module: 'avaliacoes', parent: 'student_id', order: 'date DESC',
     fields: [
       { name: 'student_id', label: 'Aluno', type: 'ref', ref: 'students', required: true, list: true, filter: true },
+      { name: 'person', label: 'Pessoa', type: 'select', options: [['titular', 'Titular'], ['dupla', 'Segundo cadastro']], hidden: true },
       { name: 'date', label: 'Data', type: 'date', required: true, default: 'today', list: true },
       { name: 'type', label: 'Tipo', type: 'select', options: [['inicial', 'Avaliação inicial'], ['reavaliacao', 'Reavaliação']], required: true, default: 'inicial', list: true, filter: true },
       { name: 'status', label: 'Situação', type: 'select', options: [['agendada', 'Agendada'], ['realizada', 'Realizada']], required: true, default: 'realizada', list: true, filter: true },
@@ -439,6 +447,7 @@ export const ENTITIES = {
     label: 'Check-in', plural: 'Check-ins', module: 'consultoria', parent: 'student_id', order: 'date DESC, id DESC',
     fields: [
       { name: 'student_id', label: 'Aluno', type: 'ref', ref: 'students', required: true, list: true, filter: true },
+      { name: 'person', label: 'Pessoa', type: 'select', options: [['titular', 'Titular'], ['dupla', 'Segundo cadastro']], hidden: true },
       { name: 'date', label: 'Data', type: 'date', required: true, default: 'today', list: true },
       { name: 'sessions_done', label: 'Sessões realizadas', type: 'number', list: true },
       { name: 'sessions_planned', label: 'Sessões planejadas', type: 'number' },
@@ -453,6 +462,7 @@ export const ENTITIES = {
     label: 'Registro de evolução', plural: 'Registros de evolução', module: 'evolucao', parent: 'student_id', order: 'date DESC, id DESC',
     fields: [
       { name: 'student_id', label: 'Aluno', type: 'ref', ref: 'students', required: true, list: true, filter: true },
+      { name: 'person', label: 'Pessoa', type: 'select', options: [['titular', 'Titular'], ['dupla', 'Segundo cadastro']], hidden: true },
       { name: 'date', label: 'Data', type: 'date', required: true, default: 'today', list: true },
       { name: 'kind', label: 'Tipo', type: 'select', options: [['frequencia', 'Frequência'], ['carga', 'Carga utilizada'], ['desempenho', 'Desempenho'], ['funcional', 'Evolução funcional'], ['teste', 'Teste'], ['medida', 'Medida corporal']], required: true, list: true, filter: true },
       { name: 'metric', label: 'Indicador (ex.: Agachamento 1RM, Salto vertical)', type: 'text', required: true, list: true },

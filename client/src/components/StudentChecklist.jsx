@@ -5,13 +5,14 @@ import { Link } from 'react-router-dom';
 import { api } from '../api.js';
 import { Modal, useToast } from './ui.jsx';
 
-export function StudentChecklist({ studentId }) {
+export function StudentChecklist({ studentId, person }) {
   const toast = useToast();
   const [d, setD] = useState(null);
-  useEffect(() => { api(`/aluno-checklist/${studentId}`).then(setD).catch((e) => toast(e.message, 'error')); }, [studentId]);
+  const qp = person === 'dupla' ? '?pessoa=dupla' : '';
+  useEffect(() => { api(`/aluno-checklist/${studentId}${qp}`).then(setD).catch((e) => toast(e.message, 'error')); }, [studentId, qp]);
   const toggle = async (it) => {
     if (it.source === 'sistema') return;
-    try { setD(await api(`/aluno-checklist/${studentId}/${it.key}`, { method: 'PUT', body: { done: !it.done } })); } catch (e) { toast(e.message, 'error'); }
+    try { setD(await api(`/aluno-checklist/${studentId}/${it.key}${qp}`, { method: 'PUT', body: { done: !it.done } })); } catch (e) { toast(e.message, 'error'); }
   };
   if (!d) return null;
   const pct = Math.round((d.done / d.total) * 100);
@@ -46,8 +47,8 @@ export function ChecklistOverview({ onClose }) {
   const toggle = async (s, it) => {
     if (it.source === 'sistema') return;
     try {
-      const r = await api(`/aluno-checklist/${s.id}/${it.key}`, { method: 'PUT', body: { done: !it.done } });
-      setD((x) => ({ ...x, students: x.students.map((y) => (y.id === s.id ? { ...y, ...r } : y)) }));
+      const r = await api(`/aluno-checklist/${s.id}/${it.key}${s.dupla ? '?pessoa=dupla' : ''}`, { method: 'PUT', body: { done: !it.done } });
+      setD((x) => ({ ...x, students: x.students.map((y) => (y.id === s.id && !!y.dupla === !!s.dupla ? { ...y, ...r } : y)) }));
     } catch (e) { toast(e.message, 'error'); }
   };
   let rows = d?.students || [];
@@ -73,8 +74,8 @@ export function ChecklistOverview({ onClose }) {
               <thead><tr><th>Aluno</th>{d.items.map(([k, l]) => <th key={k} title={l}>{l}</th>)}<th>Total</th></tr></thead>
               <tbody>
                 {rows.map((s) => (
-                  <tr key={s.id}>
-                    <td><Link to={`/alunos/${s.id}?tab=avaliacoes`} onClick={onClose}>{s.full_name}</Link></td>
+                  <tr key={`${s.id}${s.dupla ? 'd' : ''}`}>
+                    <td><Link to={`/alunos/${s.id}?tab=avaliacoes${s.dupla ? '&pessoa=dupla' : ''}`} onClick={onClose}>{s.full_name}</Link>{s.dupla && <div className="muted small">segundo cadastro de {s.holder}</div>}</td>
                     {s.items.map((it) => (
                       <td key={it.key} className="ck-cell">
                         <button type="button" className={`ck-dot ${it.done ? (it.source === 'sistema' ? 'auto' : 'on') : ''}`} disabled={it.source === 'sistema'} title={`${it.label}: ${it.done ? it.how : 'falta — clique se já tem fora do sistema'}`} onClick={() => toggle(s, it)}>

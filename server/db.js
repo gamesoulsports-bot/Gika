@@ -294,7 +294,7 @@ function migrate() {
       if (!existing.has(f.name)) {
         db.exec(`ALTER TABLE ${name} ADD COLUMN "${f.name}" ${sqlType(f.type)}`);
         // Registros antigos recebem o valor padrão do novo campo (ex.: empresa).
-        if (f.default != null && f.default !== 'today') db.prepare(`UPDATE ${name} SET "${f.name}" = ? WHERE "${f.name}" IS NULL`).run(f.default);
+        if (f.default != null && f.default !== 'today') db.prepare(`UPDATE ${name} SET "${f.name}" = ? WHERE "${f.name}" IS NULL`).run(typeof f.default === "boolean" ? (f.default ? 1 : 0) : f.default);
       }
       if (f.type === 'ref' || f.filter) db.exec(`CREATE INDEX IF NOT EXISTS idx_${name}_${f.name} ON ${name}("${f.name}")`);
     }

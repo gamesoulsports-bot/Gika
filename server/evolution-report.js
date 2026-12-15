@@ -30,13 +30,17 @@ const clean = (s, n = 1500) => String(s || '').replace(/\r/g, '').trim().slice(0
 
 /** Dados do resumo (também usados na prévia da tela). */
 export function evolutionData(studentId, from, to, opts = {}) {
-  const student = db.prepare('SELECT * FROM students WHERE id = ?').get(studentId);
-  if (!student) throw new HttpError(404, 'Aluno não encontrado.');
+  const row = db.prepare('SELECT * FROM students WHERE id = ?').get(studentId);
+  if (!row) throw new HttpError(404, 'Aluno não encontrado.');
+  // Segundo cadastro (dupla): mesmos dados do contrato, mas nome e registros próprios.
+  const dupla = opts.person === 'dupla' && row.partner_name;
+  const student = dupla ? { ...row, full_name: row.partner_name, birth_date: row.partner_birth_date, phone: row.partner_phone, email: row.partner_email, goal: row.partner_goal ?? row.goal, sport: row.partner_sport, sport_level: row.partner_sport_level, technical_notes: row.partner_technical_notes } : row;
+  const P = dupla ? " AND person = 'dupla'" : " AND (person IS NULL OR person != 'dupla')";
   const f = /^\d{4}-\d{2}-\d{2}$/.test(from || '') ? from : (student.start_date || '2000-01-01');
   const t = /^\d{4}-\d{2}-\d{2}$/.test(to || '') ? to : new Date(Date.now() - 3 * 3600e3).toISOString().slice(0, 10);
   if (f > t) throw new HttpError(400, 'A data inicial precisa ser antes da final.');
 
-  const assessments = db.prepare(`SELECT * FROM assessments WHERE student_id = ? AND status = 'realizada' AND date BETWEEN ? AND ? ORDER BY date, id`).all(studentId, f, t).map((a) => deserialize('assessments', a));
+  const assessments = db.prepare(`SELECT * FROM assessments WHERE student_id = ?${P} AND status = 'realizada' AND date BETWEEN ? AND ? ORDER BY date, id`).all(studentId, f, t).map((a) => deserialize('assessments', a));
   const assessList = assessments.map((a) => ({ id: a.id, date: a.date, type: a.type }));
   const pickA = Array.isArray(opts.avaliacoes) ? assessments.filter((a) => opts.avaliacoes.includes(a.id)) : assessments.slice();
   assessments.length = 0; assessments.push(...pickA);
@@ -71,7 +75,7 @@ export function evolutionData(studentId, from, to, opts = {}) {
       .filter(([, v]) => v && String(v).trim()),
   })).filter((c) => c.items.length);
 
-  const prots = db.prepare(`SELECT * FROM protocols WHERE student_id = ? AND date BETWEEN ? AND ? ORDER BY date, id`).all(studentId, f, t).map((p) => deserialize('protocols', p));
+  const prots = db.prepare(`SELECT * FROM protocols WHERE student_id = ?${P} AND date BETWEEN ? AND ? ORDER BY date, id`).all(studentId, f, t).map((p) => deserialize('protocols', p));
   const fisAll = prots.filter((p) => p.kind === 'fisica');
   const fisList = fisAll.map((p) => ({ id: p.id, date: p.date }));
   const fis = Array.isArray(opts.fichas) ? fisAll.filter((p) => opts.fichas.includes(p.id)) : fisAll;
@@ -87,7 +91,7 @@ export function evolutionData(studentId, from, to, opts = {}) {
   }
   const fisDates = fisCols.map((f) => f.date);
   // Anamnese: a ficha mais recente (protocolo novo ou ficha antiga).
-  const anaP = db.prepare(`SELECT * FROM protocols WHERE student_id = ? AND kind = 'anamnese' ORDER BY date DESC, id DESC LIMIT 1`).get(studentId);
+  const anaP = db.prepare(`SELECT * FROM protocols WHERE student_id = ?${P} AND kind = 'anamnese' ORDER BY date DESC, id DESC LIMIT 1`).get(studentId);
   let anamnese = null;
   if (anaP) {
     const ans = deserialize('protocols', anaP).answers || {};
@@ -96,7 +100,7 @@ export function evolutionData(studentId, from, to, opts = {}) {
       .map((it) => [it.label, it.type === 'yesno' ? (ans[it.id] === true || ans[it.id] === 'sim' || ans[it.id] === 'Sim' ? 'Sim' : ans[it.id] === false ? 'Não' : String(ans[it.id])) : clean(ans[it.id], 800)]);
     anamnese = { date: anaP.date, rows };
   } else {
-    const a = db.prepare('SELECT * FROM anamneses WHERE student_id = ? ORDER BY date DESC, id DESC LIMIT 1').get(studentId);
+    const a = db.prepare(`SELECT * FROM anamneses WHERE student_id = ?${P} ORDER BY date DESC, id DESC LIMIT 1`).get(studentId);
     if (a) anamnese = { date: a.date, rows: [['Objetivos', a.goals], ['Histórico esportivo', a.sport_history], ['Lesões', a.injury_history], ['Cirurgias', a.surgeries], ['Condições de saúde', a.health_conditions], ['Medicamentos', a.medications], ['Limitações funcionais', a.functional_limitations], ['Sintomas', a.symptoms], ['Rotina', a.routine], ['Observações', a.notes]].filter(([, v]) => v && String(v).trim()).map(([k, v]) => [k, clean(v, 800)]) };
   }
   if (anamnese && !anamnese.rows.length) anamnese = null;
@@ -124,12 +128,12 @@ export function evolutionData(studentId, from, to, opts = {}) {
     })(),
   } : null;
 
-  const progRows = db.prepare('SELECT metric, value, unit, date FROM progress WHERE student_id = ? AND date BETWEEN ? AND ? AND value IS NOT NULL ORDER BY metric, date, id').all(studentId, f, t);
+  const progRows = db.prepare(`SELECT metric, value, unit, date FROM progress WHERE student_id = ?${P} AND date BETWEEN ? AND ? AND value IS NOT NULL ORDER BY metric, date, id`).all(studentId, f, t);
   const byMetric = new Map();
   for (const p of progRows) { if (!byMetric.has(p.metric)) byMetric.set(p.metric, []); byMetric.get(p.metric).push(p); }
   const indicators = [...byMetric.entries()].map(([metric, arr]) => ({ metric, unit: arr[arr.length - 1].unit || '', points: arr.map((p) => ({ date: p.date, value: Number(p.value) })) }));
 
-  const checkins = db.prepare('SELECT date, sessions_done, sessions_planned, effort, feedback FROM checkins WHERE student_id = ? AND date BETWEEN ? AND ? ORDER BY date').all(studentId, f, t);
+  const checkins = db.prepare(`SELECT date, sessions_done, sessions_planned, effort, feedback FROM checkins WHERE student_id = ?${P} AND date BETWEEN ? AND ? ORDER BY date`).all(studentId, f, t);
   const done = checkins.reduce((s, c) => s + (c.sessions_done || 0), 0);
   const planned = checkins.reduce((s, c) => s + (c.sessions_planned || 0), 0);
   const efforts = checkins.map((c) => c.effort).filter((e) => e != null);
@@ -189,7 +193,7 @@ export const SECTIONS = ['mensagem', 'anamnese', 'testes', 'postura', 'medicoes'
 const listParam = (v, sep = ',') => (v == null ? null : String(v).split(sep).map((x) => x.trim()).filter(Boolean));
 
 const idList = (v) => (v == null ? undefined : String(v).split(',').map(Number).filter((n) => Number.isInteger(n) && n > 0));
-export function evolutionOpts(q = {}) { return { fichas: idList(q.fichas), avaliacoes: idList(q.avaliacoes) }; }
+export function evolutionOpts(q = {}) { return { fichas: idList(q.fichas), avaliacoes: idList(q.avaliacoes), person: q.pessoa === 'dupla' ? 'dupla' : null }; }
 
 export function evolutionPdf(res, studentId, q = {}) {
   const { from, to, msg, next, secoes, indicadores, medidas, checkins: ckParam, obsPostura, conclusao } = q;

@@ -188,6 +188,10 @@ export function list(entityName, query = {}) {
     where.push('t.student_id IN (SELECT id FROM students WHERE category = ?)');
     params.push(String(query.student_category));
   }
+  if (query.person && ent.fields.some((f) => f.name === 'person')) {
+    if (query.person === 'dupla') where.push("t.person = 'dupla'");
+    else where.push("(t.person IS NULL OR t.person != 'dupla')");
+  }
   if (query.exclude_status) {
     where.push(`t.status <> ?`);
     params.push(query.exclude_status);

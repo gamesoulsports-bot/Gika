@@ -5,8 +5,8 @@ import { EntityTable, Loading, PageHead, RefSelect, Tabs, useLoad } from '../com
 import { LineChart } from '../components/Charts.jsx';
 
 /** Comparação entre avaliação inicial e reavaliações, por teste/medida. */
-export function AssessmentCompare({ studentId }) {
-  const state = useLoad(() => api(`/students/${studentId}/assessments/compare`), [studentId]);
+export function AssessmentCompare({ studentId, person }) {
+  const state = useLoad(() => api(`/students/${studentId}/assessments/compare${person === 'dupla' ? '?pessoa=dupla' : ''}`), [studentId, person]);
   const [metric, setMetric] = useState('');
   return (
     <div className="card">

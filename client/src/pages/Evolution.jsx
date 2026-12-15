@@ -11,8 +11,8 @@ function summary(rows) {
 }
 
 /** Gráficos de evolução por indicador, com comparação entre dois períodos. */
-export function ProgressCharts({ studentId }) {
-  const state = useLoad(() => data.list('progress', { student_id: studentId, limit: 5000 }), [studentId]);
+export function ProgressCharts({ studentId, person }) {
+  const state = useLoad(() => data.list('progress', { student_id: studentId, person: person || 'titular', limit: 5000 }), [studentId, person]);
   const [metric, setMetric] = useState('');
   const [pa, setPa] = useState({ from: addDays(todayStr(), -60), to: addDays(todayStr(), -31) });
   const [pb, setPb] = useState({ from: addDays(todayStr(), -30), to: todayStr() });

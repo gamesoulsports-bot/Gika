@@ -78,16 +78,19 @@ export function footer(doc) {
 const fmtNum = (v) => (v === null || v === undefined ? '—' : Number(v).toLocaleString('pt-BR'));
 const diff = (a, b) => (a == null || b == null ? '—' : (b - a > 0 ? '+' : '') + fmtNum(Math.round((b - a) * 100) / 100));
 
+// Segundo cadastro (dupla): mesmos dados do contrato, com nome e contatos da segunda pessoa.
+const asPerson = (st, dupla) => (dupla && st?.partner_name ? { ...st, full_name: st.partner_name, birth_date: st.partner_birth_date, phone: st.partner_phone, email: st.partner_email, goal: st.partner_goal ?? st.goal } : st);
+
 export function assessmentPdf(res, assessmentId, compareId, obs) {
   const a = deserialize('assessments', db.prepare('SELECT * FROM assessments WHERE id = ?').get(assessmentId));
   if (!a) throw new HttpError(404, 'Avaliação não encontrada.');
-  const student = db.prepare('SELECT * FROM students WHERE id = ?').get(a.student_id);
+  const student = asPerson(db.prepare('SELECT * FROM students WHERE id = ?').get(a.student_id), a.person === 'dupla');
   let base = null;
   if (compareId) base = deserialize('assessments', db.prepare('SELECT * FROM assessments WHERE id = ? AND student_id = ?').get(compareId, a.student_id));
   else
     base = deserialize(
       'assessments',
-      db.prepare(`SELECT * FROM assessments WHERE student_id = ? AND status = 'realizada' AND id <> ? AND date <= ? ORDER BY date ASC, id ASC LIMIT 1`).get(a.student_id, a.id, a.date)
+      db.prepare(`SELECT * FROM assessments WHERE student_id = ? AND ${a.person === 'dupla' ? "person = 'dupla'" : "(person IS NULL OR person != 'dupla')"} AND status = 'realizada' AND id <> ? AND date <= ? ORDER BY date ASC, id ASC LIMIT 1`).get(a.student_id, a.id, a.date)
     );
 
   const doc = startDoc(res, `avaliacao-${a.id}.pdf`, `Relatório de ${a.type === 'inicial' ? 'avaliação inicial' : 'reavaliação'} — ${br(a.date)}`, student);
@@ -130,9 +133,11 @@ export function assessmentPdf(res, assessmentId, compareId, obs) {
   doc.end();
 }
 
-export function monthlyPdf(res, studentId, month, obs) {
+export function monthlyPdf(res, studentId, month, obs, pessoa) {
+  const dupla = pessoa === 'dupla';
+  const P = dupla ? " AND person = 'dupla'" : " AND (person IS NULL OR person != 'dupla')";
   if (!/^\d{4}-\d{2}$/.test(month || '')) throw new HttpError(400, 'Informe o mês no formato AAAA-MM.');
-  const student = db.prepare('SELECT * FROM students WHERE id = ?').get(studentId);
+  const student = asPerson(db.prepare('SELECT * FROM students WHERE id = ?').get(studentId), dupla);
   if (!student) throw new HttpError(404, 'Aluno não encontrado.');
   const from = `${month}-01`;
   const to = `${month}-31`;
@@ -141,14 +146,14 @@ export function monthlyPdf(res, studentId, month, obs) {
 
   const sessions = db.prepare(`SELECT COUNT(*) c FROM events WHERE student_id = ? AND type = 'treino' AND status = 'concluido' AND substr(start_at,1,10) BETWEEN ? AND ?`).get(studentId, from, to).c;
   const missed = db.prepare(`SELECT COUNT(*) c FROM events WHERE student_id = ? AND type = 'treino' AND status = 'cancelado' AND substr(start_at,1,10) BETWEEN ? AND ?`).get(studentId, from, to).c;
-  const checkins = db.prepare('SELECT * FROM checkins WHERE student_id = ? AND date BETWEEN ? AND ? ORDER BY date').all(studentId, from, to);
+  const checkins = db.prepare(`SELECT * FROM checkins WHERE student_id = ?${P} AND date BETWEEN ? AND ? ORDER BY date`).all(studentId, from, to);
   section(doc, 'Frequência');
   const done = checkins.reduce((s, c) => s + (c.sessions_done || 0), 0);
   const planned = checkins.reduce((s, c) => s + (c.sessions_planned || 0), 0);
   field(doc, 'Sessões presenciais concluídas', `${sessions}${missed ? ` (${missed} cancelada(s))` : ''}`);
   if (checkins.length) field(doc, 'Sessões relatadas nos check-ins', planned ? `${done} de ${planned} (${Math.round((done / planned) * 100)}%)` : String(done));
 
-  const progress = db.prepare('SELECT * FROM progress WHERE student_id = ? AND date BETWEEN ? AND ? ORDER BY metric, date').all(studentId, from, to);
+  const progress = db.prepare(`SELECT * FROM progress WHERE student_id = ?${P} AND date BETWEEN ? AND ? ORDER BY metric, date`).all(studentId, from, to);
   if (progress.length) {
     section(doc, 'Evolução no período');
     const byMetric = new Map();
@@ -179,7 +184,7 @@ export function monthlyPdf(res, studentId, month, obs) {
       )
     );
   }
-  const assessments = db.prepare(`SELECT * FROM assessments WHERE student_id = ? AND status = 'realizada' AND date BETWEEN ? AND ?`).all(studentId, from, to);
+  const assessments = db.prepare(`SELECT * FROM assessments WHERE student_id = ?${P} AND status = 'realizada' AND date BETWEEN ? AND ?`).all(studentId, from, to);
   if (assessments.length) {
     section(doc, 'Avaliações realizadas');
     assessments.forEach((a) => field(doc, `${br(a.date)} — ${a.type === 'inicial' ? 'Avaliação inicial' : 'Reavaliação'}`, a.notes || 'Ver relatório de avaliação.'));

@@ -50,7 +50,7 @@ export function Question({ it, a, set }) {
   }
 }
 
-export function ProtocolForm({ kind, student, initial, onClose, onSaved }) {
+export function ProtocolForm({ kind, student, initial, person, onClose, onSaved }) {
   const toast = useToast();
   const def = PROTOCOLS[kind];
   const [date, setDate] = useState(initial?.date || todayStr());
@@ -78,7 +78,7 @@ export function ProtocolForm({ kind, student, initial, onClose, onSaved }) {
   async function save() {
     setBusy(true);
     try {
-      const body = { student_id: student.id, kind, date, answers: a, notes };
+      const body = { student_id: student.id, kind, date, answers: a, notes, ...(initial ? {} : { person: person === 'dupla' ? 'dupla' : 'titular' }) };
       const row = initial ? await data.update('protocols', initial.id, body) : await data.create('protocols', body);
       toast('Protocolo salvo.');
       onSaved(row);
@@ -172,9 +172,9 @@ const LINK_TEXT = {
   },
 };
 
-export function StudentLinkModal({ s: s0, kind: kind0 = 'anamnese', switchable = false, onClose }) {
+export function StudentLinkModal({ s: s0, kind: kind0 = 'anamnese', switchable = false, person: person0, onClose }) {
   const [kind, setKind] = useState(kind0);
-  const [who, setWho] = useState('aluno'); // 'aluno' ou 'dupla' (casal num cadastro só)
+  const [who, setWho] = useState(person0 === 'dupla' ? 'dupla' : 'aluno'); // 'aluno' ou 'dupla' (casal num cadastro só)
   const [s, setS] = useState(s0);
   const toast = useToast();
   const [url, setUrl] = useState('');
@@ -234,10 +234,10 @@ export function StudentLinkModal({ s: s0, kind: kind0 = 'anamnese', switchable =
 }
 
 /** Lista dos protocolos do aluno (dos tipos pedidos) com novo, ver, editar, exportar e excluir. */
-export function ProtocolsPanel({ s, kinds }) {
+export function ProtocolsPanel({ s, kinds, person }) {
   const toast = useToast();
   const { user } = useAuth();
-  const state = useLoad(() => data.list('protocols', { student_id: s.id }), [s.id]);
+  const state = useLoad(() => data.list('protocols', { student_id: s.id, person: person || 'titular' }), [s.id, person]);
   const [form, setForm] = useState(null); // { kind, initial }
   const [view, setView] = useState(null);
   const [linkOpen, setLinkOpen] = useState(false);
@@ -284,8 +284,8 @@ export function ProtocolsPanel({ s, kinds }) {
           );
         }}
       </Loading>
-      {form && <ProtocolForm kind={form.kind} student={s} initial={form.initial} onClose={() => setForm(null)} onSaved={(row) => { setForm(null); state.reload(); setView(row); }} />}
-      {linkOpen && <StudentLinkModal s={s} kind={linkOpen} switchable onClose={() => { setLinkOpen(false); state.reload(); }} />}
+      {form && <ProtocolForm kind={form.kind} student={s} person={person} initial={form.initial} onClose={() => setForm(null)} onSaved={(row) => { setForm(null); state.reload(); setView(row); }} />}
+      {linkOpen && <StudentLinkModal s={s} kind={linkOpen} switchable person={person} onClose={() => { setLinkOpen(false); state.reload(); }} />}
       {view && <ProtocolView row={view} student={s} onClose={() => setView(null)} onEdit={() => { setForm({ kind: view.kind, initial: view }); setView(null); }} />}
     </div>
   );

@@ -94,6 +94,7 @@ function recordConsent(l, req, actor) {
     if (has) continue;
     create('privacy_consents', { subject_type: 'aluno', subject_name: l.student.full_name, student_id: l.student_id, purpose, legal_basis: purpose === 'dados_saude' ? 'consentimento' : 'contrato', granted: true, date: today, method: 'link_aluno', policy_version: version, evidence }, actor);
   }
+  if (l.partner) db.prepare('UPDATE students SET partner_lgpd_consent = 1 WHERE id = ?').run(l.student_id);
 }
 
 // ---------- Equipe (logada): gerar o link ----------
@@ -286,6 +287,7 @@ formPublicRoutes.post('/:token', (req, res) => {
         feedback: feedback.slice(0, 5000) || null,
         difficulties: answers.difficulties || null,
         status: 'pendente',
+        person: l.partner ? 'dupla' : null,
       }, actor);
       db.prepare("UPDATE student_form_links SET used_at = datetime('now') WHERE id = ?").run(l.id);
       return c;
@@ -294,7 +296,7 @@ formPublicRoutes.post('/:token', (req, res) => {
     return res.status(201).json({ ok: true, id: row.id });
   }
   const row = db.transaction(() => {
-    const p = create('protocols', { student_id: l.student_id, kind: l.kind, date: new Date().toISOString().slice(0, 10), answers, notes: l.student.holder ? `Preenchido pela dupla (${l.student.full_name}) pelo link.` : 'Preenchido pelo aluno pelo link.' }, actor);
+    const p = create('protocols', { student_id: l.student_id, person: l.partner ? 'dupla' : null, kind: l.kind, date: new Date().toISOString().slice(0, 10), answers, notes: l.student.holder ? `Preenchido pela dupla (${l.student.full_name}) pelo link.` : 'Preenchido pelo aluno pelo link.' }, actor);
     db.prepare("UPDATE student_form_links SET used_at = datetime('now'), protocol_id = ? WHERE id = ?").run(p.id, l.id);
     return p;
   })();

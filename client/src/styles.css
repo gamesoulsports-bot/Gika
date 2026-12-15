@@ -1268,3 +1268,6 @@ input, select, textarea { border-radius: 5px; }
 .sec-bubble:hover { transform: none; background: #2b2e33; }
 .sec-bubble::after { width: 10px; height: 10px; top: 4px; right: 4px; border-width: 2px; border-color: #15171a; }
 .sec-bubble-tip { right: 62px; border-radius: 4px; }
+.person-switch { display: flex; align-items: center; gap: 10px; margin: -4px 0 12px; flex-wrap: wrap; }
+.person-switch .seg button { display: inline-flex; gap: 6px; align-items: baseline; }
+.person-switch .seg button.on .muted { color: inherit; opacity: .75; }

@@ -48,7 +48,7 @@ function RenewModal({ student, onClose, onDone }) {
   );
 }
 
-function PersonalData({ s, reload }) {
+function PersonalData({ s, reload, person, setPerson }) {
   const { user } = useAuth();
   const toast = useToast();
   const nav = useNavigate();
@@ -56,6 +56,40 @@ function PersonalData({ s, reload }) {
   const [renewing, setRenewing] = useState(false);
   const fields = ENTITIES.students.fields.filter((f) => !['lead_id'].includes(f.name) && f.section !== 'dupla');
   const partnerFields = ENTITIES.students.fields.filter((f) => f.section === 'dupla');
+  const [editingP, setEditingP] = useState(false);
+  const notPartner = ENTITIES.students.fields.filter((f) => f.section !== 'dupla').map((f) => f.name);
+  const SHARED = ['category', 'program_id', 'start_date', 'contract_end_date', 'billing_period', 'follow_type', 'frequency', 'status'];
+  const sharedFields = fields.filter((f) => SHARED.includes(f.name));
+  const pLabel = (f) => f.label.replace('Dupla — ', '').replace(/^./, (c) => c.toUpperCase());
+  if (person === 'dupla' && s.partner_name) {
+    return (
+      <div className="card">
+        <div className="card-head">
+          <h2 style={{ margin: 0 }}>Dados do segundo cadastro</h2>
+          <div className="row"><button className="btn" onClick={() => setEditingP(true)}>Editar</button></div>
+        </div>
+        {!s.partner_lgpd_consent && <div className="alert warn" style={{ marginBottom: 12 }}>Consentimento para tratamento de dados (LGPD) de {s.partner_name} ainda não registrado.</div>}
+        <div className="form-grid">
+          {partnerFields.map((f) => (
+            <div key={f.name} style={f.type === 'textarea' ? { gridColumn: '1 / -1' } : {}}>
+              <div className="muted small">{pLabel(f)}</div>
+              <div className="pre">{f.type === 'textarea' ? s[f.name] || '—' : formatValue(f, s)}</div>
+            </div>
+          ))}
+        </div>
+        <div style={{ marginTop: 18, paddingTop: 14, borderTop: '1px solid var(--border, #e5e5e5)' }}>
+          <h3 style={{ margin: '0 0 4px' }}>Contrato (compartilhado com {s.full_name})</h3>
+          <div className="muted small" style={{ marginBottom: 10 }}>Plano, datas e status são os mesmos do titular. A mensalidade fica no titular.</div>
+          <div className="form-grid">
+            {sharedFields.map((f) => (
+              <div key={f.name}><div className="muted small">{f.label}</div><div className="pre">{formatValue(f, s)}</div></div>
+            ))}
+          </div>
+        </div>
+        {editingP && <EntityForm entity="students" initial={s} hide={notPartner} title={`Editar segundo cadastro — ${s.partner_name}`} canDelete={false} onClose={() => setEditingP(false)} onSaved={() => { setEditingP(false); reload(); }} />}
+      </div>
+    );
+  }
   async function setStatus(status) {
     const msg = status === 'arquivado' ? 'Arquivar este aluno? Ele deixará de aparecer nas listas e indicadores de ativos.' : `Alterar status para "${optionLabel(STUDENT_STATUS, status)}"?`;
     if (!window.confirm(msg)) return;
@@ -104,28 +138,27 @@ function PersonalData({ s, reload }) {
         {s.lead_id && <div><div className="muted small">Origem comercial</div><Link to={`/crm?lead=${s.lead_id}`}>Ver lead</Link></div>}
       </div>
       <div style={{ marginTop: 18, paddingTop: 14, borderTop: '1px solid var(--border, #e5e5e5)' }}>
-        <h3 style={{ margin: '0 0 4px' }}>Dupla</h3>
-        <div className="muted small" style={{ marginBottom: 10 }}>
-          {s.partner_name ? 'Treina junto neste cadastro. O pagamento fica no cadastro principal.' : 'Sem dupla. Para incluir, clique em Editar e preencha os campos "Dupla".'}
-        </div>
-        {s.partner_name && (
-          <div className="form-grid">
-            {partnerFields.map((f) => (
-              <div key={f.name}>
-                <div className="muted small">{f.label.replace('Dupla — ', '')}</div>
-                <div className="pre">{formatValue(f, s)}</div>
-              </div>
-            ))}
+        <h3 style={{ margin: '0 0 4px' }}>Segundo cadastro (dupla)</h3>
+        {s.partner_name ? (
+          <div className="row" style={{ gap: 10 }}>
+            <span className="muted small">{s.partner_name} treina junto neste cadastro e tem a própria ficha: dados, anamnese, avaliações, checklist, check-ins e links.</span>
+            <button className="btn sm primary" onClick={() => setPerson('dupla')}>Abrir ficha de {s.partner_name.split(' ')[0]}</button>
+          </div>
+        ) : (
+          <div className="row" style={{ gap: 10 }}>
+            <span className="muted small">Se outra pessoa treina junto (ex.: casal), adicione o segundo cadastro. O pagamento continua neste cadastro.</span>
+            <button className="btn sm" onClick={() => setEditingP(true)}>＋ Segundo cadastro</button>
           </div>
         )}
       </div>
+      {editingP && <EntityForm entity="students" initial={s} hide={notPartner} title="Segundo cadastro (dupla)" canDelete={false} onClose={() => setEditingP(false)} onSaved={() => { setEditingP(false); reload(); }} />}
       {editing && <EntityForm entity="students" initial={s} onClose={() => setEditing(false)} onSaved={() => { setEditing(false); reload(); }} />}
       {renewing && <RenewModal student={s} onClose={() => setRenewing(false)} onDone={() => { setRenewing(false); reload(); }} />}
     </div>
   );
 }
 
-function Assessments({ s }) {
+function Assessments({ s, person }) {
   const [attach, setAttach] = useState(false);
   const [viewDoc, setViewDoc] = useState(null);
   const toastA = useToast();
@@ -141,7 +174,7 @@ function Assessments({ s }) {
   const [rk, setRk] = useState(0);
   return (
     <div className="stack">
-      <EntityTable entity="assessments" params={{ student_id: s.id }} reloadKey={rk} createLabel="Nova avaliação"
+      <EntityTable entity="assessments" params={{ student_id: s.id, person }} reloadKey={rk} createLabel="Nova avaliação"
         toolbar={<button className="btn" onClick={() => setAttach(true)} title="Anexar a avaliação pronta, sem digitar os resultados">📎 Anexar avaliação</button>}
         rowActions={(r) => (
           <>
@@ -152,8 +185,8 @@ function Assessments({ s }) {
           </>
         )} />
       {viewDoc && <Viewer doc={viewDoc} onClose={() => setViewDoc(null)} />}
-      {attach && <AttachAssessment s={s} onClose={() => setAttach(false)} onSaved={() => { setAttach(false); setRk((x) => x + 1); }} />}
-      <AssessmentCompare studentId={s.id} key={rk} />
+      {attach && <AttachAssessment s={s} person={person} onClose={() => setAttach(false)} onSaved={() => { setAttach(false); setRk((x) => x + 1); }} />}
+      <AssessmentCompare studentId={s.id} person={person} key={rk} />
       <button className="btn sm" style={{ alignSelf: 'flex-start' }} onClick={() => setRk((x) => x + 1)}>Atualizar comparação</button>
     </div>
   );
@@ -173,7 +206,7 @@ const EV_SECTIONS = [
 const EV_ALL = EV_SECTIONS.map(([k]) => k);
 
 /** Anexar uma avaliação pronta (PDF/Word ou link do Drive) sem digitar os resultados um por um. */
-function AttachAssessment({ s, onClose, onSaved }) {
+function AttachAssessment({ s, person, onClose, onSaved }) {
   const toast = useToast();
   const [date, setDate] = useState(todayStr());
   const [type, setType] = useState('inicial');
@@ -197,7 +230,7 @@ function AttachAssessment({ s, onClose, onSaved }) {
         const j = await api('/documents', { method: 'POST', form: fd });
         fileLink = `${window.location.origin}/api/documents/${j.id}/file?inline=1`;
       } else if (!/^https?:\/\//i.test(fileLink)) throw new Error('Cole o link do Drive (começa com https://).');
-      await data.create('assessments', { student_id: s.id, date, type, status: 'realizada', file_link: fileLink, notes: notes || null });
+      await data.create('assessments', { student_id: s.id, person, date, type, status: 'realizada', file_link: fileLink, notes: notes || null });
       toast('Avaliação anexada.');
       onSaved();
     } catch (e) { toast(e.message, 'error'); } finally { setBusy(false); }
@@ -229,7 +262,7 @@ function AttachAssessment({ s, onClose, onSaved }) {
   );
 }
 
-function EvolutionSummary({ s }) {
+function EvolutionSummary({ s, person }) {
   const toast = useToast();
   const { user } = useAuth();
   const [from, setFrom] = useState(s.start_date || addDays(todayStr(), -90));
@@ -252,7 +285,7 @@ function EvolutionSummary({ s }) {
   const [ckTable, setCkTable] = useState(true);
   const [tick, setTick] = useState(0);
   const [editF, setEditF] = useState(null);
-  const state = useLoad(() => api(`/reports/evolution/${s.id}/resumo?from=${from}&to=${to}`), [s.id, from, to, tick]);
+  const state = useLoad(() => api(`/reports/evolution/${s.id}/resumo?from=${from}&to=${to}${person === 'dupla' ? '&pessoa=dupla' : ''}`), [s.id, from, to, tick, person]);
   const toggleSec = (k) => setSecs((v) => {
     const n = v.includes(k) ? v.filter((x) => x !== k) : [...v, k];
     localStorage.setItem('ev_secoes2', JSON.stringify(n));
@@ -287,6 +320,7 @@ function EvolutionSummary({ s }) {
   } : {};
   const params = new URLSearchParams({ from, to, msg, next, secoes: secs.join(','), obsPostura, conclusao });
   if (!ckTable) params.set('checkins', '0');
+  if (person === 'dupla') params.set('pessoa', 'dupla');
   if (d && offFis.length) params.set('fichas', fisOn.map((f) => f.id).join(','));
   if (d && offAv.length) params.set('avaliacoes', avOn.map((a) => a.id).join(','));
   if (d && offMed.length) params.set('medidas', d.measureNames.filter((n) => !offMed.includes(n)).join('|'));
@@ -370,24 +404,24 @@ function EvolutionSummary({ s }) {
           <textarea rows={3} maxLength={1500} value={next} onChange={(e) => setNext(e.target.value)} placeholder={'Ex.:\nAumentar a carga no agachamento\nTreinar 4x por semana'} />
         </label>
       )}
-      {editF && <ProtocolForm kind={editF.kind} student={s} initial={editF} onClose={() => setEditF(null)} onSaved={() => { setEditF(null); setTick((t) => t + 1); toast('Avaliação atualizada.'); }} />}
+      {editF && <ProtocolForm kind={editF.kind} student={s} person={person} initial={editF} onClose={() => setEditF(null)} onSaved={() => { setEditF(null); setTick((t) => t + 1); toast('Avaliação atualizada.'); }} />}
       <div className="small muted">Tudo num PDF só. Marque o que quer entregar; partes sem dados ficam de fora sozinhas. Desmarque uma ficha física para tirá-la do PDF (ou use “apagar” para excluí-la de vez). Os textos que você escreve aqui não ficam salvos; só entram no PDF.</div>
     </div>
   );
 }
 
-function Reports({ s }) {
+function Reports({ s, person }) {
   const [month, setMonth] = useState(todayStr().slice(0, 7));
   const [obsM, setObsM] = useState('');
   const [obsA, setObsA] = useState('');
-  const state = useLoad(() => data.list('assessments', { student_id: s.id, status: 'realizada' }), [s.id]);
+  const state = useLoad(() => data.list('assessments', { student_id: s.id, status: 'realizada', person }), [s.id, person]);
   return (
     <div className="grid g2">
       <div className="card stack">
         <h3>Relatório mensal de acompanhamento</h3>
         <div className="row">
           <input type="month" style={{ width: 'auto' }} value={month} onChange={(e) => setMonth(e.target.value)} />
-          <a className="btn primary" href={`/api/reports/monthly/${s.id}?month=${month}&obs=${encodeURIComponent(obsM)}`} target="_blank" rel="noreferrer">Gerar PDF</a>
+          <a className="btn primary" href={`/api/reports/monthly/${s.id}?month=${month}&obs=${encodeURIComponent(obsM)}${person === 'dupla' ? '&pessoa=dupla' : ''}`} target="_blank" rel="noreferrer">Gerar PDF</a>
         </div>
         <label className="ev-field">Observação (entra no PDF)
           <textarea rows={3} maxLength={3000} value={obsM} onChange={(e) => setObsM(e.target.value)} placeholder="Ex.: Mês de ótima constância! Vamos focar em mobilidade de quadril." />
@@ -417,8 +451,8 @@ function Reports({ s }) {
   );
 }
 
-function Checkins({ s }) {
-  const state = useLoad(() => data.list('checkins', { student_id: s.id }), [s.id]);
+function Checkins({ s, person }) {
+  const state = useLoad(() => data.list('checkins', { student_id: s.id, person }), [s.id, person]);
   return (
     <Loading state={state}>
       {(checkins) => (
@@ -448,32 +482,49 @@ export default function StudentProfile() {
   // Abas antigas (Relatórios e Histórico) agora ficam dentro de Acompanhamento e evolução.
   const tab = raw === 'relatorios' || raw === 'historico' ? 'evolucao' : raw;
   const state = useLoad(() => data.get('students', id), [id]);
+  const pessoa = params.get('pessoa') === 'dupla' ? 'dupla' : 'titular';
+  const setPerson = (p) => { const n = new URLSearchParams(params); if (p === 'dupla') n.set('pessoa', 'dupla'); else n.delete('pessoa'); setParams(n); };
   return (
     <Loading state={state}>
-      {(s) => (
+      {(s0) => {
+        const dupla = pessoa === 'dupla' && !!s0.partner_name;
+        const person = dupla ? 'dupla' : 'titular';
+        const s = s0;
+        const name = dupla ? s.partner_name : s.full_name;
+        const phone = dupla ? s.partner_phone : s.phone;
+        return (
         <div>
           <div className="muted small" style={{ marginBottom: 6 }}><Link to="/alunos">← Alunos</Link></div>
-          <PageHead title={s.full_name} sub={[optionLabel(CATEGORIES, s.category), s.program_id_label, s.sport, `desde ${br(s.start_date)}`].filter(Boolean).join(' · ')}>
+          <PageHead title={name} sub={[dupla && `segundo cadastro de ${s.full_name}`, optionLabel(CATEGORIES, s.category), s.program_id_label, dupla ? s.partner_sport : s.sport, `desde ${br(s.start_date)}`].filter(Boolean).join(' · ')}>
             <Badge value={s.status}>{optionLabel(STUDENT_STATUS, s.status)}</Badge>
-            {s.phone && <a className="btn" href={`https://wa.me/55${s.phone.replace(/\D/g, '')}`} target="_blank" rel="noreferrer">Abrir WhatsApp</a>}
+            {phone && <a className="btn" href={`https://wa.me/55${phone.replace(/\D/g, '')}`} target="_blank" rel="noreferrer">Abrir WhatsApp</a>}
           </PageHead>
-          <Tabs tabs={TABS} value={tab} onChange={(t) => setParams({ tab: t })} />
-          {tab === 'dados' && <PersonalData s={s} reload={state.reload} />}
+          {s.partner_name && (
+            <div className="person-switch">
+              <span className="muted small">Cadastro:</span>
+              <div className="seg">
+                <button className={!dupla ? 'on' : ''} onClick={() => setPerson('titular')}>{s.full_name} <span className="muted small">titular</span></button>
+                <button className={dupla ? 'on' : ''} onClick={() => setPerson('dupla')}>{s.partner_name} <span className="muted small">segundo cadastro</span></button>
+              </div>
+            </div>
+          )}
+          <Tabs tabs={TABS} value={tab} onChange={(t) => setParams(dupla ? { tab: t, pessoa: 'dupla' } : { tab: t })} />
+          {tab === 'dados' && <PersonalData s={s} reload={state.reload} person={person} setPerson={setPerson} />}
           {(tab === 'avaliacoes' || tab === 'anamnese') && (
             <div className="stack">
-              <StudentChecklist studentId={s.id} />
-              <ProtocolsPanel s={s} kinds={['anamnese', 'fisica', 'postural']} />
-              <Assessments s={s} />
-              <EntityTable entity="anamneses" params={{ student_id: s.id }} createLabel="Nova anamnese (resumo)" />
+              <StudentChecklist studentId={s.id} person={person} key={`ck${person}`} />
+              <ProtocolsPanel s={s} person={person} kinds={['anamnese', 'fisica', 'postural']} key={`pp${person}`} />
+              <Assessments s={s} person={person} key={`as${person}`} />
+              <EntityTable entity="anamneses" params={{ student_id: s.id, person }} createLabel="Nova anamnese (resumo)" />
             </div>
           )}
           {tab === 'evolucao' && (
             <div className="stack">
-              <EvolutionSummary s={s} />
-              <ProgressCharts studentId={s.id} />
-              <EntityTable entity="progress" params={{ student_id: s.id }} createLabel="Novo registro" />
-              <Checkins s={s} />
-              <Reports s={s} />
+              <EvolutionSummary s={s} person={person} key={`ev${person}`} />
+              <ProgressCharts studentId={s.id} person={person} />
+              <EntityTable entity="progress" params={{ student_id: s.id, person }} createLabel="Novo registro" />
+              <Checkins s={s} person={person} />
+              <Reports s={s} person={person} />
             </div>
           )}
           {tab === 'comunicacao' && (
@@ -484,7 +535,8 @@ export default function StudentProfile() {
           )}
           {tab === 'documentos' && <DocumentsPanel studentId={s.id} />}
         </div>
-      )}
+        );
+      }}
     </Loading>
   );
 }
