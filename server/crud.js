@@ -183,6 +183,11 @@ export function list(entityName, query = {}) {
       params.push(v === 'true' || v === '1' ? 1 : 0);
     }
   }
+  // Filtra pela classificação do aluno (ex.: só treinos de alunos presenciais/personal).
+  if (query.student_category && ent.fields.some((f) => f.name === 'student_id')) {
+    where.push('t.student_id IN (SELECT id FROM students WHERE category = ?)');
+    params.push(String(query.student_category));
+  }
   if (query.exclude_status) {
     where.push(`t.status <> ?`);
     params.push(query.exclude_status);
