@@ -50,6 +50,42 @@ export const PROTOCOLS = {
       },
     ],
   },
+  checkin_mensal: {
+    title: 'Check-in do mês',
+    short: 'Check-in mensal',
+    intro: 'Um resumo rápido de como foi o seu mês de treinos. Leva 2 minutos.',
+    studentOnly: true,
+    sections: [
+      {
+        title: 'Seu mês de treinos',
+        items: [
+          { id: 'sessions_done', label: 'Quantos treinos você fez neste mês?', type: 'number' },
+          { id: 'sessions_planned', label: 'Quantos treinos estavam planejados para o mês?', type: 'number' },
+          { id: 'effort', label: 'De 0 a 10, como foi o esforço médio do mês?', type: 'choice', options: ['0', '1', '2', '3', '4', '5', '6', '7', '8', '9', '10'] },
+          { id: 'evolucao', label: 'Sentiu evolução neste mês?', type: 'choice', options: ['Sim, bastante', 'Um pouco', 'Ainda não'] },
+          { id: 'frequencia', label: 'Conseguiu manter a frequência de treinos?', type: 'choice', options: ['Sim', 'Em parte', 'Não'] },
+        ],
+      },
+      {
+        title: 'Corpo e rotina no mês',
+        items: [
+          { id: 'dor', label: 'Teve alguma dor ou desconforto no mês?', type: 'choice', options: ['Não', 'Levemente', 'Sim'], obs: true },
+          { id: 'sono', label: 'Como foi o seu sono no mês?', type: 'choice', options: ['Bom', 'Regular', 'Ruim'] },
+          { id: 'alimentacao', label: 'Como foi a alimentação no mês?', type: 'choice', options: ['Boa', 'Regular', 'Ruim'] },
+          { id: 'energia', label: 'Como está a sua energia e disposição?', type: 'choice', options: ['Alta', 'Normal', 'Baixa'] },
+          { id: 'peso', label: 'Peso atual (opcional, em kg)', type: 'text' },
+        ],
+      },
+      {
+        title: 'Próximo mês',
+        items: [
+          { id: 'objetivo_mes', label: 'O que você quer melhorar no próximo mês?', type: 'textarea' },
+          { id: 'feedback', label: 'Como você se sentiu no mês? O que mais gostou?', type: 'textarea' },
+          { id: 'difficulties', label: 'O que ficou difícil? (horário, motivação, local, equipamento…)', type: 'textarea' },
+        ],
+      },
+    ],
+  },
   anamnese: {
     title: 'Ficha de anamnese',
     short: 'Anamnese',
@@ -211,3 +247,26 @@ export function answerText(item, v, obs) {
   if (obs) t = t ? `${t} — ${obs}` : obs;
   return t;
 }
+
+// Check-in semestral: as perguntas completas do check-in + um balanço dos 6 meses.
+PROTOCOLS.checkin_semestral = {
+  title: 'Check-in do semestre',
+  short: 'Check-in semestral',
+  intro: 'Um balanço dos seus últimos 6 meses de treino. Leva uns 4 minutos.',
+  studentOnly: true,
+  sections: [
+    ...PROTOCOLS.checkin.sections.map((sec) => ({
+      ...sec,
+      items: sec.items.map((it) => (it.id === 'sessions_done' ? { ...it, label: 'Em média, quantos treinos você fez por semana neste semestre?' }
+        : it.id === 'sessions_planned' ? { ...it, label: 'Quantos treinos por semana estavam planejados?' } : it)),
+    })),
+    {
+      title: 'Balanço do semestre',
+      items: [
+        { id: 'objetivo_atingido', label: 'Você atingiu o objetivo que tinha para estes 6 meses?', type: 'choice', options: ['Sim', 'Em parte', 'Ainda não'] },
+        { id: 'satisfacao', label: 'Quão satisfeita(o) você está com o acompanhamento?', type: 'choice', options: ['Muito', 'Satisfeita(o)', 'Pouco'] },
+        { id: 'proximo_objetivo', label: 'Qual é o seu objetivo para os próximos 6 meses?', type: 'textarea' },
+      ],
+    },
+  ],
+};

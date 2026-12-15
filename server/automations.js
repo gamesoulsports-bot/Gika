@@ -8,7 +8,7 @@ import { addDays } from './metrics.js';
 import { notify, adminIds, pruneNotifications } from './notifications.js';
 import { pruneWeekly, weekStart } from './weekly.js';
 import { weeklyReport, reportText } from './weekly-report.js';
-import { createFormLink } from './routes/forms.js';
+import { createFormLink, logCheckinSend } from './routes/forms.js';
 import { status as channelStatus, sendWhatsApp, sendEmail, normalizePhone } from './messaging.js';
 import { aiComplete, aiStatus } from './agents.js';
 
@@ -30,9 +30,16 @@ export const DEFS = {
   checkin_mensal: {
     label: 'Check-in mensal dos alunos',
     icon: '📲',
-    about: 'No dia escolhido, cada aluno ativo da consultoria recebe pelo WhatsApp o link do check-in do mês. Se o WhatsApp falhar e o aluno tiver e-mail, vai por e-mail. Quando ele responde, você recebe o aviso ✅.',
+    about: 'No dia escolhido de cada mês, cada aluno ativo da consultoria recebe pelo WhatsApp o link do check-in do mês (o formulário mensal, mais curto). Se o WhatsApp falhar e o aluno tiver e-mail, vai por e-mail. Quando ele responde, você recebe o aviso ✅.',
     usesAi: false,
     defaults: { enabled: true, time: '09:00', options: { day: 'ultimo', template: '', language: 'pt_BR', fallback_email: true } },
+  },
+  checkin_semestral: {
+    label: 'Check-in semestral dos alunos',
+    icon: '🗓️',
+    about: 'Duas vezes por ano, nos meses escolhidos, cada aluno ativo da consultoria recebe o link do check-in do semestre: as perguntas completas do treino e um balanço dos 6 meses (objetivo atingido, satisfação e próximo objetivo). Quando ele responde, você recebe o aviso ✅.',
+    usesAi: false,
+    defaults: { enabled: true, time: '09:00', options: { day: 'ultimo', months: '6,12', template: '', language: 'pt_BR', fallback_email: true } },
   },
   relatorio_semanal: {
     label: 'Relatório da semana',
@@ -89,7 +96,11 @@ export function saveConfig(key, body = {}) {
     if (k.startsWith('link_') && options[k] && !/^https?:\/\/\S+$/i.test(options[k])) throw Object.assign(new Error('Os links precisam começar com https://'), { status: 400 });
   }
   if (key === 'relatorio_semanal' && !['sex', 'sab', 'dom'].includes(options.day)) options.day = 'sex';
-  if (key === 'checkin_mensal' && options.day !== 'ultimo') {
+  if (key === 'checkin_semestral') {
+    const ms = [...new Set(String(options.months || '').split(/[^0-9]+/).map(Number).filter((n) => Number.isInteger(n) && n >= 1 && n <= 12))].sort((a, b) => a - b);
+    options.months = (ms.length ? ms : [6, 12]).join(',');
+  }
+  if (CHECKIN_KEYS.includes(key) && options.day !== 'ultimo') {
     const n = Number(options.day);
     options.day = Number.isInteger(n) && n >= 1 && n <= 28 ? String(n) : 'ultimo';
   }
@@ -110,6 +121,8 @@ const siteUrl = () => (getSettings().public_url || process.env.PUBLIC_URL || 'ht
 export const rememberSiteUrl = (url) => {
   if (/^https:\/\/[a-z0-9.-]+(:\d+)?$/i.test(url) && getSettings().public_url !== url) setSetting('public_url', url);
 };
+const CHECKIN_KEYS = ['checkin_mensal', 'checkin_semestral'];
+const monthsOf = (cfg) => String(cfg.options.months || '6,12').split(',').map(Number);
 const lastDayOfMonth = (d) => {
   const [y, m] = d.split('-').map(Number);
   return new Date(Date.UTC(y, m, 0)).getUTCDate();
@@ -233,7 +246,7 @@ function runLembretes(cfg) {
   if (o.checkin_sem_resposta) {
     const limit = new Date(Date.now() - o.dias_sem_resposta * 864e5).toISOString().slice(0, 19).replace('T', ' ');
     const rows = db.prepare(`SELECT i.id, i.student_id, s.full_name FROM automation_items i JOIN students s ON s.id = i.student_id
-      WHERE i.automation = 'checkin_mensal' AND i.answered_at IS NULL AND i.reminded_at IS NULL AND i.sent_at IS NOT NULL AND i.sent_at <= ?`).all(limit);
+      WHERE i.automation IN ('checkin_mensal', 'checkin_semestral') AND i.answered_at IS NULL AND i.reminded_at IS NULL AND i.sent_at IS NOT NULL AND i.sent_at <= ?`).all(limit);
     for (const r of rows) {
       notify({ kind: 'lembrete', title: `⏰ ${firstName(r.full_name)} ainda não respondeu o check-in`, body: `${r.full_name} recebeu o link do check-in do mês há ${o.dias_sem_resposta} dias e ainda não respondeu. Vale mandar uma mensagem.`, link: '/automacoes', dedupe: `checkin-sem-resposta:${r.id}` });
       db.prepare(`UPDATE automation_items SET reminded_at = datetime('now') WHERE id = ?`).run(r.id);
@@ -244,11 +257,12 @@ function runLembretes(cfg) {
 }
 
 // ---------- 3. Check-in mensal ----------
-export function checkinMessage(name, url) {
+export function checkinMessage(name, url, key = 'checkin_mensal') {
+  if (key === 'checkin_semestral') return `Oi, ${firstName(name)}! 💪 Chegou a hora do check-in do semestre.\nÉ um balanço dos seus últimos 6 meses, leva uns 4 minutinhos:\n${url}\n\nCom ele eu planejo os seus próximos 6 meses. Obrigada! — Gika`;
   return `Oi, ${firstName(name)}! 💪 Chegou a hora do check-in do mês.\nResponda por este link, leva uns 2 minutinhos:\n${url}\n\nAssim eu ajusto o seu treino para o próximo mês. Obrigada! — Gika`;
 }
 
-async function runCheckin(cfg, { period }) {
+async function runCheckin(cfg, { period }, key = 'checkin_mensal') {
   const ch = channelStatus();
   const o = cfg.options;
   const students = db.prepare(`SELECT DISTINCT s.id, s.full_name, s.phone, s.email FROM consulting c JOIN students s ON s.id = c.student_id
@@ -256,10 +270,10 @@ async function runCheckin(cfg, { period }) {
   const res = { whatsapp: 0, email: 0, manual: 0, erro: 0, ja: 0 };
   const lines = [];
   for (const st of students) {
-    const done = db.prepare(`SELECT status FROM automation_items WHERE automation = 'checkin_mensal' AND period = ? AND student_id = ?`).get(period, st.id);
+    const done = db.prepare(`SELECT status FROM automation_items WHERE automation = ? AND period = ? AND student_id = ?`).get(key, period, st.id);
     if (done && done.status !== 'erro' && done.status !== 'manual') { res.ja++; continue; }
-    const url = `${siteUrl()}${createFormLink(st.id, 'checkin').path}`;
-    const text = checkinMessage(st.full_name, url);
+    const url = `${siteUrl()}${createFormLink(st.id, key).path}`;
+    const text = checkinMessage(st.full_name, url, key);
     let channel = null;
     let error = null;
     if (ch.whatsapp.connected && st.phone) {
@@ -270,14 +284,15 @@ async function runCheckin(cfg, { period }) {
       } catch (e) { error = `WhatsApp: ${e.message}`; }
     }
     if (!channel && o.fallback_email && ch.email.connected && st.email) {
-      try { await sendEmail({ to: st.email, subject: 'Check-in do mês 💪', text, student_id: st.id, name: st.full_name }); channel = 'email'; error = null; } catch (e) { error = [error, `e-mail: ${e.message}`].filter(Boolean).join(' · '); }
+      try { await sendEmail({ to: st.email, subject: key === 'checkin_semestral' ? 'Check-in do semestre 💪' : 'Check-in do mês 💪', text, student_id: st.id, name: st.full_name }); channel = 'email'; error = null; } catch (e) { error = [error, `e-mail: ${e.message}`].filter(Boolean).join(' · '); }
     }
     // Sem canal automático: fica na lista "Para enviar" com o botão do WhatsApp pronto.
     const status = channel ? 'enviado' : error ? 'erro' : 'manual';
     db.prepare(`INSERT INTO automation_items (automation, period, student_id, channel, status, text, error, sent_at)
-      VALUES ('checkin_mensal', ?, ?, ?, ?, ?, ?, ?)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?)
       ON CONFLICT(automation, period, student_id) DO UPDATE SET channel = excluded.channel, status = excluded.status, text = excluded.text, error = excluded.error, sent_at = excluded.sent_at, answered_at = NULL, reminded_at = NULL`)
-      .run(period, st.id, channel || 'whatsapp', status, channel ? null : text, error, channel ? new Date().toISOString().slice(0, 19).replace('T', ' ') : null);
+      .run(key, period, st.id, channel || 'whatsapp', status, channel ? null : text, error, channel ? new Date().toISOString().slice(0, 19).replace('T', ' ') : null);
+    logCheckinSend({ studentId: st.id, kind: key, channel, status: channel ? 'enviado' : status === 'erro' ? 'erro' : 'para_enviar', error, origin: 'automacao' });
     if (channel) res[channel]++;
     else res[status]++;
     lines.push(`${st.full_name}: ${channel ? `enviado por ${channel === 'email' ? 'e-mail' : 'WhatsApp'}` : error || 'para enviar à mão (sem WhatsApp conectado)'}`);
@@ -288,8 +303,8 @@ async function runCheckin(cfg, { period }) {
   if (res.manual) parts.push(`${res.manual} para você enviar com um clique`);
   if (res.erro) parts.push(`${res.erro} com erro`);
   if (res.ja) parts.push(`${res.ja} já tinham recebido`);
-  const summary = students.length ? `Check-in de ${period}: ${parts.join(', ') || 'nada a fazer'}.` : 'Nenhum aluno ativo na consultoria.';
-  if (res.manual || res.erro) notify({ kind: 'automacao', title: `📲 Check-in do mês: ${res.manual + res.erro} aluno(s) para enviar`, body: `${summary}\nAbra Automações para enviar pelo WhatsApp com um clique.`, link: '/automacoes', dedupe: `checkin-manual:${period}:${res.manual + res.erro}` });
+  const summary = students.length ? `${key === 'checkin_semestral' ? 'Check-in semestral' : 'Check-in'} de ${period}: ${parts.join(', ') || 'nada a fazer'}.` : 'Nenhum aluno ativo na consultoria.';
+  if (res.manual || res.erro) notify({ kind: 'automacao', title: `📲 ${key === 'checkin_semestral' ? 'Check-in do semestre' : 'Check-in do mês'}: ${res.manual + res.erro} aluno(s) para enviar`, body: `${summary}\nAbra Automações para enviar pelo WhatsApp com um clique.`, link: '/automacoes', dedupe: `${key}-manual:${period}:${res.manual + res.erro}` });
   return { status: res.erro ? 'parcial' : 'ok', summary, detail: lines.join('\n') };
 }
 
@@ -378,7 +393,7 @@ const WEEKDAY = { sex: 5, sab: 6, dom: 0 };
 const WEEKDAY_LABEL = { sex: 'sexta', sab: 'sábado', dom: 'domingo' };
 const weekdayOf = (day) => new Date(`${day}T12:00:00Z`).getUTCDay();
 
-const RUNNERS = { resumo_manha: runResumo, lembretes: runLembretes, checkin_mensal: runCheckin, relatorio_semanal: runRelatorio, onboarding_gfit: runOnboardingGfit };
+const RUNNERS = { resumo_manha: runResumo, lembretes: runLembretes, checkin_mensal: runCheckin, checkin_semestral: (cfg, o) => runCheckin(cfg, o, 'checkin_semestral'), relatorio_semanal: runRelatorio, onboarding_gfit: runOnboardingGfit };
 
 export async function runAutomation(key, { trigger = 'agenda', period = null } = {}) {
   if (!DEFS[key]) throw Object.assign(new Error('Automação desconhecida.'), { status: 404 });
@@ -419,9 +434,10 @@ export function duePeriod(key, cfg, now = nowLocal()) {
     const limit = `${String(Math.min(23, h + 3)).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
     return hm <= limit && cfg.last_period !== day ? day : null;
   }
-  if (key === 'checkin_mensal') {
+  if (CHECKIN_KEYS.includes(key)) {
     const target = cfg.options.day === 'ultimo' ? lastDayOfMonth(day) : Number(cfg.options.day);
     const month = day.slice(0, 7);
+    if (key === 'checkin_semestral' && !monthsOf(cfg).includes(Number(day.slice(5, 7)))) return null;
     return Number(day.slice(8, 10)) === target && cfg.last_period !== month ? month : null;
   }
   if (key === 'onboarding_gfit') return cfg.last_period !== day ? day : null;
@@ -440,7 +456,7 @@ export async function tick(now = nowLocal()) {
     db.prepare(`INSERT INTO automations (key, enabled, time, options, last_period) VALUES (?, ?, ?, ?, ?)
       ON CONFLICT(key) DO UPDATE SET last_period = excluded.last_period`).run(key, cfg.enabled ? 1 : 0, cfg.time, JSON.stringify(cfg.options), period);
     try {
-      await runAutomation(key, { trigger: 'agenda', period: key === 'checkin_mensal' ? period : null });
+      await runAutomation(key, { trigger: 'agenda', period: CHECKIN_KEYS.includes(key) ? period : null });
     } catch {
       /* já registrado no histórico */
     }
@@ -471,8 +487,8 @@ export function overview() {
     return { ...cfg, label: def.label, icon: def.icon, about: def.about, usesAi: def.usesAi, hasTime: !!def.defaults.time, last: last || null, next: nextRun(key, cfg) };
   });
   const period = nowLocal().slice(0, 7);
-  const checkin = db.prepare(`SELECT i.id, i.period, i.status, i.channel, i.error, i.text, i.sent_at, i.answered_at, i.reminded_at, s.id student_id, s.full_name, s.phone
-    FROM automation_items i JOIN students s ON s.id = i.student_id WHERE i.automation = 'checkin_mensal' AND i.period >= ? ORDER BY i.period DESC, s.full_name`).all(previousMonth(period));
+  const checkin = db.prepare(`SELECT i.id, i.automation, i.period, i.status, i.channel, i.error, i.text, i.sent_at, i.answered_at, i.reminded_at, s.id student_id, s.full_name, s.phone
+    FROM automation_items i JOIN students s ON s.id = i.student_id WHERE i.automation IN ('checkin_mensal', 'checkin_semestral') AND i.period >= ? ORDER BY i.period DESC, s.full_name`).all(previousMonth(period));
   const consult = db.prepare(`SELECT COUNT(DISTINCT s.id) c, SUM(CASE WHEN s.phone IS NOT NULL AND s.phone <> '' THEN 1 ELSE 0 END) phone FROM consulting c JOIN students s ON s.id = c.student_id WHERE c.status = 'ativo' AND s.status = 'ativo'`).get();
   return {
     items,
@@ -508,6 +524,17 @@ function nextRun(key, cfg) {
     return `${WEEKDAY_LABEL[cfg.options.day] || 'sexta'}, ${brd(d)} às ${cfg.time}`;
   }
   if (key === 'resumo_manha') return `${cfg.last_period === day || now.slice(11, 16) > cfg.time ? brd(addDays(day, 1)) : brd(day)} às ${cfg.time}`;
+  if (key === 'checkin_semestral') {
+    const targetOf = (d) => (cfg.options.day === 'ultimo' ? lastDayOfMonth(d) : Number(cfg.options.day));
+    let m = `${day.slice(0, 7)}-01`;
+    for (let i = 0; i < 13; i++) {
+      const month = m.slice(0, 7);
+      const date = `${month}-${String(targetOf(m)).padStart(2, '0')}`;
+      if (monthsOf(cfg).includes(Number(month.slice(5, 7))) && cfg.last_period !== month && (date > day || (date === day && now.slice(11, 16) <= cfg.time))) return `${brd(date)} às ${cfg.time}`;
+      m = `${addDays(`${month}-28`, 7).slice(0, 7)}-01`;
+    }
+    return null;
+  }
   if (key === 'checkin_mensal') {
     const month = day.slice(0, 7);
     const targetOf = (d) => (cfg.options.day === 'ultimo' ? lastDayOfMonth(d) : Number(cfg.options.day));

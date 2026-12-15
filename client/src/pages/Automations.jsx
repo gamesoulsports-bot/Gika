@@ -11,7 +11,7 @@ const local = (s) => {
 };
 const STATUS = { ok: ['Concluída', 'ok'], parcial: ['Concluída com avisos', 'warn'], erro: ['Erro', 'danger'], rodando: ['Rodando…', 'brand'] };
 const ITEM = { respondido: ['✅ Respondeu', 'ok'], enviado: ['⏳ Aguardando resposta', 'warn'], manual: ['📲 Para enviar', 'brand'], erro: ['⚠️ Erro no envio', 'danger'] };
-const NAMES = { resumo_manha: 'Resumo da manhã', lembretes: 'Lembretes', checkin_mensal: 'Check-in mensal', relatorio_semanal: 'Relatório da semana', onboarding_gfit: 'Onboarding GFIT' };
+const NAMES = { resumo_manha: 'Resumo da manhã', lembretes: 'Lembretes', checkin_mensal: 'Check-in mensal', checkin_semestral: 'Check-in semestral', relatorio_semanal: 'Relatório da semana', onboarding_gfit: 'Onboarding GFIT' };
 
 export default function Automations() {
   const state = useLoad(() => api('/automacoes'), []);
@@ -93,7 +93,7 @@ function AutoCard({ it, channels, onSaved }) {
     await save({ enabled: v });
   };
   const runNow = async () => {
-    if (it.key === 'checkin_mensal' && !confirm('Isso envia agora o link do check-in para todos os alunos ativos da consultoria que ainda não receberam neste mês. Continuar?')) return;
+    if (['checkin_mensal', 'checkin_semestral'].includes(it.key) && !confirm(`Isso envia agora o link do ${it.key === 'checkin_semestral' ? 'check-in do semestre' : 'check-in do mês'} para todos os alunos ativos da consultoria que ainda não receberam neste mês. Continuar?`)) return;
     setBusy(true);
     try {
       const out = await api(`/automacoes/${it.key}/executar`, { method: 'POST' });
@@ -152,21 +152,28 @@ function AutoCard({ it, channels, onSaved }) {
             <Check v={o.checkin_sem_resposta} on={(v) => set('checkin_sem_resposta', v)} label={<>Aluno sem responder o check-in depois de <input className="auto-num" type="number" min="1" max="30" value={o.dias_sem_resposta} onChange={(e) => set('dias_sem_resposta', e.target.value)} /> dias</>} />
           </>
         )}
-        {it.key === 'checkin_mensal' && (
+        {['checkin_mensal', 'checkin_semestral'].includes(it.key) && (
           <>
+            {it.key === 'checkin_semestral' && (
+              <label className="auto-row">Meses do envio
+                <select value={o.months} onChange={(e) => set('months', e.target.value)}>
+                  {[['6,12', 'Junho e dezembro'], ['1,7', 'Janeiro e julho'], ['3,9', 'Março e setembro'], ['4,10', 'Abril e outubro'], ['2,8', 'Fevereiro e agosto'], ['5,11', 'Maio e novembro']].map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+                </select>
+              </label>
+            )}
             <label className="auto-row">Dia do envio
               <select value={o.day} onChange={(e) => set('day', e.target.value)}>
                 <option value="ultimo">Último dia do mês</option>
                 {Array.from({ length: 28 }, (_, i) => <option key={i + 1} value={String(i + 1)}>Dia {i + 1}</option>)}
               </select>
             </label>
-            <label className="auto-row">Modelo do WhatsApp (Meta) <input value={o.template || ''} onChange={(e) => set('template', e.target.value.toLowerCase())} placeholder="checkin_mensal" /></label>
+            <label className="auto-row">Modelo do WhatsApp (Meta) <input value={o.template || ''} onChange={(e) => set('template', e.target.value.toLowerCase())} placeholder={it.key} /></label>
             <Check v={o.fallback_email} on={(v) => set('fallback_email', v)} label="Se o WhatsApp falhar, mandar por e-mail" />
             <details className="small auto-help">
               <summary>Por que preciso de um modelo do WhatsApp?</summary>
               <p>O WhatsApp só deixa a empresa <b>começar</b> uma conversa com uma mensagem de modelo aprovada pela Meta. Sem o modelo, a mensagem só chega para quem falou com você nas últimas 24 horas.</p>
-              <p>No painel da Meta (WhatsApp → Modelos de mensagem), crie um modelo da categoria <b>Utilidade</b>, idioma Português (BR), com o nome <b>checkin_mensal</b> e este texto:</p>
-              <pre>Oi, {'{{1}}'}! 💪 Chegou a hora do check-in do mês. Responda por este link, leva uns 2 minutinhos: {'{{2}}'}  Obrigada! — Gika</pre>
+              <p>No painel da Meta (WhatsApp → Modelos de mensagem), crie um modelo da categoria <b>Utilidade</b>, idioma Português (BR), com o nome <b>{it.key}</b> e este texto:</p>
+              <pre>Oi, {'{{1}}'}! 💪 Chegou a hora do check-in {it.key === 'checkin_semestral' ? 'do semestre' : 'do mês'}. Responda por este link, leva uns 2 minutinhos: {'{{2}}'}  Obrigada! — Gika</pre>
               <p>Quando for aprovado, escreva o nome dele aqui e salve. O {'{{1}}'} vira o primeiro nome do aluno e o {'{{2}}'} o link dele.</p>
             </details>
           </>
@@ -222,7 +229,7 @@ function Checkins({ d, reload }) {
   return (
     <div className="card" style={{ marginTop: 16 }}>
       <div className="spread">
-        <h2>Check-in do mês — respostas</h2>
+        <h2>Check-in mensal e semestral — respostas</h2>
         {months.length > 1 && (
           <select value={month} onChange={(e) => setMonth(e.target.value)}>
             {months.map((p) => <option key={p} value={p}>{p.split('-').reverse().join('/')}</option>)}
@@ -244,7 +251,7 @@ function Checkins({ d, reload }) {
             <tbody>
               {list.map((r) => (
                 <tr key={r.id}>
-                  <td><Link to={`/alunos/${r.student_id}`}>{r.full_name}</Link>{r.error && <div className="small txt-danger">{r.error}</div>}</td>
+                  <td><Link to={`/alunos/${r.student_id}`}>{r.full_name}</Link>{r.automation === 'checkin_semestral' && <span className="badge" style={{ marginLeft: 6 }}>semestral</span>}{r.error && <div className="small txt-danger">{r.error}</div>}</td>
                   <td><span className={`badge ${ITEM[r.status]?.[1] || ''}`}>{ITEM[r.status]?.[0] || r.status}</span>{r.reminded_at && r.status === 'enviado' && <div className="small muted">lembrete enviado a você</div>}</td>
                   <td className="nowrap">{r.sent_at ? `${local(r.sent_at)}${r.channel === 'email' ? ' · e-mail' : ' · WhatsApp'}` : '—'}</td>
                   <td className="nowrap">{r.answered_at ? local(r.answered_at) : '—'}</td>

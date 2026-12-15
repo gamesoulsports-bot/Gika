@@ -1098,7 +1098,7 @@ test('Automações: check-in mensal pelo WhatsApp, aviso de resposta, lembretes,
   // Só administradores.
   const list = await admin('GET', '/automacoes');
   assert.equal(list.status, 200);
-  assert.deepEqual(list.body.items.map((i) => i.key), ['resumo_manha', 'lembretes', 'checkin_mensal', 'relatorio_semanal', 'onboarding_gfit']);
+  assert.deepEqual(list.body.items.map((i) => i.key), ['resumo_manha', 'lembretes', 'checkin_mensal', 'checkin_semestral', 'relatorio_semanal', 'onboarding_gfit']);
   assert.equal(list.body.channels.whatsapp, true);
 
   // Configuração validada.
@@ -1320,4 +1320,21 @@ test('Check-in semanal/mensal: gera os links e avisa quando o e-mail não está 
   assert.equal(r.body.links[0].sent, false);
   const w = await admin('POST', '/protocol-links/checkin-envio', { student_ids: [st.id], frequency: 'semanal' });
   assert.match(w.body.links[0].text, /da semana/);
+  const sm = await admin('POST', '/protocol-links/checkin-envio', { student_ids: [st.id], frequency: 'semestral' });
+  assert.match(sm.body.links[0].subject, /do semestre/);
+  const mes = new Date().toISOString().slice(0, 7);
+  const h = (await admin('GET', `/protocol-links/checkin-historico?mes=${mes}`)).body;
+  const mine = h.rows.filter((r) => r.student_id === st.id);
+  assert.deepEqual(mine.map((r) => r.kind).sort(), ['checkin', 'checkin_mensal', 'checkin_semestral']);
+  assert.ok(mine.every((r) => r.status === 'link_gerado'));
+  assert.equal((await admin('POST', `/protocol-links/checkin-historico/${sm.body.links[0].send_id}/enviado`, { channel: 'whatsapp' })).body.ok, true);
+  // o aluno responde o check-in mensal pelo link: aparece como respondido no histórico
+  const token = r.body.links[0].url.split('/ficha/')[1];
+  const pub = await fetch(`${base}/public/ficha/${token}`).then((x) => x.json());
+  assert.equal(pub.title, 'Check-in do mês');
+  const ans = await fetch(`${base}/public/ficha/${token}`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'gika' }, body: JSON.stringify({ consent: true, answers: { sessions_done: '10', evolucao: 'Um pouco', sono: 'Bom' } }) });
+  assert.equal(ans.status, 201);
+  const h2 = (await admin('GET', `/protocol-links/checkin-historico?mes=${mes}`)).body.rows.filter((x) => x.student_id === st.id);
+  assert.ok(h2.find((x) => x.kind === 'checkin_mensal').answered_at);
+  assert.ok(!h2.find((x) => x.kind === 'checkin').answered_at);
 });

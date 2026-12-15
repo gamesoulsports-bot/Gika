@@ -365,6 +365,57 @@ function PlansKanban({ onOpen }) {
   );
 }
 
+const KIND_TXT = { checkin: 'Semanal', checkin_mensal: 'Mensal', checkin_semestral: 'Semestral' };
+const SEND_TXT = { enviado: ['Enviado', 'ok'], link_gerado: ['Link gerado (envio à mão)', ''], para_enviar: ['Para enviar', 'warn'], erro: ['Erro no envio', 'danger'] };
+const localDT = (v) => new Date(String(v).replace(' ', 'T') + 'Z').toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+const thisMonth = () => new Date(Date.now() - 3 * 3600e3).toISOString().slice(0, 7);
+function CheckinHistory() {
+  const [month, setMonth] = useState(thisMonth());
+  const [kind, setKind] = useState('');
+  const state = useLoad(() => api(`/protocol-links/checkin-historico?mes=${month}`), [month]);
+  return (
+    <div className="card flush">
+      <div className="spread" style={{ padding: '10px 14px', borderBottom: '1px solid var(--border)' }}>
+        <strong>Histórico de envios do mês</strong>
+        <div className="row">
+          <select style={{ width: 'auto' }} value={kind} onChange={(e) => setKind(e.target.value)}>
+            <option value="">Todos os check-ins</option>
+            {Object.entries(KIND_TXT).map(([k, l]) => <option key={k} value={k}>{l}</option>)}
+          </select>
+          <input type="month" style={{ width: 'auto' }} value={month} onChange={(e) => e.target.value && setMonth(e.target.value)} />
+        </div>
+      </div>
+      <Loading state={state}>
+        {(d) => {
+          const rows = d.rows.filter((r) => !kind || r.kind === kind);
+          const answered = rows.filter((r) => r.answered_at).length;
+          return rows.length ? (
+            <>
+              <div className="muted small" style={{ padding: '8px 14px' }}>{rows.length} envio(s) · {answered} respondido(s) · {rows.length - answered} sem resposta</div>
+              <div className="table-wrap">
+                <table className="table">
+                  <thead><tr><th>Data</th><th>Aluno</th><th>Check-in</th><th>Situação</th><th>Respondeu</th></tr></thead>
+                  <tbody>
+                    {rows.map((r) => (
+                      <tr key={r.id}>
+                        <td className="nowrap">{localDT(r.sent_at)}</td>
+                        <td><Link to={`/alunos/${r.student_id}`}>{r.full_name}</Link>{r.origin === 'automacao' && <div className="muted small">automação</div>}</td>
+                        <td>{KIND_TXT[r.kind] || r.kind}</td>
+                        <td><span className={`badge ${SEND_TXT[r.status]?.[1] || ''}`} title={r.error || ''}>{SEND_TXT[r.status]?.[0] || r.status}</span>{r.channel && <div className="muted small">{r.channel === 'email' ? 'e-mail' : 'WhatsApp'}</div>}</td>
+                        <td className="nowrap">{r.answered_at ? <span className="badge ok">{localDT(r.answered_at)}</span> : <span className="muted">Ainda não</span>}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </>
+          ) : <div className="muted small" style={{ padding: 14 }}>Nenhum check-in enviado em {month.split('-').reverse().join('/')}.</div>;
+        }}
+      </Loading>
+    </div>
+  );
+}
+
 const digitsOf = (v) => String(v || '').replace(/\D/g, '');
 function CheckinSender() {
   const toast = useToast();
@@ -375,6 +426,8 @@ function CheckinSender() {
   const [sel, setSel] = useState(() => new Set());
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState(null);
+  const [histKey, setHistKey] = useState(0);
+  const markSent = (l, channel) => { if (l.send_id) api(`/protocol-links/checkin-historico/${l.send_id}/enviado`, { method: 'POST', body: { channel } }).then(() => setHistKey((k) => k + 1)).catch(() => {}); };
   const emailOn = !!ms.data?.email?.connected;
   async function send() {
     if (!sel.size) return toast('Marque pelo menos um aluno.', 'error');
@@ -382,6 +435,7 @@ function CheckinSender() {
     try {
       const r = await api('/protocol-links/checkin-envio', { method: 'POST', body: { student_ids: [...sel], frequency: freq } });
       setResult(r);
+      setHistKey((k) => k + 1);
       toast(r.sent ? `${r.sent} e-mail(s) enviado(s).` : 'Links gerados. Envie pelos botões de cada aluno.');
     } catch (e) {
       toast(e.message, 'error');
@@ -399,11 +453,12 @@ function CheckinSender() {
           <div className="stack">
             <div className="card">
               <h3 style={{ marginTop: 0 }}>Check-in dos alunos</h3>
-              <div className="muted small" style={{ marginBottom: 10 }}>Escolha se é o check-in da semana ou do mês, marque os alunos e envie. Cada aluno recebe o link dele; as respostas chegam no sino e ficam na ficha do aluno.</div>
+              <div className="muted small" style={{ marginBottom: 10 }}>Escolha o check-in (semanal, mensal ou semestral), marque os alunos e envie. O mensal é um resumo curto do mês; o semestral traz as perguntas completas e um balanço dos 6 meses. Cada aluno recebe o link dele; as respostas chegam no sino e ficam na ficha do aluno.</div>
               <div className="row">
                 <div className="seg">
                   <button className={freq === 'semanal' ? 'on' : ''} onClick={() => setFreq('semanal')}>Semanal</button>
                   <button className={freq === 'mensal' ? 'on' : ''} onClick={() => setFreq('mensal')}>Mensal</button>
+                  <button className={freq === 'semestral' ? 'on' : ''} onClick={() => setFreq('semestral')}>Semestral</button>
                 </div>
                 <input style={{ maxWidth: 280 }} placeholder="Buscar aluno..." value={q} onChange={(e) => setQ(e.target.value)} />
                 <span className="muted small">{sel.size} aluno(s) marcado(s)</span>
@@ -427,8 +482,8 @@ function CheckinSender() {
                           <td><strong>{l.name}</strong><div className="muted small">{l.email || 'sem e-mail'}</div></td>
                           <td>{l.sent ? <span className="badge ok">E-mail enviado</span> : l.error ? <span className="badge danger" title={l.error}>Erro no envio</span> : <span className="badge">Enviar à mão</span>}</td>
                           <td className="actions">
-                            {!l.sent && l.email && <a className="btn sm" href={`mailto:${l.email}?subject=${encodeURIComponent(l.subject)}&body=${encodeURIComponent(l.text)}`}>E-mail</a>}
-                            {!l.sent && l.phone && <a className="btn sm" target="_blank" rel="noreferrer" href={`https://wa.me/${digitsOf(l.phone).length <= 11 ? '55' + digitsOf(l.phone) : digitsOf(l.phone)}?text=${encodeURIComponent(l.text)}`}>WhatsApp</a>}
+                            {!l.sent && l.email && <a className="btn sm" onClick={() => markSent(l, 'email')} href={`mailto:${l.email}?subject=${encodeURIComponent(l.subject)}&body=${encodeURIComponent(l.text)}`}>E-mail</a>}
+                            {!l.sent && l.phone && <a className="btn sm" onClick={() => markSent(l, 'whatsapp')} target="_blank" rel="noreferrer" href={`https://wa.me/${digitsOf(l.phone).length <= 11 ? '55' + digitsOf(l.phone) : digitsOf(l.phone)}?text=${encodeURIComponent(l.text)}`}>WhatsApp</a>}
                             <button className="btn sm ghost" onClick={() => navigator.clipboard.writeText(l.url).then(() => toast('Link copiado.'))}>Copiar link</button>
                           </td>
                         </tr>
@@ -438,6 +493,8 @@ function CheckinSender() {
                 </div>
               </div>
             )}
+
+            <CheckinHistory key={histKey} />
 
             <div className="card flush">
               <div className="table-wrap">

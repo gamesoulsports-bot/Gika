@@ -25,14 +25,44 @@ function ensureTable() {
     created_at TEXT NOT NULL DEFAULT (datetime('now'))
   );
   CREATE INDEX IF NOT EXISTS idx_form_links_student ON student_form_links(student_id);
+  CREATE TABLE IF NOT EXISTS checkin_sends (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    student_id INTEGER NOT NULL REFERENCES students(id) ON DELETE CASCADE,
+    kind TEXT NOT NULL,
+    channel TEXT,
+    status TEXT NOT NULL,
+    error TEXT,
+    origin TEXT,
+    sent_by TEXT,
+    sent_at TEXT NOT NULL DEFAULT (datetime('now')),
+    answered_at TEXT
+  );
+  CREATE INDEX IF NOT EXISTS idx_checkin_sends_at ON checkin_sends(sent_at);
 `);
 }
 
-export const STUDENT_FORMS = ['anamnese', 'checkin']; // protocolos que o próprio aluno pode preencher
+/** Registra um envio de check-in (para o histórico do mês: quem recebeu e se respondeu). */
+export function logCheckinSend({ studentId, kind, channel = null, status, error = null, origin = 'manual', user = null }) {
+  ensureTable();
+  return db.prepare('INSERT INTO checkin_sends (student_id, kind, channel, status, error, origin, sent_by) VALUES (?, ?, ?, ?, ?, ?, ?)')
+    .run(studentId, kind, channel, status, error ? String(error).slice(0, 300) : null, origin, user?.name || null).lastInsertRowid;
+}
+
+/** Histórico de envios de um mês (AAAA-MM). */
+export function checkinSends(month) {
+  ensureTable();
+  return db.prepare(`SELECT c.id, c.student_id, s.full_name, c.kind, c.channel, c.status, c.error, c.origin, c.sent_by, c.sent_at, c.answered_at
+    FROM checkin_sends c JOIN students s ON s.id = c.student_id WHERE substr(c.sent_at, 1, 7) = ? ORDER BY c.sent_at DESC, s.full_name`).all(month);
+}
+
+export const STUDENT_FORMS = ['anamnese', 'checkin', 'checkin_mensal', 'checkin_semestral']; // protocolos que o próprio aluno pode preencher
 // O link do check-in é fixo: o aluno usa o mesmo link toda semana (vale 1 ano); a anamnese é de uso único (30 dias).
-const REUSABLE = { checkin: true };
-const DAYS = { anamnese: 30, checkin: 365 };
-const MODULE_OF = { anamnese: 'avaliacoes', checkin: 'consultoria' };
+const REUSABLE = { checkin: true, checkin_mensal: true, checkin_semestral: true };
+const DAYS = { anamnese: 30, checkin: 365, checkin_mensal: 365, checkin_semestral: 400 };
+const MODULE_OF = { anamnese: 'avaliacoes', checkin: 'consultoria', checkin_mensal: 'consultoria', checkin_semestral: 'consultoria' };
+const isCheckin = (k) => String(k).startsWith('checkin');
+// Automação que acompanha cada tipo de check-in (para marcar "respondido").
+const AUTOMATION_OF = { checkin_mensal: 'checkin_mensal', checkin_semestral: 'checkin_semestral' };
 const hash = (t) => crypto.createHash('sha256').update(String(t)).digest('hex');
 
 function linkByToken(token) {
@@ -49,7 +79,7 @@ function recordConsent(l, req, actor) {
   const st = getSettings();
   const version = st.privacy_policy_version || '1';
   const today = new Date().toISOString().slice(0, 10);
-  const evidence = `Aceite no link ${l.kind === 'checkin' ? 'de check-in' : 'da anamnese'} em ${new Date().toISOString()} · IP ${String(req.ip || '').replace(/^::ffff:/, '')} · ${String(req.get('user-agent') || '').slice(0, 160)}`;
+  const evidence = `Aceite no link ${isCheckin(l.kind) ? 'de check-in' : 'da anamnese'} em ${new Date().toISOString()} · IP ${String(req.ip || '').replace(/^::ffff:/, '')} · ${String(req.get('user-agent') || '').slice(0, 160)}`;
   // Um registro por finalidade, só se ainda não houver consentimento ativo dessa finalidade para o aluno.
   for (const purpose of ['dados_saude', 'prestacao_servico']) {
     const has = db.prepare("SELECT 1 FROM privacy_consents WHERE student_id = ? AND purpose = ? AND granted = 1 AND revoked_at IS NULL AND policy_version = ?").get(l.student_id, purpose, version);
@@ -71,12 +101,27 @@ formAdminRoutes.post('/', (req, res, next) => {
   res.status(201).json(createFormLink(studentId, kind));
 });
 
+formAdminRoutes.get('/checkin-historico', requireModule('consultoria', 'ver'), (req, res) => {
+  const month = /^\d{4}-\d{2}$/.test(String(req.query.mes || '')) ? String(req.query.mes) : new Date().toISOString().slice(0, 7);
+  res.json({ month, rows: checkinSends(month) });
+});
+
+// Depois de clicar no botão de e-mail ou WhatsApp, a equipe marca o envio feito à mão.
+formAdminRoutes.post('/checkin-historico/:id/enviado', requireModule('consultoria', 'cadastrar'), (req, res) => {
+  ensureTable();
+  const channel = req.body?.channel === 'whatsapp' ? 'whatsapp' : 'email';
+  const r = db.prepare("UPDATE checkin_sends SET status = 'enviado', channel = ?, error = NULL WHERE id = ? AND status <> 'enviado'").run(channel, Number(req.params.id));
+  res.json({ ok: r.changes > 0 });
+});
+
 // Envio do link de check-in (semanal ou mensal) para vários alunos, por e-mail.
 // Com o e-mail conectado, o sistema envia; sem ele, devolve os links prontos para mandar à mão.
 formAdminRoutes.post('/checkin-envio', requireModule('consultoria', 'cadastrar'), async (req, res) => {
   const b = req.body || {};
   const ids = [...new Set((Array.isArray(b.student_ids) ? b.student_ids : []).map(Number).filter((n) => Number.isInteger(n) && n > 0))];
-  const freq = b.frequency === 'mensal' ? 'mensal' : 'semanal';
+  const freq = ['mensal', 'semestral'].includes(b.frequency) ? b.frequency : 'semanal';
+  const kind = freq === 'mensal' ? 'checkin_mensal' : freq === 'semestral' ? 'checkin_semestral' : 'checkin';
+  const FREQ_TXT = { semanal: 'da semana', mensal: 'do mês', semestral: 'do semestre' };
   if (!ids.length) throw new HttpError(400, 'Escolha pelo menos um aluno.');
   if (ids.length > 300) throw new HttpError(400, 'No máximo 300 alunos por envio.');
   const site = (getSettings().public_url || process.env.PUBLIC_URL || 'https://treinadoragika.com').replace(/\/+$/, '');
@@ -85,9 +130,9 @@ formAdminRoutes.post('/checkin-envio', requireModule('consultoria', 'cadastrar')
   const out = { sent: 0, failed: [], links: [], email_connected: !!msg.status().email?.connected };
   for (const s of rows) {
     const first = String(s.full_name || '').split(' ')[0];
-    const url = `${site}${createFormLink(s.id, 'checkin').path}`;
-    const subject = freq === 'mensal' ? 'Check-in do mês — Gika Treinadora' : 'Check-in da semana — Gika Treinadora';
-    const text = `Olá, ${first}! Tudo bem?\n\nChegou a hora do seu check-in ${freq === 'mensal' ? 'do mês' : 'da semana'}. Leva poucos minutos e me ajuda a ajustar o seu treino:\n\n${url}\n\nQualquer dúvida, é só responder.\nGika Treinadora`;
+    const url = `${site}${createFormLink(s.id, kind).path}`;
+    const subject = `Check-in ${FREQ_TXT[freq]} — Gika Treinadora`;
+    const text = `Olá, ${first}! Tudo bem?\n\nChegou a hora do seu check-in ${FREQ_TXT[freq]}. Leva poucos minutos e me ajuda a ajustar o seu treino:\n\n${url}\n\nQualquer dúvida, é só responder.\nGika Treinadora`;
     const item = { id: s.id, name: s.full_name, email: s.email || '', phone: s.phone || '', url, subject, text, sent: false };
     if (emailOn && s.email) {
       try {
@@ -99,6 +144,7 @@ formAdminRoutes.post('/checkin-envio', requireModule('consultoria', 'cadastrar')
         out.failed.push({ name: s.full_name, error: e.message });
       }
     }
+    item.send_id = logCheckinSend({ studentId: s.id, kind, channel: item.sent ? 'email' : null, status: item.sent ? 'enviado' : item.error ? 'erro' : 'link_gerado', error: item.error, user: req.user });
     out.links.push(item);
   }
   audit({ user: req.user, entity: 'student_form_links', action: 'checkin_envio', summary: `Check-in ${freq} para ${rows.length} aluno(s): ${out.sent} e-mail(s) enviado(s)` });
@@ -117,12 +163,18 @@ export function createFormLink(studentId, kind) {
 }
 
 /** O aluno respondeu o check-in pelo link: avisa a gestão e marca o pedido do mês como respondido. */
-function onCheckinAnswered(studentId, name, checkinId) {
+function onCheckinAnswered(studentId, name, checkinId, kind = 'checkin') {
   try {
     const first = String(name || '').split(' ')[0];
-    notify({ kind: 'checkin', title: `✅ ${first || 'Aluno'} respondeu o check-in`, body: `${name} enviou o check-in. Ele está em Consultoria Online aguardando a sua análise.`, link: '/consultoria', dedupe: `checkin:${checkinId}` });
+    const what = kind === 'checkin_mensal' ? 'o check-in do mês' : kind === 'checkin_semestral' ? 'o check-in do semestre' : 'o check-in';
+    notify({ kind: 'checkin', title: `✅ ${first || 'Aluno'} respondeu ${what}`, body: `${name} enviou ${what}. Ele está em Consultoria Online aguardando a sua análise.`, link: '/consultoria', dedupe: `checkin:${checkinId}` });
     const has = db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'automation_items'").get();
-    if (has) db.prepare(`UPDATE automation_items SET status = 'respondido', answered_at = datetime('now'), text = NULL WHERE automation = 'checkin_mensal' AND student_id = ? AND answered_at IS NULL`).run(studentId);
+    // Os links antigos do check-in mensal eram do tipo "checkin": contam para a automação mensal.
+    ensureTable();
+    const last = db.prepare('SELECT id FROM checkin_sends WHERE student_id = ? AND kind = ? AND answered_at IS NULL ORDER BY id DESC LIMIT 1').get(studentId, kind);
+    if (last) db.prepare("UPDATE checkin_sends SET answered_at = datetime('now') WHERE id = ?").run(last.id);
+    const automation = AUTOMATION_OF[kind] || 'checkin_mensal';
+    if (has) db.prepare(`UPDATE automation_items SET status = 'respondido', answered_at = datetime('now'), text = NULL WHERE automation = ? AND student_id = ? AND answered_at IS NULL`).run(automation, studentId);
   } catch (e) {
     console.error('Aviso de check-in', e);
   }
@@ -151,9 +203,9 @@ formPublicRoutes.get('/:token', (req, res) => {
     kind: l.kind,
     business: getSettings().business_name,
     first_name: String(l.student.full_name || '').split(' ')[0],
-    prefill: l.kind === 'checkin' ? {} : { nome: l.student.full_name || '', email: l.student.email || '', nascimento: l.student.birth_date ? l.student.birth_date.split('-').reverse().join('/') : '' },
+    prefill: isCheckin(l.kind) ? {} : { nome: l.student.full_name || '', email: l.student.email || '', nascimento: l.student.birth_date ? l.student.birth_date.split('-').reverse().join('/') : '' },
     title: def.title,
-    training: l.kind === 'checkin' ? trainingInfo(l.student_id) : null,
+    training: isCheckin(l.kind) ? trainingInfo(l.student_id) : null,
     last_sent: l.used_at || null,
   });
 });
@@ -195,13 +247,13 @@ formPublicRoutes.post('/:token', (req, res) => {
   if (!Object.keys(answers).length) throw new HttpError(400, 'Responda pelo menos uma pergunta antes de enviar.');
   const actor = { id: null, name: `${l.student.full_name} (link do aluno)` };
   recordConsent(l, req, actor);
-  if (l.kind === 'checkin') {
+  if (isCheckin(l.kind)) {
     const num = (v) => { const n = Number(String(v ?? '').replace(',', '.')); return Number.isFinite(n) && String(v ?? '').trim() !== '' ? n : null; };
     const label = (id) => def.sections.flatMap((x) => x.items).find((it) => it.id === id)?.label || id;
-    const extra = ['cargas', 'treino_dificil', 'aerobico', 'dor', 'sono', 'alimentacao', 'energia', 'peso']
+    const extra = ['evolucao', 'frequencia', 'cargas', 'treino_dificil', 'aerobico', 'dor', 'sono', 'alimentacao', 'energia', 'peso', 'objetivo_mes', 'objetivo_atingido', 'satisfacao', 'proximo_objetivo']
       .filter((k) => answers[k])
       .map((k) => `${label(k)} ${answers[k]}${answers[`${k}_obs`] ? ` (${answers[`${k}_obs`]})` : ''}`);
-    const feedback = [answers.feedback, extra.length ? extra.map((x) => `• ${x}`).join('\n') : ''].filter(Boolean).join('\n\n');
+    const feedback = [l.kind !== 'checkin' ? def.title : '', answers.feedback, extra.length ? extra.map((x) => `• ${x}`).join('\n') : ''].filter(Boolean).join('\n\n');
     const effort = num(answers.effort);
     const row = db.transaction(() => {
       const c = create('checkins', {
@@ -217,7 +269,7 @@ formPublicRoutes.post('/:token', (req, res) => {
       db.prepare("UPDATE student_form_links SET used_at = datetime('now') WHERE id = ?").run(l.id);
       return c;
     })();
-    onCheckinAnswered(l.student_id, l.student.full_name, row.id);
+    onCheckinAnswered(l.student_id, l.student.full_name, row.id, l.kind);
     return res.status(201).json({ ok: true, id: row.id });
   }
   const row = db.transaction(() => {
