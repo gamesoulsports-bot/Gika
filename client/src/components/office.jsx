@@ -66,7 +66,7 @@ export function NotesBoard({ business, areas, title = 'Anotações', reloadKey }
       <Loading state={state}>
         {(rows) => {
           const list = rows.filter((r) => !areas || areas.includes(r.area));
-          if (!list.length) return <div className="empty">Nenhuma anotação ainda.</div>;
+          if (!list.length) return <div className="empty">Nenhuma anotação ainda. Clique em + Nova anotação.</div>;
           return (
             <div className="grid g2">
               {list.map((n) => (

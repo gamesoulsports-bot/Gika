@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { ENTITIES } from '@shared/schema.js';
 import { data } from '../../api.js';
 import { EntityForm, EntityTable, Loading, PageHead, Tabs, useLoad } from '../../components/ui.jsx';
-import { BizTag, BusinessTabs, useBusiness } from '../../components/office.jsx';
+import { BizTag, BusinessTabs, NotesBoard, useBusiness } from '../../components/office.jsx';
 
 const SECTIONS = ENTITIES.culture_items.fields.find((f) => f.name === 'section').options;
 
@@ -55,7 +55,12 @@ export default function Culture() {
       <Tabs tabs={[['cultura', 'Cultura'], ['pessoas', 'Equipe e parceiros'], ['tarefas', 'Gestão de pessoas']]} value={tab} onChange={setTab} />
       {tab === 'cultura' && <CultureBoard business={business} />}
       {tab === 'pessoas' && <EntityTable entity="people" params={bp} createLabel="Nova pessoa" />}
-      {tab === 'tarefas' && <EntityTable entity="tasks" params={{ ...bp, area: 'pessoas' }} fixed={bp} defaultFilters={{ status: 'pendente' }} createLabel="Nova tarefa" />}
+      {tab === 'tarefas' && (
+        <div className="stack">
+          <NotesBoard business={business} areas={['pessoas']} title="Bloco de notas" />
+          <EntityTable entity="tasks" params={{ ...bp, area: 'pessoas' }} fixed={bp} defaultFilters={{ status: 'pendente' }} createLabel="Nova tarefa" />
+        </div>
+      )}
     </div>
   );
 }
