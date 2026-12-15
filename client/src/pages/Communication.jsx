@@ -3,7 +3,7 @@ import { AuthCtx } from '../auth.js';
 import { api } from '../api.js';
 import { Inbox, IntegrationsSetup, useMsgStatus } from '../components/Messaging.jsx';
 import { data, br } from '../api.js';
-import { EntityTable, Loading, PageHead, RefSelect, Tabs, useLoad, useRefOptions, useToast } from '../components/ui.jsx';
+import { EntityTable, Loading, PageHead, Tabs, useLoad, useToast } from '../components/ui.jsx';
 import ClientEmails from './ClientEmails.jsx';
 import { BusinessTabs } from '../components/office.jsx';
 
@@ -218,25 +218,16 @@ function ClientOnboarding() {
 
 export default function Communication({ embedded }) {
   const { user } = useContext(AuthCtx);
-  const [tab, setTab] = useState(() => new URLSearchParams(window.location.search).get('tab') || 'caixa');
-  const [student, setStudent] = useState(null);
-  const students = useRefOptions('students', { exclude_status: 'arquivado' });
-  const s = students.find((x) => x[0] === student)?.[2];
+  const [tab, setTab] = useState(() => (new URLSearchParams(window.location.search).get('tab') || 'caixa').replace(/^enviar$/, 'caixa'));
   const ms = useMsgStatus();
   const unread = ms.data?.unread || 0;
   return (
     <div>
       {!embedded && <PageHead title="Comunicação e relacionamento" sub="WhatsApp Business, e-mail, contatos, feedbacks, solicitações e mensagens importantes." />}
-      <Tabs tabs={[['caixa', `Caixa de mensagens${unread ? ` (${unread})` : ''}`], ['registros', 'Registros'], ['alunos', '📣 Enviar para alunos'], ['enviar', 'Mensagem individual'], ['onboarding', 'Onboarding de clientes'], ['integracoes', 'Integrações']]} value={tab} onChange={setTab} />
+      <Tabs tabs={[['caixa', `Caixa de mensagens${unread ? ` (${unread})` : ''}`], ['registros', 'Registros'], ['alunos', '📣 Enviar para alunos'], ['onboarding', 'Onboarding de clientes'], ['integracoes', 'Integrações']]} value={tab} onChange={setTab} />
       {tab === 'caixa' && <Loading state={ms}>{(st) => <Inbox status={st} />}</Loading>}
       {tab === 'registros' && <EntityTable entity="communications" createLabel="Novo registro" />}
       {tab === 'alunos' && <BulkSender />}
-      {tab === 'enviar' && (
-        <div className="stack">
-          <div className="row"><span>Aluno:</span><div style={{ minWidth: 280 }}><RefSelect entity="students" params={{ exclude_status: 'arquivado' }} value={student} onChange={setStudent} /></div></div>
-          {s && <TemplateSender key={s.id} student={s} />}
-        </div>
-      )}
       {tab === 'onboarding' && <ClientOnboarding />}
       {tab === 'integracoes' && <Loading state={ms}>{(st) => st ? <IntegrationsSetup status={st} isAdmin={user.role === 'admin'} onSaved={() => ms.reload()} /> : null}</Loading>}
     </div>
