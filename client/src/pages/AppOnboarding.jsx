@@ -27,7 +27,7 @@ function AutomationFlow() {
     <div className="card aob-auto">
       <div className="spread">
         <div>
-          <h2 style={{ margin: 0 }}>⚙️ Automação do onboarding</h2>
+          <h2 style={{ margin: 0 }}>Automação do onboarding</h2>
           <p className="muted small" style={{ margin: '4px 0 0' }}>Depois do cadastro, o perfil é identificado e cada um segue o seu fluxo, com 5 e-mails nos primeiros 5 dias.</p>
         </div>
         <div className="row" style={{ gap: 6 }}>
@@ -46,7 +46,7 @@ function AutomationFlow() {
       </div>
       <div className="aob-two">
         <div>
-          <h3 className="aob-h">✉️ Os 5 e-mails</h3>
+          <h3 className="aob-h">Os 5 e-mails</h3>
           <ol className="aob-time">
             {TIMELINE.map(([when, what], i) => <li key={i}><span className="aob-when">E-mail {i + 1} · {when}</span>{what}</li>)}
           </ol>
@@ -87,7 +87,7 @@ export default function AppOnboarding() {
             <div className="card">
               <div className="spread">
                 <div>
-                  <h2 style={{ margin: 0 }}>📱 Onboarding do app GFIT Trainer</h2>
+                  <h2 style={{ margin: 0 }}>Onboarding do app GFIT Trainer</h2>
                   <p className="muted small" style={{ margin: '4px 0 0' }}>O caminho de quem começa a usar o app, em 4 etapas. Clique num passo para ver o "como fazer", copie para mandar ao treinador ou ao aluno, e ajuste os textos no ✎.</p>
                 </div>
                 <div className="row" style={{ gap: 6 }}>
@@ -152,7 +152,7 @@ export default function AppOnboarding() {
             <div className="card aob-gift">
               <div className="spread">
                 <div>
-                  <h3 style={{ margin: 0 }}>🎁 Brindes e fidelidade</h3>
+                  <h3 style={{ margin: 0 }}>Brindes e fidelidade</h3>
                   <div className="muted small">Presentes para quem continua com a GFIT. Os itens do kit vêm da Game Soul.</div>
                 </div>
                 {mayEdit && <button className="btn sm ghost" title="Novo brinde" onClick={() => setEdit({ section: 'brinde', step: bySec('brinde').length + 1 })}>＋</button>}

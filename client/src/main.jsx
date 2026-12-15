@@ -4,7 +4,7 @@ import { BrowserRouter, Link, NavLink, Navigate, Route, Routes, useLocation } fr
 import { MENU_SHORTCUTS, MODULES, MODULE_GROUPS, ROLES } from '@shared/schema.js';
 import { api, setUnauthorizedHandler } from './api.js';
 import { BizMark } from './components/office.jsx';
-import { ToastProvider } from './components/ui.jsx';
+import { ICONS, Icon, ToastProvider } from './components/ui.jsx';
 import { TourProvider } from './components/Tour.jsx';
 import Login from './pages/Login.jsx';
 const Invite = lazy(() => import('./pages/Invite.jsx'));
@@ -59,7 +59,7 @@ const StudentProfile = lazy(() => import('./pages/StudentProfile.jsx'));
 const Account = lazy(() => import('./pages/Account.jsx'));
 
 
-const GROUP_ICON = { escritorio: '🏢', gika: <BizMark value="gika" size={18} />, gfit: <BizMark value="gfit" size={18} />, gamesoul: <BizMark value="gamesoul" size={18} />, sistema: '⚙️' };
+const GROUP_ICON = { escritorio: <Icon d={ICONS.building} />, gika: <BizMark value="gika" size={18} />, gfit: <BizMark value="gfit" size={18} />, gamesoul: <BizMark value="gamesoul" size={18} />, sistema: <Icon d={ICONS.gear} /> };
 
 function Shell({ user, logout }) {
   const [open, setOpen] = useState(false);
@@ -131,7 +131,7 @@ function Shell({ user, logout }) {
         </nav>
         <div className="user">
           <div style={{ color: '#fff', fontWeight: 600 }}>{user.name}</div>
-          <div style={{ color: user.is_owner ? '#f3dc8a' : '#a8a8a8', marginBottom: 6 }}>{user.is_owner ? '👑 Proprietária' : ROLES[user.role]}</div>
+          <div style={{ color: user.is_owner ? '#f3dc8a' : '#a8a8a8', marginBottom: 6 }}>{user.is_owner ? 'Proprietária' : ROLES[user.role]}</div>
           <NavLink to="/conta" style={{ color: '#fff1a8', marginRight: 12 }}>Minha conta</NavLink>
           <button onClick={toggleDark}>{dark ? 'Modo claro' : 'Modo escuro'}</button>
           <button onClick={logout}>Sair</button>

@@ -175,11 +175,11 @@ function TrackView({ track, tasksState, user, onEditTrack, reload, onSelect }) {
         {track.presentation && <div className="pre">{track.presentation}</div>}
         <div className="grid g2">
           <div>
-            <h3 style={{ margin: '0 0 6px' }}>🎯 Objetivos</h3>
+            <h3 style={{ margin: '0 0 6px' }}>Objetivos</h3>
             {track.objectives?.length ? <ul className="onb-howto">{track.objectives.map((o, i) => <li key={i}>{o}</li>)}</ul> : <span className="muted">—</span>}
           </div>
           <div>
-            <h3 style={{ margin: '0 0 6px' }}>📌 Responsabilidades</h3>
+            <h3 style={{ margin: '0 0 6px' }}>Responsabilidades</h3>
             {track.responsibilities?.length ? <ul className="onb-howto">{track.responsibilities.map((o, i) => <li key={i}>{o}</li>)}</ul> : <span className="muted">—</span>}
           </div>
         </div>

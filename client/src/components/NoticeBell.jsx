@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { api } from '../api.js';
-import { useToast } from './ui.jsx';
+import { ICONS, Icon, useToast } from './ui.jsx';
 
 const ago = (s) => {
   const d = new Date(String(s).replace(' ', 'T') + 'Z');
@@ -27,7 +27,7 @@ export default function NoticeBell() {
     // Aviso novo desde a última olhada: mostra um alerta rápido.
     if (lastId.current != null && newest > lastId.current) {
       const fresh = d.items.find((n) => n.id === newest && !n.read_at);
-      if (fresh) toast(`🔔 ${fresh.title}`);
+      if (fresh) toast(fresh.title);
     }
     lastId.current = newest;
     setData(d);
@@ -66,7 +66,7 @@ export default function NoticeBell() {
   return (
     <div className="bell" ref={box}>
       <button className="bell-btn" onClick={() => { if (!open) load(); setOpen(!open); }} aria-label={`Avisos${data.unread ? ` (${data.unread} novos)` : ''}`} title="Avisos">
-        🔔{data.unread > 0 && <span className="bell-count">{data.unread > 99 ? '99+' : data.unread}</span>}
+        <Icon d={ICONS.bell} />{data.unread > 0 && <span className="bell-count">{data.unread > 99 ? '99+' : data.unread}</span>}
       </button>
       {open && (
         <div className="bell-panel" role="dialog" aria-label="Avisos">

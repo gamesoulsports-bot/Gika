@@ -217,7 +217,7 @@ function WhatsAppThread({ lead }) {
   const wa = waUrl(lead.phone, text);
   return (
     <div className="card" style={{ marginTop: 14 }}>
-      <div className="spread"><h3 style={{ margin: 0 }}>💬 WhatsApp</h3>{wa && <a className="btn sm" href={wa} target="_blank" rel="noreferrer">Abrir no WhatsApp ↗</a>}</div>
+      <div className="spread"><h3 style={{ margin: 0 }}>WhatsApp</h3>{wa && <a className="btn sm" href={wa} target="_blank" rel="noreferrer">Abrir no WhatsApp ↗</a>}</div>
       {!d ? <div className="muted small">Carregando…</div> : (
         <>
           <div className="wa-thread">

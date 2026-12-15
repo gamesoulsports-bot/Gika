@@ -324,7 +324,7 @@ function EvolutionSummary({ s }) {
   return (
     <div className="card ev-card">
       <div className="spread">
-        <h3 style={{ margin: 0 }}>📈 Relatório de evolução para entregar ao aluno</h3>
+        <h3 style={{ margin: 0 }}>Relatório de evolução para entregar ao aluno</h3>
         {nothing ? <button className="btn primary" disabled title="Marque pelo menos uma parte com dados">Gerar PDF</button>
           : <a className="btn primary" href={url} target="_blank" rel="noreferrer">Gerar PDF</a>}
       </div>

@@ -203,7 +203,7 @@ function BoardPanel({ tasks, projects, onClose, onPatch, onCreate, onPickAgent }
   return (
     <div className="o3-board">
       <div className="o3-board-head">
-        <h2>📋 Quadro de tarefas e projetos</h2>
+        <h2>Quadro de tarefas e projetos</h2>
         <div className="row">
           <button className="o3-btn primary" onClick={() => setAdding((x) => !x)}>{adding ? 'Fechar' : '＋ Nova tarefa'}</button>
           <button className="o3-close dark" onClick={onClose} aria-label="Fechar">✕</button>

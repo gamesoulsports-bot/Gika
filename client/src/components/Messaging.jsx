@@ -144,7 +144,7 @@ export function IntegrationsSetup({ status, onSaved, isAdmin }) {
   return (
     <div className="grid g2" style={{ alignItems: 'start' }}>
       <div className="card stack" style={{ gap: 8 }}>
-        <div className="spread"><h3 style={{ margin: 0 }}>💬 WhatsApp Business (API oficial)</h3><Badge on={status.whatsapp.connected} /></div>
+        <div className="spread"><h3 style={{ margin: 0 }}>WhatsApp Business (API oficial)</h3><Badge on={status.whatsapp.connected} /></div>
         <ol className="small" style={{ margin: 0, paddingLeft: 18, lineHeight: 1.6 }}>
           <li>Em <a href="https://developers.facebook.com/apps" target="_blank" rel="noreferrer">developers.facebook.com</a>, crie um app do tipo <strong>Empresa</strong> e adicione o produto <strong>WhatsApp</strong>.</li>
           <li>Em <strong>WhatsApp → Configuração da API</strong>, adicione o número da empresa e copie o <strong>ID do número de telefone</strong>.</li>
@@ -174,7 +174,7 @@ export function IntegrationsSetup({ status, onSaved, isAdmin }) {
         <div className="muted small">Regra do WhatsApp: mensagens livres só podem ser enviadas até 24h depois da última mensagem do cliente. Fora disso, é preciso um modelo aprovado pela Meta.</div>
       </div>
       <div className="card stack" style={{ gap: 8 }}>
-        <div className="spread"><h3 style={{ margin: 0 }}>✉️ E-mail (SMTP)</h3><Badge on={status.email.connected} /></div>
+        <div className="spread"><h3 style={{ margin: 0 }}>E-mail (SMTP)</h3><Badge on={status.email.connected} /></div>
         <div className="small">Use um e-mail da empresa. Para e-mail da Hostinger: servidor <strong>smtp.hostinger.com</strong>, porta <strong>465</strong>, usuário = o endereço completo e a senha da caixa de e-mail. Gmail: servidor <strong>smtp.gmail.com</strong>, porta 465 e uma <em>senha de app</em>.</div>
         <div className="grid g2">
           <label>Servidor SMTP<input value={e.host} onChange={(x) => setE({ ...e, host: x.target.value })} /></label>

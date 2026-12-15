@@ -5,7 +5,7 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import { api } from '../api.js';
 import { can } from '../auth.js';
 import { KeyModal, RoomChat } from './AgentChat.jsx';
-import { Modal, useToast } from './ui.jsx';
+import { ICONS, Icon, Modal, useToast } from './ui.jsx';
 import WeeklyTodos, { useWeekly } from './WeeklyTodos.jsx';
 
 // O que a Sol guardou sobre a pessoa: dá para ver e apagar cada item.
@@ -109,7 +109,7 @@ export default function SecretaryBubble({ user }) {
         </section>
       )}
       <button className={`sec-bubble ${open ? 'open' : ''}`} onClick={toggle} title={open ? 'Fechar a conversa com a Sol' : 'Falar com a Sol, sua secretária'} aria-label={open ? 'Fechar a conversa com a Sol' : 'Falar com a Sol, sua secretária'} aria-expanded={open}>
-        {open ? '✕' : <span aria-hidden="true">👩‍💼</span>}
+        {open ? '✕' : <Icon d={ICONS.chat} size={22} />}
         {!open && <span className="sec-bubble-tip">Fale com a Sol</span>}
       </button>
       {memOpen && <MemoryModal onClose={() => setMemOpen(false)} />}

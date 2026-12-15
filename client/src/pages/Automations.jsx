@@ -222,7 +222,7 @@ function Checkins({ d, reload }) {
   return (
     <div className="card" style={{ marginTop: 16 }}>
       <div className="spread">
-        <h2>📲 Check-in do mês — respostas</h2>
+        <h2>Check-in do mês — respostas</h2>
         {months.length > 1 && (
           <select value={month} onChange={(e) => setMonth(e.target.value)}>
             {months.map((p) => <option key={p} value={p}>{p.split('-').reverse().join('/')}</option>)}

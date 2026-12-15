@@ -18,7 +18,7 @@ export function StudentChecklist({ studentId }) {
   return (
     <div className="card ck-card">
       <div className="spread">
-        <h3 style={{ margin: 0 }}>📋 Checklist de documentos</h3>
+        <h3 style={{ margin: 0 }}>Checklist de documentos</h3>
         <span className={`badge ${d.done === d.total ? 'ok' : 'warn'}`}>{d.done} de {d.total}</span>
       </div>
       <div className="ck-bar"><span style={{ width: `${pct}%` }} /></div>

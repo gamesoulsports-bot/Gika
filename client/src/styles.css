@@ -1219,3 +1219,52 @@ table.table { width: 100%; border-collapse: collapse; }
 .cs-more { font-size: 12px; color: var(--muted); margin-left: 4px; }
 .cs-acts { display: flex; gap: 4px; justify-content: flex-end; align-items: center; flex-wrap: nowrap; }
 .txt-danger { color: var(--danger); font-weight: 600; }
+
+/* ===== Visual corporativo =====
+   Paleta neutra (branco, cinza e preto) com o amarelo só como destaque,
+   cantos menos arredondados e menos brilho. Só aparência: nada muda nos dados. */
+:root {
+  --bg: #f4f5f7;
+  --surface: #ffffff;
+  --border: #e1e4e8;
+  --brand-soft: #fdf6d8;
+  --muted: #5b6270;
+  --radius: 6px;
+  --shadow: none;
+  --info-soft: #f1f3f5;
+}
+h1 { font-size: 19px; font-weight: 600; letter-spacing: -0.01em; }
+h2 { font-size: 15px; font-weight: 600; }
+h3 { font-weight: 600; }
+.topbar { background: #ffffff; backdrop-filter: none; border-bottom: 1px solid var(--border); }
+.card, .kpi { border-radius: 6px; box-shadow: none; }
+.kpi .label { font-size: 11.5px; text-transform: uppercase; letter-spacing: 0.04em; font-weight: 600; }
+.kpi .value { font-size: 22px; font-weight: 600; }
+.btn { border-radius: 5px; }
+.btn:hover { border-color: #c9ced6; background: #f7f8fa; }
+.btn.primary:hover { background: #2b2b2b; }
+.chip { border-radius: 5px; }
+.badge { border-radius: 4px; font-weight: 600; background: #eef0f3; color: #2e333b; }
+.badge.brand { background: #eef0f3; color: #1f2329; }
+.tabs button { padding: 9px 14px; }
+.tabs button.active { color: #111; border-bottom-color: #111; }
+.table th { background: #f7f8fa; color: #5b6270; }
+.table td { border-bottom-color: #edf0f3; }
+.table tr.clickable:hover td { background: #f7f8fa; }
+input, select, textarea { border-radius: 5px; }
+.modal, .modal-card { border-radius: 8px; }
+
+/* Menu lateral: item ativo com barrinha amarela, sem "pílula" */
+.sidebar { background: #15171a; }
+.sidebar nav a { border-radius: 4px; }
+.sidebar nav a.active { background: rgba(255, 255, 255, 0.08); color: #fff; box-shadow: inset 3px 0 0 #e8c547; }
+.sidebar nav .group-items a.shortcut::before { content: ''; }
+.sidebar nav .group-items a.shortcut { padding-left: 22px; }
+.sidebar .gi { display: inline-flex; align-items: center; justify-content: center; }
+
+/* Sino e botão da secretária: ícones de linha, discretos */
+.bell-btn { border-radius: 6px; display: inline-flex; align-items: center; justify-content: center; color: #2e333b; background: #fff; }
+.sec-bubble { width: 52px; height: 52px; background: #15171a; color: #fff; display: inline-flex; align-items: center; justify-content: center; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.18); }
+.sec-bubble:hover { transform: none; background: #2b2e33; }
+.sec-bubble::after { width: 10px; height: 10px; top: 4px; right: 4px; border-width: 2px; border-color: #15171a; }
+.sec-bubble-tip { right: 62px; border-radius: 4px; }

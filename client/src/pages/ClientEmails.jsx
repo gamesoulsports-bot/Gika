@@ -42,7 +42,7 @@ export default function ClientEmails({ biz }) {
             <div className="card">
               <div className="spread">
                 <div>
-                  <h2 style={{ margin: 0 }}>✉️ Régua de e-mails — {NAMES[biz]}</h2>
+                  <h2 style={{ margin: 0 }}>Régua de e-mails — {NAMES[biz]}</h2>
                   <p className="muted small" style={{ margin: '4px 0 0' }}>{info?.intro}</p>
                 </div>
                 {mayEdit && <button className="btn sm primary" onClick={() => setEdit({ business: biz, step: list.length + 1, audience: hasAud ? aud : undefined })}>+ Novo e-mail</button>}
