@@ -2,7 +2,8 @@
 // O link é pessoal, vale 30 dias e só pode ser enviado uma vez; a resposta entra na ficha do aluno.
 import crypto from 'node:crypto';
 import express from 'express';
-import { db, getSettings } from '../db.js';
+import { audit, db, getSettings } from '../db.js';
+import * as msg from '../messaging.js';
 import { create, HttpError } from '../crud.js';
 import { requireModule } from '../auth.js';
 import { PROTOCOLS } from '../../shared/protocols.js';
@@ -68,6 +69,40 @@ formAdminRoutes.post('/', (req, res, next) => {
   const kind = String(req.body?.kind || 'anamnese');
   if (!db.prepare('SELECT id FROM students WHERE id = ?').get(studentId)) throw new HttpError(404, 'Aluno não encontrado.');
   res.status(201).json(createFormLink(studentId, kind));
+});
+
+// Envio do link de check-in (semanal ou mensal) para vários alunos, por e-mail.
+// Com o e-mail conectado, o sistema envia; sem ele, devolve os links prontos para mandar à mão.
+formAdminRoutes.post('/checkin-envio', requireModule('consultoria', 'cadastrar'), async (req, res) => {
+  const b = req.body || {};
+  const ids = [...new Set((Array.isArray(b.student_ids) ? b.student_ids : []).map(Number).filter((n) => Number.isInteger(n) && n > 0))];
+  const freq = b.frequency === 'mensal' ? 'mensal' : 'semanal';
+  if (!ids.length) throw new HttpError(400, 'Escolha pelo menos um aluno.');
+  if (ids.length > 300) throw new HttpError(400, 'No máximo 300 alunos por envio.');
+  const site = (getSettings().public_url || process.env.PUBLIC_URL || 'https://treinadoragika.com').replace(/\/+$/, '');
+  const rows = db.prepare(`SELECT id, full_name, email, phone FROM students WHERE id IN (${ids.map(() => '?').join(',')}) ORDER BY full_name`).all(...ids);
+  const emailOn = !!msg.status().email?.connected && b.send !== false;
+  const out = { sent: 0, failed: [], links: [], email_connected: !!msg.status().email?.connected };
+  for (const s of rows) {
+    const first = String(s.full_name || '').split(' ')[0];
+    const url = `${site}${createFormLink(s.id, 'checkin').path}`;
+    const subject = freq === 'mensal' ? 'Check-in do mês — Gika Treinadora' : 'Check-in da semana — Gika Treinadora';
+    const text = `Olá, ${first}! Tudo bem?\n\nChegou a hora do seu check-in ${freq === 'mensal' ? 'do mês' : 'da semana'}. Leva poucos minutos e me ajuda a ajustar o seu treino:\n\n${url}\n\nQualquer dúvida, é só responder.\nGika Treinadora`;
+    const item = { id: s.id, name: s.full_name, email: s.email || '', phone: s.phone || '', url, subject, text, sent: false };
+    if (emailOn && s.email) {
+      try {
+        await msg.sendEmail({ to: s.email, subject, text, user: req.user, student_id: s.id, name: s.full_name });
+        item.sent = true;
+        out.sent++;
+      } catch (e) {
+        item.error = e.message;
+        out.failed.push({ name: s.full_name, error: e.message });
+      }
+    }
+    out.links.push(item);
+  }
+  audit({ user: req.user, entity: 'student_form_links', action: 'checkin_envio', summary: `Check-in ${freq} para ${rows.length} aluno(s): ${out.sent} e-mail(s) enviado(s)` });
+  res.json(out);
 });
 
 /** Gera o link pessoal do aluno. Um link aberto por aluno e protocolo: o novo substitui o anterior. */

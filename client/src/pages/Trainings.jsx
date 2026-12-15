@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { ENTITIES, optionLabel } from '@shared/schema.js';
 import { api, data, br, brDateTime, todayStr } from '../api.js';
+import { useMsgStatus } from '../components/Messaging.jsx';
 import { Badge, EntityForm, EntityTable, Loading, Modal, PageHead, RefSelect, Tabs, useLoad, useRefOptions, useToast } from '../components/ui.jsx';
 
 const PLAN_STATUS = ENTITIES.training_plans.fields.find((f) => f.name === 'status').options;
@@ -364,6 +365,108 @@ function PlansKanban({ onOpen }) {
   );
 }
 
+const digitsOf = (v) => String(v || '').replace(/\D/g, '');
+function CheckinSender() {
+  const toast = useToast();
+  const ms = useMsgStatus();
+  const state = useLoad(() => data.list('students', { status: 'ativo', limit: 500 }), []);
+  const [freq, setFreq] = useState('semanal');
+  const [q, setQ] = useState('');
+  const [sel, setSel] = useState(() => new Set());
+  const [busy, setBusy] = useState(false);
+  const [result, setResult] = useState(null);
+  const emailOn = !!ms.data?.email?.connected;
+  async function send() {
+    if (!sel.size) return toast('Marque pelo menos um aluno.', 'error');
+    setBusy(true);
+    try {
+      const r = await api('/protocol-links/checkin-envio', { method: 'POST', body: { student_ids: [...sel], frequency: freq } });
+      setResult(r);
+      toast(r.sent ? `${r.sent} e-mail(s) enviado(s).` : 'Links gerados. Envie pelos botões de cada aluno.');
+    } catch (e) {
+      toast(e.message, 'error');
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <Loading state={state}>
+      {(students) => {
+        const list = students.filter((x) => !q || x.full_name.toLowerCase().includes(q.toLowerCase()));
+        const toggle = (id) => setSel((cur) => { const n = new Set(cur); n.has(id) ? n.delete(id) : n.add(id); return n; });
+        const allOn = list.length > 0 && list.every((x) => sel.has(x.id));
+        return (
+          <div className="stack">
+            <div className="card">
+              <h3 style={{ marginTop: 0 }}>Check-in dos alunos</h3>
+              <div className="muted small" style={{ marginBottom: 10 }}>Escolha se é o check-in da semana ou do mês, marque os alunos e envie. Cada aluno recebe o link dele; as respostas chegam no sino e ficam na ficha do aluno.</div>
+              <div className="row">
+                <div className="seg">
+                  <button className={freq === 'semanal' ? 'on' : ''} onClick={() => setFreq('semanal')}>Semanal</button>
+                  <button className={freq === 'mensal' ? 'on' : ''} onClick={() => setFreq('mensal')}>Mensal</button>
+                </div>
+                <input style={{ maxWidth: 280 }} placeholder="Buscar aluno..." value={q} onChange={(e) => setQ(e.target.value)} />
+                <span className="muted small">{sel.size} aluno(s) marcado(s)</span>
+                <span style={{ flex: 1 }} />
+                <button className="btn primary" disabled={busy || !sel.size} onClick={send}>{emailOn ? `Enviar check-in ${freq} por e-mail` : `Gerar links do check-in ${freq}`}</button>
+              </div>
+              {!emailOn && <div className="muted small" style={{ marginTop: 8 }}>O e-mail ainda não está conectado (CRM e Comercial → Comunicação → Integrações). Por enquanto, o sistema gera o link de cada aluno e você envia pelo botão de e-mail ou WhatsApp.</div>}
+            </div>
+
+            {result && (
+              <div className="card flush">
+                <div style={{ padding: '10px 14px', borderBottom: '1px solid var(--border)', fontWeight: 600 }}>
+                  Check-in {freq}: {result.sent} e-mail(s) enviado(s){result.failed.length ? ` · ${result.failed.length} com erro` : ''}
+                </div>
+                <div className="table-wrap">
+                  <table className="table">
+                    <thead><tr><th>Aluno</th><th>Situação</th><th /></tr></thead>
+                    <tbody>
+                      {result.links.map((l) => (
+                        <tr key={l.id}>
+                          <td><strong>{l.name}</strong><div className="muted small">{l.email || 'sem e-mail'}</div></td>
+                          <td>{l.sent ? <span className="badge ok">E-mail enviado</span> : l.error ? <span className="badge danger" title={l.error}>Erro no envio</span> : <span className="badge">Enviar à mão</span>}</td>
+                          <td className="actions">
+                            {!l.sent && l.email && <a className="btn sm" href={`mailto:${l.email}?subject=${encodeURIComponent(l.subject)}&body=${encodeURIComponent(l.text)}`}>E-mail</a>}
+                            {!l.sent && l.phone && <a className="btn sm" target="_blank" rel="noreferrer" href={`https://wa.me/${digitsOf(l.phone).length <= 11 ? '55' + digitsOf(l.phone) : digitsOf(l.phone)}?text=${encodeURIComponent(l.text)}`}>WhatsApp</a>}
+                            <button className="btn sm ghost" onClick={() => navigator.clipboard.writeText(l.url).then(() => toast('Link copiado.'))}>Copiar link</button>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            )}
+
+            <div className="card flush">
+              <div className="table-wrap">
+                <table className="table">
+                  <thead><tr>
+                    <th style={{ width: 36 }}><input type="checkbox" checked={allOn} onChange={() => setSel((cur) => { const n = new Set(cur); list.forEach((x) => (allOn ? n.delete(x.id) : n.add(x.id))); return n; })} /></th>
+                    <th>Aluno</th><th>E-mail</th><th>Telefone</th>
+                  </tr></thead>
+                  <tbody>
+                    {list.map((x) => (
+                      <tr key={x.id} onClick={() => toggle(x.id)} style={{ cursor: 'pointer' }}>
+                        <td><input type="checkbox" checked={sel.has(x.id)} onChange={() => toggle(x.id)} onClick={(e) => e.stopPropagation()} /></td>
+                        <td><strong>{x.full_name}</strong></td>
+                        <td className={x.email ? '' : 'muted'}>{x.email || 'sem e-mail'}</td>
+                        <td className={x.phone ? '' : 'muted'}>{x.phone || '—'}</td>
+                      </tr>
+                    ))}
+                    {!list.length && <tr><td colSpan={4} className="muted">Nenhum aluno ativo encontrado.</td></tr>}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        );
+      }}
+    </Loading>
+  );
+}
+
 export default function Trainings() {
   const [params, setParams] = useSearchParams();
   const planId = params.get('plan');
@@ -373,8 +476,9 @@ export default function Trainings() {
   return (
     <div>
       <PageHead title="Treinamentos" sub="Montagem de programas individuais por dia, semana, fase, objetivo e ciclo, com a lista de programas e a lista de treinos personal." />
-      <Tabs tabs={[['planos', 'Lista de programas'], ['personal', 'Lista de treinos personal']]} value={tab} onChange={setTab} />
+      <Tabs tabs={[['planos', 'Lista de programas'], ['personal', 'Lista de treinos personal'], ['checkin', 'Check-in']]} value={tab} onChange={setTab} />
       {tab === 'planos' && <EntityTable entity="training_plans" onRowClick={(r) => setParams({ plan: r.id })} createLabel="Novo programa de treino" />}
+      {tab === 'checkin' && <CheckinSender />}
       {tab === 'personal' && <EntityTable entity="training_plans" params={{ student_category: 'presencial' }} onRowClick={(r) => setParams({ plan: r.id })} createLabel="Novo treino personal" emptyText="Nenhum treino de aluno presencial (personal) cadastrado." />}
       {ex && <ExerciseDetail ex={ex} onClose={() => setEx(null)} />}
     </div>

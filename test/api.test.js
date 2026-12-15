@@ -1308,3 +1308,16 @@ test('Treinos: exercícios e observações ficam separados do Planejamento estra
   const lst = (await admin('GET', '/data/training_plans?student_category=presencial')).body;
   assert.ok(lst.some((p) => p.id === plan.id));
 });
+
+test('Check-in semanal/mensal: gera os links e avisa quando o e-mail não está conectado', async () => {
+  const st = (await admin('POST', '/data/students', { full_name: 'Aluna Check Envio', status: 'ativo', email: 'aluna@example.com', phone: '11988887777', category: 'online' })).body;
+  assert.equal((await admin('POST', '/protocol-links/checkin-envio', { student_ids: [] })).status, 400);
+  const r = await admin('POST', '/protocol-links/checkin-envio', { student_ids: [st.id], frequency: 'mensal' });
+  assert.equal(r.status, 200);
+  assert.equal(r.body.links.length, 1);
+  assert.match(r.body.links[0].url, /\/ficha\//);
+  assert.match(r.body.links[0].subject, /do mês/);
+  assert.equal(r.body.links[0].sent, false);
+  const w = await admin('POST', '/protocol-links/checkin-envio', { student_ids: [st.id], frequency: 'semanal' });
+  assert.match(w.body.links[0].text, /da semana/);
+});
