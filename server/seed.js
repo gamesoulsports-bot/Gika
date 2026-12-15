@@ -1009,16 +1009,10 @@ function seedBase() {
     create('checklists', { business: 'gika', name: 'Rotina mensal', frequency: 'mensal', items: ['Gerar relatórios mensais de acompanhamento', 'Analisar indicadores comerciais e operacionais', 'Contatar alunos próximos da renovação', 'Revisar processos e documentos', 'Baixar cópia de backup dos dados'] }, SYS);
   }
 
-  if (empty('templates')) {
-    const T = (name, category, subject, body) => create('templates', { name, category, subject, body }, SYS);
-    T('Boas-vindas', 'boas_vindas', 'Bem-vindo(a) à Gika Treinadora', 'Olá, {{nome}}. Seja bem-vindo(a) ao {{programa}}.\n\nNos próximos dias você receberá as orientações iniciais, a anamnese e o agendamento da avaliação. Qualquer dúvida, responda esta mensagem.\n\nGika Treinadora');
-    T('Onboarding', 'onboarding', 'Orientações iniciais — {{programa}}', 'Olá, {{nome}}.\n\nPara iniciarmos:\n1. Preencha a anamnese enviada.\n2. Confirme a data da avaliação inicial.\n3. Informe dias e horários disponíveis para treino.\n\nCom essas informações, o planejamento individual será elaborado.');
-    T('Solicitação de avaliação', 'solicitacao_avaliacao', 'Agendamento de avaliação', 'Olá, {{nome}}. Precisamos agendar sua avaliação física e funcional. Tenho disponibilidade a partir de {{data}}. Qual horário fica melhor para você?');
-    T('Check-in semanal', 'checkin', 'Check-in semanal', 'Olá, {{nome}}. Check-in da semana:\n1. Quantos treinos você realizou?\n2. Percepção de esforço (0 a 10)?\n3. Alguma dor, desconforto ou dificuldade?\n4. Algum ajuste necessário na rotina?');
-    T('Feedback', 'feedback', 'Retorno sobre seu acompanhamento', 'Olá, {{nome}}. Analisei seus registros da semana. Seguem os pontos observados e os ajustes para o próximo período:\n\n');
-    T('Reavaliação', 'reavaliacao', 'Reavaliação programada', 'Olá, {{nome}}. Sua reavaliação está prevista para {{data}}. Ela permite comparar os resultados com a avaliação anterior e atualizar o planejamento.');
-    T('Renovação', 'renovacao', 'Renovação do {{programa}}', 'Olá, {{nome}}. Seu ciclo no {{programa}} termina em {{data}}. Vamos conversar sobre os resultados obtidos e o planejamento do próximo ciclo?');
-    T('Encerramento do acompanhamento', 'encerramento', 'Encerramento do acompanhamento', 'Olá, {{nome}}. Registramos o encerramento do seu acompanhamento no {{programa}}. Obrigada pela confiança. Seus relatórios ficam disponíveis mediante solicitação.');
+  // Os modelos antigos da Comunicação foram apagados a pedido: a base agora são os e-mails do Onboarding de clientes.
+  if (getSettings().templates_removed_v1 !== '1') {
+    db.prepare('DELETE FROM templates').run();
+    setSetting('templates_removed_v1', '1');
   }
 
   if (empty('exercises')) {

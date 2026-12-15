@@ -2,7 +2,6 @@ import { useContext, useState } from 'react';
 import { AuthCtx } from '../auth.js';
 import { api } from '../api.js';
 import { Inbox, IntegrationsSetup, useMsgStatus } from '../components/Messaging.jsx';
-import { TEMPLATE_CATEGORIES, optionLabel } from '@shared/schema.js';
 import { data, br } from '../api.js';
 import { EntityTable, Loading, PageHead, RefSelect, Tabs, useLoad, useRefOptions, useToast } from '../components/ui.jsx';
 import ClientEmails from './ClientEmails.jsx';
@@ -11,16 +10,14 @@ import { BusinessTabs } from '../components/office.jsx';
 // Os e-mails do Onboarding de clientes são a base dos envios: aparecem como modelos em todos os seletores.
 const BIZ_NAME = { gika: 'Gika', gfit: 'GFIT', gamesoul: 'Game Soul' };
 function useAllTemplates() {
-  const templates = useRefOptions('templates');
   const ce = useLoad(() => data.list('client_emails').catch(() => []), []);
   const ORDER = { gika: 0, gfit: 1, gamesoul: 2 };
   const onb = (ce.data || []).filter((e) => e.active !== 0).sort((x, y) => (ORDER[x.business] ?? 9) - (ORDER[y.business] ?? 9) || x.step - y.step).map((e) => [`c${e.id}`, `Onboarding ${BIZ_NAME[e.business] || ''} — ${e.step}. ${e.phase}`, { name: e.phase, subject: e.subject, body: e.body, category: 'onboarding' }]);
-  return { onb, other: templates, all: [...onb, ...templates] };
+  return { onb, other: [], all: onb };
 }
 const TemplateOptions = ({ t }) => (
   <>
     {t.onb.length > 0 && <optgroup label="Onboarding de clientes (base)">{t.onb.map(([id, name]) => <option key={id} value={id}>{name}</option>)}</optgroup>}
-    {t.other.length > 0 && <optgroup label="Outros modelos">{t.other.map(([id, name, x]) => <option key={id} value={id}>{optionLabel(TEMPLATE_CATEGORIES, x.category)} — {name}</option>)}</optgroup>}
   </>
 );
 
@@ -230,7 +227,7 @@ export default function Communication({ embedded }) {
   return (
     <div>
       {!embedded && <PageHead title="Comunicação e relacionamento" sub="WhatsApp Business, e-mail, contatos, feedbacks, solicitações e mensagens importantes." />}
-      <Tabs tabs={[['caixa', `Caixa de mensagens${unread ? ` (${unread})` : ''}`], ['registros', 'Registros'], ['alunos', '📣 Enviar para alunos'], ['enviar', 'Mensagem individual'], ['onboarding', 'Onboarding de clientes'], ['modelos', 'Outros modelos'], ['integracoes', 'Integrações']]} value={tab} onChange={setTab} />
+      <Tabs tabs={[['caixa', `Caixa de mensagens${unread ? ` (${unread})` : ''}`], ['registros', 'Registros'], ['alunos', '📣 Enviar para alunos'], ['enviar', 'Mensagem individual'], ['onboarding', 'Onboarding de clientes'], ['integracoes', 'Integrações']]} value={tab} onChange={setTab} />
       {tab === 'caixa' && <Loading state={ms}>{(st) => <Inbox status={st} />}</Loading>}
       {tab === 'registros' && <EntityTable entity="communications" createLabel="Novo registro" />}
       {tab === 'alunos' && <BulkSender />}
@@ -241,7 +238,6 @@ export default function Communication({ embedded }) {
         </div>
       )}
       {tab === 'onboarding' && <ClientOnboarding />}
-      {tab === 'modelos' && <EntityTable entity="templates" createLabel="Novo modelo" />}
       {tab === 'integracoes' && <Loading state={ms}>{(st) => st ? <IntegrationsSetup status={st} isAdmin={user.role === 'admin'} onSaved={() => ms.reload()} /> : null}</Loading>}
     </div>
   );
