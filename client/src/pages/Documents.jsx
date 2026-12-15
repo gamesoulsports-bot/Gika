@@ -52,6 +52,7 @@ function UploadModal({ studentId, business, initial, onClose, onDone }) {
             {VIS.filter(([k]) => k !== 'admin' || user.role === 'admin').map(([k, l]) => <option key={k} value={k}>{l}</option>)}
           </select>
           {errors.visibility && <span className="field-error">{errors.visibility}</span>}
+          <span className="small muted">{f.visibility === 'admin' ? 'Fica só no Escritório 360 → Documentação e Links, visível apenas para você. Não aparece nos Processos das empresas.' : f.visibility === 'aluno' ? 'A equipe e o aluno vinculado podem ver.' : 'Aparece para a equipe, inclusive na aba Documentos dos Processos da empresa.'}</span>
         </label>
         <label className="field full">Observações<textarea value={f.notes || ''} onChange={(e) => setF({ ...f, notes: e.target.value })} /></label>
       </div>
@@ -122,7 +123,7 @@ export function DocumentsPanel({ studentId, business, noStudents }) {
   const [q, setQ] = useState('');
   const [category, setCategory] = useState('');
   const [modal, setModal] = useState(null);
-  const state = useLoad(() => api(`/documents${qs({ student_id: studentId, category, q, business: studentId ? undefined : business, sem_aluno: noStudents ? '1' : undefined })}`), [studentId, category, q, business, noStudents]);
+  const state = useLoad(() => api(`/documents${qs({ student_id: studentId, category, q, business: studentId ? undefined : business, sem_aluno: noStudents ? '1' : undefined, sem_admin: noStudents ? '1' : undefined })}`), [studentId, category, q, business, noStudents]);
   async function del(d) {
     if (!window.confirm(`Excluir o documento "${d.title}"? O arquivo será removido definitivamente.`)) return;
     try {

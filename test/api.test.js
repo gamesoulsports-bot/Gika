@@ -906,6 +906,20 @@ test('Documentos: separados por empresa e abertos dentro do sistema', async () =
   const gfit = (await admin('GET', '/documents?business=gfit')).body;
   assert.ok(gfit.some((d) => d.id === up.body.id));
   assert.ok(!(await admin('GET', '/documents?business=gamesoul')).body.some((d) => d.id === up.body.id));
+  // "Somente administrador": fica só na Documentação do Escritório 360, não nos Processos da empresa.
+  const f2 = new FormData();
+  f2.append('title', 'Contrato social GFIT');
+  f2.append('category', 'outros');
+  f2.append('business', 'gfit');
+  f2.append('visibility', 'admin');
+  f2.append('file', new Blob(['%PDF-1.4 x'], { type: 'application/pdf' }), 'cs.pdf');
+  const r2 = await fetch(base + '/documents', { method: 'POST', headers: { 'X-Requested-With': 'gika', cookie: admin.cookie() }, body: f2 });
+  const priv = await r2.json();
+  assert.equal(r2.status, 201);
+  assert.ok((await admin('GET', '/documents?business=gfit')).body.some((d) => d.id === priv.id));
+  const proc = (await admin('GET', '/documents?business=gfit&sem_aluno=1&sem_admin=1')).body;
+  assert.ok(proc.some((d) => d.id === up.body.id));
+  assert.ok(!proc.some((d) => d.id === priv.id));
 });
 
 test('Protocolos: aluno preenche a anamnese pelo link (sem login, uma vez) e exporta em Word/PDF', async () => {

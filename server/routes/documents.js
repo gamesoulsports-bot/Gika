@@ -36,6 +36,7 @@ r.get('/', (req, res) => {
     p.push(Number(req.query.student_id));
   }
   if (req.query.sem_aluno === '1') where.push('d.student_id IS NULL');
+  if (req.query.sem_admin === '1') where.push("d.visibility <> 'admin'");
   if (req.query.business) {
     where.push('d.business = ?');
     p.push(String(req.query.business));
