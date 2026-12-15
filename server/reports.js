@@ -209,7 +209,7 @@ export function exportStudentData(studentId) {
     student,
     anamneses: by('anamneses'),
     assessments: by('assessments'),
-    training_plans: plans.map((p) => ({ ...p, items: db.prepare('SELECT pi.*, e.name exercise FROM plan_items pi JOIN exercises e ON e.id = pi.exercise_id WHERE plan_id = ?').all(p.id) })),
+    training_plans: plans.map((p) => ({ ...p, items: db.prepare('SELECT pi.*, e.name exercise FROM plan_exercises pi JOIN exercises e ON e.id = pi.exercise_id WHERE plan_id = ?').all(p.id) })),
     consulting: by('consulting'),
     checkins: by('checkins'),
     progress: by('progress'),

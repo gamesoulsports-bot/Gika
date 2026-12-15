@@ -395,7 +395,15 @@ export const ENTITIES = {
       { name: 'notes', label: 'Observações', type: 'textarea' },
     ],
   },
-  plan_items: {
+  training_logs: {
+    label: 'Registro do treino', plural: 'Observações do treino', module: 'treinamentos', parent: 'plan_id', order: 'date DESC, id DESC',
+    fields: [
+      { name: 'plan_id', label: 'Programa', type: 'ref', ref: 'training_plans', required: true },
+      { name: 'date', label: 'Data', type: 'date', default: 'today', required: true, list: true },
+      { name: 'notes', label: 'O que foi feito no treino', type: 'textarea', required: true, list: true },
+    ],
+  },
+  plan_exercises: {
     label: 'Exercício do treino', plural: 'Exercícios do treino', module: 'treinamentos', parent: 'plan_id', order: 'week, day_label, position, id',
     fields: [
       { name: 'plan_id', label: 'Programa', type: 'ref', ref: 'training_plans', required: true },

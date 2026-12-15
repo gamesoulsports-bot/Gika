@@ -299,6 +299,19 @@ function migrate() {
       if (f.type === 'ref' || f.filter) db.exec(`CREATE INDEX IF NOT EXISTS idx_${name}_${f.name} ON ${name}("${f.name}")`);
     }
   }
+
+  // Os exercícios dos treinos ficavam na mesma tabela do Planejamento estratégico (plan_items).
+  // Passam para plan_exercises; os itens do planejamento continuam em plan_items.
+  const pcols = new Set(db.prepare('PRAGMA table_info(plan_items)').all().map((c) => c.name));
+  if (pcols.has('exercise_id') && pcols.has('plan_id')) {
+    db.transaction(() => {
+      db.exec(`INSERT INTO plan_exercises (plan_id, exercise_id, week, day_label, position, sets, reps, load, duration, rest, notes, created_at, updated_at)
+        SELECT plan_id, exercise_id, week, day_label, position, sets, reps, load, duration, rest, notes, created_at, updated_at
+        FROM plan_items WHERE plan_id IS NOT NULL AND exercise_id IS NOT NULL
+          AND plan_id IN (SELECT id FROM training_plans) AND exercise_id IN (SELECT id FROM exercises)`);
+      db.exec('DELETE FROM plan_items WHERE plan_id IS NOT NULL');
+    })();
+  }
 }
 
 export const DEFAULT_SETTINGS = {

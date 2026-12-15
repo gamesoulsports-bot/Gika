@@ -14,7 +14,7 @@ function AddItem({ planId, weeks, days, onAdded }) {
     e.preventDefault();
     try {
       const ex = exercises.find((x) => x[0] === f.exercise_id)?.[2];
-      await data.create('plan_items', { ...f, plan_id: planId, sets: f.sets || ex?.default_sets, reps: f.reps || ex?.default_reps, position: Date.now() % 100000 });
+      await data.create('plan_exercises', { ...f, plan_id: planId, sets: f.sets || ex?.default_sets, reps: f.reps || ex?.default_reps, position: Date.now() % 100000 });
       setF({ ...f, exercise_id: null, sets: '', reps: '', load: '', rest: '', duration: '', notes: '' });
       onAdded();
     } catch (err) {
@@ -63,9 +63,64 @@ function PlanHistory({ planId, onClose }) {
   );
 }
 
+function TrainingLog({ planId }) {
+  const toast = useToast();
+  const state = useLoad(() => data.list('training_logs', { plan_id: planId }), [planId]);
+  const [date, setDate] = useState(todayStr());
+  const [notes, setNotes] = useState('');
+  const [editing, setEditing] = useState(null);
+  const [busy, setBusy] = useState(false);
+  async function save() {
+    if (!notes.trim()) return toast('Escreva o que foi feito no treino.', 'error');
+    setBusy(true);
+    try {
+      await data.create('training_logs', { plan_id: planId, date, notes: notes.trim() });
+      setNotes('');
+      toast('Observação salva.');
+      state.reload();
+    } catch (e) {
+      toast(e.message, 'error');
+    } finally {
+      setBusy(false);
+    }
+  }
+  async function remove(r) {
+    if (!window.confirm(`Excluir a observação de ${br(r.date)}?`)) return;
+    await data.remove('training_logs', r.id).catch((e) => toast(e.message, 'error'));
+    state.reload();
+  }
+  return (
+    <div className="card">
+      <h3 style={{ marginTop: 0 }}>Observações do treino</h3>
+      <div className="muted small" style={{ marginBottom: 8 }}>Registre o que foi feito em cada sessão: exercícios, cargas, como o aluno respondeu, dores e ajustes.</div>
+      <div className="row" style={{ alignItems: 'flex-start' }}>
+        <input type="date" style={{ width: 'auto' }} value={date} onChange={(e) => setDate(e.target.value)} />
+        <textarea style={{ flex: 1, minWidth: 260, minHeight: 80 }} placeholder="Ex.: Fez o treino A completo. Agachamento subiu para 40 kg, sem dor. Reduzir o intervalo na próxima." value={notes} onChange={(e) => setNotes(e.target.value)} />
+        <button className="btn primary" disabled={busy} onClick={save}>Salvar observação</button>
+      </div>
+      <Loading state={state}>
+        {(rows) => rows.length ? (
+          <ul className="plist" style={{ marginTop: 12 }}>
+            {rows.map((r) => (
+              <li key={r.id} style={{ alignItems: 'flex-start' }}>
+                <span><strong>{br(r.date)}</strong> — <span style={{ whiteSpace: 'pre-wrap' }}>{r.notes}</span></span>
+                <span className="nowrap">
+                  <button className="btn sm ghost" onClick={() => setEditing(r)}>Editar</button>
+                  <button className="btn sm ghost danger" onClick={() => remove(r)}>Excluir</button>
+                </span>
+              </li>
+            ))}
+          </ul>
+        ) : <div className="muted small" style={{ marginTop: 12 }}>Nenhuma observação registrada ainda.</div>}
+      </Loading>
+      {editing && <EntityForm entity="training_logs" initial={editing} fixed={{ plan_id: planId }} onClose={() => setEditing(null)} onSaved={() => { setEditing(null); state.reload(); }} />}
+    </div>
+  );
+}
+
 export function PlanEditor({ planId, onClose }) {
   const toast = useToast();
-  const state = useLoad(() => Promise.all([data.get('training_plans', planId), data.list('plan_items', { plan_id: planId })]), [planId]);
+  const state = useLoad(() => Promise.all([data.get('training_plans', planId), data.list('plan_exercises', { plan_id: planId })]), [planId]);
   const [editPlan, setEditPlan] = useState(false);
   const [editItem, setEditItem] = useState(null);
   const [history, setHistory] = useState(false);
@@ -97,7 +152,7 @@ export function PlanEditor({ planId, onClose }) {
     try {
       for (const it of items.filter((i) => i.week === from)) {
         const { id, created_at, updated_at, exercise_id_label, plan_id_label, ...rest } = it;
-        await data.create('plan_items', { ...rest, week: to });
+        await data.create('plan_exercises', { ...rest, week: to });
       }
       state.reload();
     } catch (e) {
@@ -106,7 +161,7 @@ export function PlanEditor({ planId, onClose }) {
   }
   async function removeItem(id) {
     if (!window.confirm('Remover este exercício do treino?')) return;
-    await data.remove('plan_items', id).catch((e) => toast(e.message, 'error'));
+    await data.remove('plan_exercises', id).catch((e) => toast(e.message, 'error'));
     state.reload();
   }
 
@@ -118,7 +173,7 @@ export function PlanEditor({ planId, onClose }) {
         const shown = week === 'all' ? items : items.filter((i) => i.week === Number(week));
         const groups = new Map();
         for (const it of shown) {
-          const k = `Semana ${it.week || 1} · ${it.day_label || 'Sessão'}`;
+          const k = `Semana ${it.week || 1} · ${it.day_label || 'Treino'}`;
           if (!groups.has(k)) groups.set(k, []);
           groups.get(k).push(it);
         }
@@ -137,55 +192,15 @@ export function PlanEditor({ planId, onClose }) {
                 </div>
                 <div className="row">
                   <Badge value={plan.status}>{optionLabel(PLAN_STATUS, plan.status)}</Badge>
-                  {plan.status === 'rascunho' && <button className="btn" onClick={() => setStatus(plan, 'revisao')}>Enviar para revisão</button>}
-                  {['rascunho', 'revisao', 'vencido'].includes(plan.status) && <button className="btn primary" onClick={() => setStatus(plan, 'entregue')}>{plan.status === 'vencido' ? 'Reativar (ativo)' : 'Marcar como entregue'}</button>}
-                  {plan.status === 'entregue' && <button className="btn" onClick={() => setStatus(plan, 'encerrado')}>Encerrar</button>}
-                  <button className="btn" onClick={() => duplicate(plan)}>Nova fase a partir deste</button>
                   <button className="btn" onClick={() => setEditPlan(true)}>Editar dados</button>
-                  <button className="btn" onClick={() => setHistory(true)}>Histórico</button>
                 </div>
               </div>
               {plan.review_date && <div className="small" style={{ marginTop: 8 }}>Revisar / atualizar em <strong>{br(plan.review_date)}</strong>{plan.delivered_at && ` · Entregue em ${br(plan.delivered_at)}`}</div>}
             </div>
 
-            <div className="row">
-              <span className="muted small">Semana:</span>
-              <select style={{ width: 'auto' }} value={week} onChange={(e) => setWeek(e.target.value)}>
-                <option value="all">Todas</option>
-                {weeks.map((w) => <option key={w} value={w}>Semana {w}</option>)}
-              </select>
-              {weeks.length > 0 && <button className="btn sm" onClick={() => copyWeek(items, week === 'all' ? weeks[weeks.length - 1] : Number(week))}>Copiar semana {week === 'all' ? weeks[weeks.length - 1] : week} para a próxima</button>}
-            </div>
-
-            {[...groups.entries()].map(([k, list]) => (
-              <div className="card flush" key={k}>
-                <div style={{ padding: '10px 14px', borderBottom: '1px solid var(--border)', fontWeight: 600 }}>{k}</div>
-                <div className="table-wrap">
-                  <table className="table">
-                    <thead><tr><th>Exercício</th><th>Séries</th><th>Repetições</th><th>Carga</th><th>Tempo</th><th>Intervalo</th><th>Observações</th><th /></tr></thead>
-                    <tbody>
-                      {list.map((it) => (
-                        <tr key={it.id}>
-                          <td><strong>{it.exercise_id_label}</strong></td>
-                          <td>{it.sets || '—'}</td><td>{it.reps || '—'}</td><td>{it.load || '—'}</td><td>{it.duration || '—'}</td><td>{it.rest || '—'}</td>
-                          <td className="muted">{it.notes}</td>
-                          <td className="actions">
-                            <button className="btn sm ghost" onClick={() => setEditItem(it)}>Editar</button>
-                            <button className="btn sm ghost danger" onClick={() => removeItem(it.id)}>Remover</button>
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              </div>
-            ))}
-            {!items.length && <div className="card empty">Nenhum exercício adicionado. Use o formulário abaixo, buscando na biblioteca de exercícios.</div>}
-            <AddItem planId={plan.id} weeks={weeks} days={days} onAdded={state.reload} />
+            <TrainingLog planId={plan.id} />
 
             {editPlan && <EntityForm entity="training_plans" initial={plan} onClose={() => setEditPlan(false)} onSaved={() => { setEditPlan(false); state.reload(); }} />}
-            {editItem && <EntityForm entity="plan_items" initial={editItem} fixed={{ plan_id: plan.id }} onClose={() => setEditItem(null)} onSaved={() => { setEditItem(null); state.reload(); }} />}
-            {history && <PlanHistory planId={plan.id} onClose={() => setHistory(false)} />}
           </div>
         );
       }}

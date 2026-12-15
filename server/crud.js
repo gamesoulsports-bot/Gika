@@ -217,7 +217,7 @@ function studentIdOf(entityName, row) {
   if (!row) return null;
   if (entityName === 'students') return row.id;
   if (row.student_id) return row.student_id;
-  if (entityName === 'plan_items' && row.plan_id) return db.prepare('SELECT student_id FROM training_plans WHERE id = ?').get(row.plan_id)?.student_id ?? null;
+  if (['plan_exercises', 'training_logs'].includes(entityName) && row.plan_id) return db.prepare('SELECT student_id FROM training_plans WHERE id = ?').get(row.plan_id)?.student_id ?? null;
   return null;
 }
 

@@ -1289,3 +1289,22 @@ test('Envio para vários alunos: validações e canal desconectado', async () =>
   const list = await admin('GET', '/data/students?status=cancelado');
   assert.ok(list.body.some((x) => x.id === st.id));
 });
+
+test('Treinos: exercícios e observações ficam separados do Planejamento estratégico', async () => {
+  const st = (await admin('POST', '/data/students', { full_name: 'Aluno Treino Obs', category: 'presencial', status: 'ativo' })).body;
+  const plan = (await admin('POST', '/data/training_plans', { student_id: st.id, name: 'Treino Obs', status: 'revisao' })).body;
+  const ex = (await admin('POST', '/data/exercises', { name: 'Exercício Obs', category: 'forca' })).body;
+  const item = await admin('POST', '/data/plan_exercises', { plan_id: plan.id, exercise_id: ex.id, week: 1, day_label: 'Treino A', sets: '3', reps: '10' });
+  assert.equal(item.status, 201);
+  const items = (await admin('GET', `/data/plan_exercises?plan_id=${plan.id}`)).body;
+  assert.equal(items.length, 1);
+  assert.equal(items[0].exercise_id_label, 'Exercício Obs');
+  const log = await admin('POST', '/data/training_logs', { plan_id: plan.id, date: '2026-12-15', notes: 'Fez o treino A completo.' });
+  assert.equal(log.status, 201);
+  assert.equal((await admin('GET', `/data/training_logs?plan_id=${plan.id}`)).body.length, 1);
+  assert.equal((await admin('POST', '/data/training_logs', { plan_id: plan.id, date: '2026-12-15' })).status, 400);
+  const strategy = (await admin('GET', '/data/plan_items?limit=500')).body;
+  assert.ok(strategy.every((r) => r.title), 'o planejamento não recebe exercícios de treino');
+  const lst = (await admin('GET', '/data/training_plans?student_category=presencial')).body;
+  assert.ok(lst.some((p) => p.id === plan.id));
+});

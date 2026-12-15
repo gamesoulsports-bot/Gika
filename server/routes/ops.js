@@ -155,10 +155,10 @@ r.post('/training_plans/:id/duplicate', requireModule('treinamentos'), (req, res
       },
       req.user
     );
-    const items = db.prepare('SELECT * FROM plan_items WHERE plan_id = ?').all(plan.id);
+    const items = db.prepare('SELECT * FROM plan_exercises WHERE plan_id = ?').all(plan.id);
     for (const it of items) {
       const { id: _i, plan_id: _p, created_at: _c, updated_at: _u, ...rest } = it;
-      create('plan_items', { ...rest, plan_id: copy.id }, req.user);
+      create('plan_exercises', { ...rest, plan_id: copy.id }, req.user);
     }
     return copy;
   });
@@ -171,7 +171,7 @@ r.get('/training_plans/:id/history', requireModule('treinamentos'), (req, res) =
       .prepare(
         `SELECT id, at, user_name, entity, action, summary, before_json, after_json FROM audit_log
          WHERE (entity = 'training_plans' AND entity_id = ?)
-            OR (entity = 'plan_items' AND (json_extract(after_json, '$.plan_id') = ? OR json_extract(before_json, '$.plan_id') = ?))
+            OR (entity IN ('plan_exercises', 'training_logs') AND (json_extract(after_json, '$.plan_id') = ? OR json_extract(before_json, '$.plan_id') = ?))
          ORDER BY id DESC LIMIT 300`
       )
       .all(pid, pid, pid)
