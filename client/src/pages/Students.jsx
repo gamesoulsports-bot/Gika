@@ -97,7 +97,7 @@ export default function Students() {
                     {CATEGORIES.map(([k, l]) => <option key={k} value={k}>{l} ({base.filter((r) => r.category === k).length})</option>)}
                   </select>
                   <div className="row" style={{ gap: 6, marginLeft: 'auto' }}>
-                    <button className="btn" onClick={() => setChecklist(true)} title="Quem já tem anamnese, avaliações, termo LGPD, contrato…">📋 Checklist de documentos</button>
+                    <button className="btn" onClick={() => setChecklist(true)} title="Quem já tem anamnese, avaliações, termo LGPD e fotos">📋 Checklist de documentos</button>
                     <SheetTools entity="students" query={status === 'todos' ? { exclude_status: 'arquivado' } : { status }} onImported={() => setRk((x) => x + 1)} />
                     <button className="btn primary" onClick={() => setCreating(true)}>+ Novo aluno</button>
                   </div>

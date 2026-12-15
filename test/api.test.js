@@ -1219,7 +1219,7 @@ test('Automações: check-in mensal pelo WhatsApp, aviso de resposta, lembretes,
 test('Checklist de documentos do aluno: automático pelo sistema e marcado à mão', async () => {
   const st = (await admin('POST', '/data/students', { full_name: 'Aluna Checklist', status: 'ativo', category: 'presencial' })).body;
   let ck = (await admin('GET', `/aluno-checklist/${st.id}`)).body;
-  assert.equal(ck.total, 8);
+  assert.equal(ck.total, 5);
   assert.equal(ck.done, 0);
   // Ficha de anamnese no sistema marca sozinha.
   await admin('POST', '/data/protocols', { student_id: st.id, kind: 'anamnese', date: '2026-12-10', answers: {} });
@@ -1227,17 +1227,18 @@ test('Checklist de documentos do aluno: automático pelo sistema e marcado à m�
   const an = ck.items.find((i) => i.key === 'anamnese');
   assert.equal(an.done, true);
   assert.equal(an.source, 'sistema');
-  // Contrato feito fora do sistema: marcado à mão (e desmarcado).
-  ck = (await admin('PUT', `/aluno-checklist/${st.id}/contrato`, { done: true })).body;
-  assert.equal(ck.items.find((i) => i.key === 'contrato').source, 'manual');
+  // Fotos feitas fora do sistema: marcado à mão (e desmarcado).
+  ck = (await admin('PUT', `/aluno-checklist/${st.id}/fotos`, { done: true })).body;
+  assert.equal(ck.items.find((i) => i.key === 'fotos').source, 'manual');
   assert.equal(ck.done, 2);
-  ck = (await admin('PUT', `/aluno-checklist/${st.id}/contrato`, { done: false })).body;
+  ck = (await admin('PUT', `/aluno-checklist/${st.id}/fotos`, { done: false })).body;
+  assert.equal((await admin('PUT', `/aluno-checklist/${st.id}/contrato`, { done: true })).status, 400);
   assert.equal(ck.done, 1);
   assert.equal((await admin('PUT', `/aluno-checklist/${st.id}/xyz`, { done: true })).status, 400);
   // Visão geral com todos os alunos ativos.
   const all = (await admin('GET', '/aluno-checklist')).body;
   assert.ok(all.students.some((s) => s.id === st.id && s.done === 1));
-  assert.equal(all.items.length, 8);
+  assert.equal(all.items.length, 5);
   // Sem login, nada.
   assert.equal((await client()('GET', '/aluno-checklist')).status, 401);
 });
@@ -1337,4 +1338,33 @@ test('Check-in semanal/mensal: gera os links e avisa quando o e-mail não está 
   const h2 = (await admin('GET', `/protocol-links/checkin-historico?mes=${mes}`)).body.rows.filter((x) => x.student_id === st.id);
   assert.ok(h2.find((x) => x.kind === 'checkin_mensal').answered_at);
   assert.ok(!h2.find((x) => x.kind === 'checkin').answered_at);
+});
+
+test('Alunos em dupla: links da anamnese e do check-in também para a pessoa da dupla', async () => {
+  const st = (await admin('POST', '/data/students', { full_name: 'Carlos Dupla', status: 'ativo', category: 'presencial', partner_name: 'Ana Dupla', partner_email: 'ana@example.com', partner_phone: '11977776666' })).body;
+  const solo = (await admin('POST', '/data/students', { full_name: 'Sem Dupla', status: 'ativo', category: 'presencial' })).body;
+  assert.equal((await admin('POST', '/protocol-links', { student_id: solo.id, kind: 'anamnese', partner: true })).status, 400);
+  const link = (await admin('POST', '/protocol-links', { student_id: st.id, kind: 'anamnese', partner: true })).body;
+  const own = (await admin('POST', '/protocol-links', { student_id: st.id, kind: 'anamnese' })).body;
+  const tk = link.path.split('/ficha/')[1];
+  const info = await fetch(`${base}/public/ficha/${tk}`).then((x) => x.json());
+  assert.equal(info.first_name, 'Ana');
+  assert.equal(info.prefill.nome, 'Ana Dupla');
+  // o link do titular continua valendo (são links separados)
+  assert.equal((await fetch(`${base}/public/ficha/${own.path.split('/ficha/')[1]}`)).status, 200);
+  const sent = await fetch(`${base}/public/ficha/${tk}`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'gika' }, body: JSON.stringify({ consent: true, answers: { nome: 'Ana Dupla', objetivo: 'Força' } }) });
+  assert.equal(sent.status, 201);
+  const prot = (await admin('GET', `/data/protocols?student_id=${st.id}`)).body;
+  assert.match(prot[0].notes, /dupla \(Ana Dupla\)/);
+  // check-in em lote com a pessoa da dupla
+  const r = (await admin('POST', '/protocol-links/checkin-envio', { student_ids: [String(st.id), `${st.id}:p`], frequency: 'mensal' })).body;
+  assert.deepEqual(r.links.map((l) => [l.name, l.partner, l.email]), [['Carlos Dupla', false, ''], ['Ana Dupla', true, 'ana@example.com']]);
+  const ptk = r.links[1].url.split('/ficha/')[1];
+  const ans = await fetch(`${base}/public/ficha/${ptk}`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'gika' }, body: JSON.stringify({ consent: true, answers: { sessions_done: '8' } }) });
+  assert.equal(ans.status, 201);
+  const ck = (await admin('GET', `/data/checkins?student_id=${st.id}`)).body;
+  assert.match(ck[0].feedback, /Respondido pela dupla: Ana Dupla/);
+  const h = (await admin('GET', `/protocol-links/checkin-historico?mes=${new Date().toISOString().slice(0, 7)}`)).body.rows.filter((x) => x.student_id === st.id);
+  assert.ok(h.find((x) => x.partner === 1 && x.full_name === 'Ana Dupla').answered_at);
+  assert.ok(!h.find((x) => x.partner === 0).answered_at);
 });

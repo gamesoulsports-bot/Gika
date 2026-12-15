@@ -11,10 +11,7 @@ export const CHECK_ITEMS = [
   ['fisica', 'Avaliação física'],
   ['postural', 'Avaliação postural'],
   ['lgpd', 'Termo LGPD / consentimento'],
-  ['contrato', 'Contrato assinado'],
-  ['atestado', 'Atestado / liberação médica'],
   ['fotos', 'Fotos iniciais'],
-  ['documento', 'Documento de identidade'],
 ];
 const KEYS = CHECK_ITEMS.map(([k]) => k);
 
@@ -25,9 +22,8 @@ function autoStatus(ids) {
   const qs = ids.map(() => '?').join(',');
   const set = (id, k, how) => { if (out[id] && !out[id][k]) out[id][k] = how; };
   for (const r of db.prepare(`SELECT student_id, kind, MAX(date) d FROM protocols WHERE student_id IN (${qs}) GROUP BY student_id, kind`).all(...ids)) set(r.student_id, r.kind, `ficha de ${r.d.split('-').reverse().join('/')}`);
-  for (const r of db.prepare(`SELECT student_id, MAX(date) d, MAX(medical_clearance) mc FROM anamneses WHERE student_id IN (${qs}) GROUP BY student_id`).all(...ids)) {
+  for (const r of db.prepare(`SELECT student_id, MAX(date) d FROM anamneses WHERE student_id IN (${qs}) GROUP BY student_id`).all(...ids)) {
     set(r.student_id, 'anamnese', `anamnese de ${String(r.d).split('-').reverse().join('/')}`);
-    if (r.mc && /sim|liberad|apto/i.test(String(r.mc))) set(r.student_id, 'atestado', 'liberação na anamnese');
   }
   for (const r of db.prepare(`SELECT student_id, MAX(date) d FROM assessments WHERE student_id IN (${qs}) GROUP BY student_id`).all(...ids)) set(r.student_id, 'fisica', `avaliação de ${String(r.d).split('-').reverse().join('/')}`);
   for (const r of db.prepare(`SELECT id, lgpd_consent, lgpd_consent_date FROM students WHERE id IN (${qs})`).all(...ids)) {
@@ -37,10 +33,7 @@ function autoStatus(ids) {
     const t = `${r.category} ${r.title}`.toLowerCase();
     if (r.category === 'anamnese') set(r.student_id, 'anamnese', 'arquivo anexado');
     if (r.category === 'avaliacao') set(r.student_id, /postur/.test(t) ? 'postural' : 'fisica', 'arquivo anexado');
-    if (/contrato/.test(t)) set(r.student_id, 'contrato', 'arquivo anexado');
-    if (/atestado|libera/.test(t)) set(r.student_id, 'atestado', 'arquivo anexado');
     if (/foto/.test(t)) set(r.student_id, 'fotos', 'arquivo anexado');
-    if (/\b(rg|cpf|cnh|identidade|documento)\b/.test(t)) set(r.student_id, 'documento', 'arquivo anexado');
   }
   return out;
 }

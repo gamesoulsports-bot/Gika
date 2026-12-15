@@ -39,19 +39,23 @@ function ensureTable() {
   );
   CREATE INDEX IF NOT EXISTS idx_checkin_sends_at ON checkin_sends(sent_at);
 `);
+  // Alunos em dupla (casal num cadastro só): o link pode ser da pessoa da dupla.
+  for (const t of ['student_form_links', 'checkin_sends']) {
+    if (!db.prepare(`PRAGMA table_info(${t})`).all().some((c) => c.name === 'partner')) db.exec(`ALTER TABLE ${t} ADD COLUMN partner INTEGER NOT NULL DEFAULT 0`);
+  }
 }
 
 /** Registra um envio de check-in (para o histórico do mês: quem recebeu e se respondeu). */
-export function logCheckinSend({ studentId, kind, channel = null, status, error = null, origin = 'manual', user = null }) {
+export function logCheckinSend({ studentId, kind, channel = null, status, error = null, origin = 'manual', user = null, partner = false }) {
   ensureTable();
-  return db.prepare('INSERT INTO checkin_sends (student_id, kind, channel, status, error, origin, sent_by) VALUES (?, ?, ?, ?, ?, ?, ?)')
-    .run(studentId, kind, channel, status, error ? String(error).slice(0, 300) : null, origin, user?.name || null).lastInsertRowid;
+  return db.prepare('INSERT INTO checkin_sends (student_id, kind, channel, status, error, origin, sent_by, partner) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
+    .run(studentId, kind, channel, status, error ? String(error).slice(0, 300) : null, origin, user?.name || null, partner ? 1 : 0).lastInsertRowid;
 }
 
 /** Histórico de envios de um mês (AAAA-MM). */
 export function checkinSends(month) {
   ensureTable();
-  return db.prepare(`SELECT c.id, c.student_id, s.full_name, c.kind, c.channel, c.status, c.error, c.origin, c.sent_by, c.sent_at, c.answered_at
+  return db.prepare(`SELECT c.id, c.student_id, CASE WHEN c.partner = 1 THEN COALESCE(s.partner_name, s.full_name) ELSE s.full_name END full_name, c.partner, c.kind, c.channel, c.status, c.error, c.origin, c.sent_by, c.sent_at, c.answered_at
     FROM checkin_sends c JOIN students s ON s.id = c.student_id WHERE substr(c.sent_at, 1, 7) = ? ORDER BY c.sent_at DESC, s.full_name`).all(month);
 }
 
@@ -70,8 +74,12 @@ function linkByToken(token) {
   if (!/^[A-Za-z0-9_-]{20,100}$/.test(String(token || ''))) return null;
   const l = db.prepare('SELECT * FROM student_form_links WHERE token_hash = ?').get(hash(token));
   if (!l) return null;
-  const student = db.prepare('SELECT id, full_name, email, birth_date FROM students WHERE id = ?').get(l.student_id);
-  return student ? { ...l, student } : null;
+  const st = db.prepare('SELECT id, full_name, email, birth_date, partner_name, partner_email, partner_birth_date FROM students WHERE id = ?').get(l.student_id);
+  if (!st) return null;
+  const student = l.partner && st.partner_name
+    ? { id: st.id, full_name: st.partner_name, email: st.partner_email, birth_date: st.partner_birth_date, holder: st.full_name }
+    : { id: st.id, full_name: st.full_name, email: st.email, birth_date: st.birth_date };
+  return { ...l, student };
 }
 const isExpired = (l) => l.expires_at < new Date().toISOString();
 
@@ -82,7 +90,7 @@ function recordConsent(l, req, actor) {
   const evidence = `Aceite no link ${isCheckin(l.kind) ? 'de check-in' : 'da anamnese'} em ${new Date().toISOString()} · IP ${String(req.ip || '').replace(/^::ffff:/, '')} · ${String(req.get('user-agent') || '').slice(0, 160)}`;
   // Um registro por finalidade, só se ainda não houver consentimento ativo dessa finalidade para o aluno.
   for (const purpose of ['dados_saude', 'prestacao_servico']) {
-    const has = db.prepare("SELECT 1 FROM privacy_consents WHERE student_id = ? AND purpose = ? AND granted = 1 AND revoked_at IS NULL AND policy_version = ?").get(l.student_id, purpose, version);
+    const has = db.prepare("SELECT 1 FROM privacy_consents WHERE student_id = ? AND purpose = ? AND granted = 1 AND revoked_at IS NULL AND policy_version = ? AND subject_name = ?").get(l.student_id, purpose, version, l.student.full_name);
     if (has) continue;
     create('privacy_consents', { subject_type: 'aluno', subject_name: l.student.full_name, student_id: l.student_id, purpose, legal_basis: purpose === 'dados_saude' ? 'consentimento' : 'contrato', granted: true, date: today, method: 'link_aluno', policy_version: version, evidence }, actor);
   }
@@ -97,8 +105,11 @@ formAdminRoutes.post('/', (req, res, next) => {
 }, (req, res) => {
   const studentId = Number(req.body?.student_id);
   const kind = String(req.body?.kind || 'anamnese');
-  if (!db.prepare('SELECT id FROM students WHERE id = ?').get(studentId)) throw new HttpError(404, 'Aluno não encontrado.');
-  res.status(201).json(createFormLink(studentId, kind));
+  const st = db.prepare('SELECT id, partner_name FROM students WHERE id = ?').get(studentId);
+  if (!st) throw new HttpError(404, 'Aluno não encontrado.');
+  const partner = req.body?.partner === true;
+  if (partner && !st.partner_name) throw new HttpError(400, 'Este aluno não tem dupla cadastrada.');
+  res.status(201).json(createFormLink(studentId, kind, partner));
 });
 
 formAdminRoutes.get('/checkin-historico', requireModule('consultoria', 'ver'), (req, res) => {
@@ -118,52 +129,62 @@ formAdminRoutes.post('/checkin-historico/:id/enviado', requireModule('consultori
 // Com o e-mail conectado, o sistema envia; sem ele, devolve os links prontos para mandar à mão.
 formAdminRoutes.post('/checkin-envio', requireModule('consultoria', 'cadastrar'), async (req, res) => {
   const b = req.body || {};
-  const ids = [...new Set((Array.isArray(b.student_ids) ? b.student_ids : []).map(Number).filter((n) => Number.isInteger(n) && n > 0))];
+  // Cada destino é o id do aluno ou "id:p" para a pessoa da dupla (casal num cadastro só).
+  const targets = [...new Set((Array.isArray(b.student_ids) ? b.student_ids : []).map((v) => String(v)))]
+    .map((v) => ({ id: Number(v.split(':')[0]), partner: v.endsWith(':p') }))
+    .filter((t) => Number.isInteger(t.id) && t.id > 0);
   const freq = ['mensal', 'semestral'].includes(b.frequency) ? b.frequency : 'semanal';
   const kind = freq === 'mensal' ? 'checkin_mensal' : freq === 'semestral' ? 'checkin_semestral' : 'checkin';
   const FREQ_TXT = { semanal: 'da semana', mensal: 'do mês', semestral: 'do semestre' };
-  if (!ids.length) throw new HttpError(400, 'Escolha pelo menos um aluno.');
-  if (ids.length > 300) throw new HttpError(400, 'No máximo 300 alunos por envio.');
+  if (!targets.length) throw new HttpError(400, 'Escolha pelo menos um aluno.');
+  if (targets.length > 300) throw new HttpError(400, 'No máximo 300 alunos por envio.');
   const site = (getSettings().public_url || process.env.PUBLIC_URL || 'https://treinadoragika.com').replace(/\/+$/, '');
-  const rows = db.prepare(`SELECT id, full_name, email, phone FROM students WHERE id IN (${ids.map(() => '?').join(',')}) ORDER BY full_name`).all(...ids);
   const emailOn = !!msg.status().email?.connected && b.send !== false;
   const out = { sent: 0, failed: [], links: [], email_connected: !!msg.status().email?.connected };
-  for (const s of rows) {
-    const first = String(s.full_name || '').split(' ')[0];
-    const url = `${site}${createFormLink(s.id, kind).path}`;
+  const getSt = db.prepare('SELECT id, full_name, email, phone, partner_name, partner_email, partner_phone FROM students WHERE id = ?');
+  let count = 0;
+  for (const t of targets) {
+    const st = getSt.get(t.id);
+    if (!st || (t.partner && !st.partner_name)) continue;
+    count++;
+    const s = t.partner ? { name: st.partner_name, email: st.partner_email, phone: st.partner_phone } : { name: st.full_name, email: st.email, phone: st.phone };
+    const first = String(s.name || '').split(' ')[0];
+    const url = `${site}${createFormLink(st.id, kind, t.partner).path}`;
     const subject = `Check-in ${FREQ_TXT[freq]} — Gika Treinadora`;
     const text = `Olá, ${first}! Tudo bem?\n\nChegou a hora do seu check-in ${FREQ_TXT[freq]}. Leva poucos minutos e me ajuda a ajustar o seu treino:\n\n${url}\n\nQualquer dúvida, é só responder.\nGika Treinadora`;
-    const item = { id: s.id, name: s.full_name, email: s.email || '', phone: s.phone || '', url, subject, text, sent: false };
+    const item = { id: st.id, partner: t.partner, name: s.name, email: s.email || '', phone: s.phone || '', url, subject, text, sent: false };
     if (emailOn && s.email) {
       try {
-        await msg.sendEmail({ to: s.email, subject, text, user: req.user, student_id: s.id, name: s.full_name });
+        await msg.sendEmail({ to: s.email, subject, text, user: req.user, student_id: st.id, name: s.name });
         item.sent = true;
         out.sent++;
       } catch (e) {
         item.error = e.message;
-        out.failed.push({ name: s.full_name, error: e.message });
+        out.failed.push({ name: s.name, error: e.message });
       }
     }
-    item.send_id = logCheckinSend({ studentId: s.id, kind, channel: item.sent ? 'email' : null, status: item.sent ? 'enviado' : item.error ? 'erro' : 'link_gerado', error: item.error, user: req.user });
+    item.send_id = logCheckinSend({ studentId: st.id, kind, channel: item.sent ? 'email' : null, status: item.sent ? 'enviado' : item.error ? 'erro' : 'link_gerado', error: item.error, user: req.user, partner: t.partner });
     out.links.push(item);
   }
+  const rows = { length: count };
   audit({ user: req.user, entity: 'student_form_links', action: 'checkin_envio', summary: `Check-in ${freq} para ${rows.length} aluno(s): ${out.sent} e-mail(s) enviado(s)` });
   res.json(out);
 });
 
 /** Gera o link pessoal do aluno. Um link aberto por aluno e protocolo: o novo substitui o anterior. */
-export function createFormLink(studentId, kind) {
+export function createFormLink(studentId, kind, partner = false) {
   ensureTable();
-  db.prepare('DELETE FROM student_form_links WHERE student_id = ? AND kind = ? AND used_at IS NULL').run(studentId, kind);
-  if (REUSABLE[kind]) db.prepare('DELETE FROM student_form_links WHERE student_id = ? AND kind = ?').run(studentId, kind);
+  const pt = partner ? 1 : 0;
+  db.prepare('DELETE FROM student_form_links WHERE student_id = ? AND kind = ? AND partner = ? AND used_at IS NULL').run(studentId, kind, pt);
+  if (REUSABLE[kind]) db.prepare('DELETE FROM student_form_links WHERE student_id = ? AND kind = ? AND partner = ?').run(studentId, kind, pt);
   const token = crypto.randomBytes(24).toString('base64url');
   const expires = new Date(Date.now() + DAYS[kind] * 864e5).toISOString();
-  db.prepare('INSERT INTO student_form_links (student_id, kind, token_hash, expires_at) VALUES (?, ?, ?, ?)').run(studentId, kind, hash(token), expires);
+  db.prepare('INSERT INTO student_form_links (student_id, kind, token_hash, expires_at, partner) VALUES (?, ?, ?, ?, ?)').run(studentId, kind, hash(token), expires, pt);
   return { path: `/ficha/${token}`, expires_at: expires };
 }
 
 /** O aluno respondeu o check-in pelo link: avisa a gestão e marca o pedido do mês como respondido. */
-function onCheckinAnswered(studentId, name, checkinId, kind = 'checkin') {
+function onCheckinAnswered(studentId, name, checkinId, kind = 'checkin', partner = false) {
   try {
     const first = String(name || '').split(' ')[0];
     const what = kind === 'checkin_mensal' ? 'o check-in do mês' : kind === 'checkin_semestral' ? 'o check-in do semestre' : 'o check-in';
@@ -171,7 +192,7 @@ function onCheckinAnswered(studentId, name, checkinId, kind = 'checkin') {
     const has = db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'automation_items'").get();
     // Os links antigos do check-in mensal eram do tipo "checkin": contam para a automação mensal.
     ensureTable();
-    const last = db.prepare('SELECT id FROM checkin_sends WHERE student_id = ? AND kind = ? AND answered_at IS NULL ORDER BY id DESC LIMIT 1').get(studentId, kind);
+    const last = db.prepare('SELECT id FROM checkin_sends WHERE student_id = ? AND kind = ? AND partner = ? AND answered_at IS NULL ORDER BY id DESC LIMIT 1').get(studentId, kind, partner ? 1 : 0);
     if (last) db.prepare("UPDATE checkin_sends SET answered_at = datetime('now') WHERE id = ?").run(last.id);
     const automation = AUTOMATION_OF[kind] || 'checkin_mensal';
     if (has) db.prepare(`UPDATE automation_items SET status = 'respondido', answered_at = datetime('now'), text = NULL WHERE automation = ? AND student_id = ? AND answered_at IS NULL`).run(automation, studentId);
@@ -253,7 +274,7 @@ formPublicRoutes.post('/:token', (req, res) => {
     const extra = ['evolucao', 'frequencia', 'cargas', 'treino_dificil', 'aerobico', 'dor', 'sono', 'alimentacao', 'energia', 'peso', 'objetivo_mes', 'objetivo_atingido', 'satisfacao', 'proximo_objetivo']
       .filter((k) => answers[k])
       .map((k) => `${label(k)} ${answers[k]}${answers[`${k}_obs`] ? ` (${answers[`${k}_obs`]})` : ''}`);
-    const feedback = [l.kind !== 'checkin' ? def.title : '', answers.feedback, extra.length ? extra.map((x) => `• ${x}`).join('\n') : ''].filter(Boolean).join('\n\n');
+    const feedback = [l.student.holder ? `Respondido pela dupla: ${l.student.full_name}` : '', l.kind !== 'checkin' ? def.title : '', answers.feedback, extra.length ? extra.map((x) => `• ${x}`).join('\n') : ''].filter(Boolean).join('\n\n');
     const effort = num(answers.effort);
     const row = db.transaction(() => {
       const c = create('checkins', {
@@ -269,11 +290,11 @@ formPublicRoutes.post('/:token', (req, res) => {
       db.prepare("UPDATE student_form_links SET used_at = datetime('now') WHERE id = ?").run(l.id);
       return c;
     })();
-    onCheckinAnswered(l.student_id, l.student.full_name, row.id, l.kind);
+    onCheckinAnswered(l.student_id, l.student.full_name, row.id, l.kind, !!l.partner);
     return res.status(201).json({ ok: true, id: row.id });
   }
   const row = db.transaction(() => {
-    const p = create('protocols', { student_id: l.student_id, kind: l.kind, date: new Date().toISOString().slice(0, 10), answers, notes: 'Preenchido pelo aluno pelo link.' }, actor);
+    const p = create('protocols', { student_id: l.student_id, kind: l.kind, date: new Date().toISOString().slice(0, 10), answers, notes: l.student.holder ? `Preenchido pela dupla (${l.student.full_name}) pelo link.` : 'Preenchido pelo aluno pelo link.' }, actor);
     db.prepare("UPDATE student_form_links SET used_at = datetime('now'), protocol_id = ? WHERE id = ?").run(p.id, l.id);
     return p;
   })();

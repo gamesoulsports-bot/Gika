@@ -399,7 +399,7 @@ function CheckinHistory() {
                     {rows.map((r) => (
                       <tr key={r.id}>
                         <td className="nowrap">{localDT(r.sent_at)}</td>
-                        <td><Link to={`/alunos/${r.student_id}`}>{r.full_name}</Link>{r.origin === 'automacao' && <div className="muted small">automação</div>}</td>
+                        <td><Link to={`/alunos/${r.student_id}`}>{r.full_name}</Link>{r.partner ? <span className="badge" style={{ marginLeft: 6 }}>dupla</span> : null}{r.origin === 'automacao' && <div className="muted small">automação</div>}</td>
                         <td>{KIND_TXT[r.kind] || r.kind}</td>
                         <td><span className={`badge ${SEND_TXT[r.status]?.[1] || ''}`} title={r.error || ''}>{SEND_TXT[r.status]?.[0] || r.status}</span>{r.channel && <div className="muted small">{r.channel === 'email' ? 'e-mail' : 'WhatsApp'}</div>}</td>
                         <td className="nowrap">{r.answered_at ? <span className="badge ok">{localDT(r.answered_at)}</span> : <span className="muted">Ainda não</span>}</td>
@@ -446,9 +446,14 @@ export function CheckinSender() {
   return (
     <Loading state={state}>
       {(students) => {
-        const list = students.filter((x) => !q || x.full_name.toLowerCase().includes(q.toLowerCase()));
+        // Casal num cadastro só: a pessoa da dupla vira uma linha própria, com o link dela.
+        const people = students.flatMap((x) => [
+          { key: String(x.id), name: x.full_name, email: x.email, phone: x.phone },
+          ...(x.partner_name ? [{ key: `${x.id}:p`, name: x.partner_name, email: x.partner_email, phone: x.partner_phone, dupla: x.full_name }] : []),
+        ]);
+        const list = people.filter((x) => !q || `${x.name} ${x.dupla || ''}`.toLowerCase().includes(q.toLowerCase()));
         const toggle = (id) => setSel((cur) => { const n = new Set(cur); n.has(id) ? n.delete(id) : n.add(id); return n; });
-        const allOn = list.length > 0 && list.every((x) => sel.has(x.id));
+        const allOn = list.length > 0 && list.every((x) => sel.has(x.key));
         return (
           <div className="stack">
             <div className="card">
@@ -478,8 +483,8 @@ export function CheckinSender() {
                     <thead><tr><th>Aluno</th><th>Situação</th><th /></tr></thead>
                     <tbody>
                       {result.links.map((l) => (
-                        <tr key={l.id}>
-                          <td><strong>{l.name}</strong><div className="muted small">{l.email || 'sem e-mail'}</div></td>
+                        <tr key={`${l.id}${l.partner ? ':p' : ''}`}>
+                          <td><strong>{l.name}</strong>{l.partner && <span className="badge" style={{ marginLeft: 6 }}>dupla</span>}<div className="muted small">{l.email || 'sem e-mail'}</div></td>
                           <td>{l.sent ? <span className="badge ok">E-mail enviado</span> : l.error ? <span className="badge danger" title={l.error}>Erro no envio</span> : <span className="badge">Enviar à mão</span>}</td>
                           <td className="actions">
                             {!l.sent && l.email && <a className="btn sm" onClick={() => markSent(l, 'email')} href={`mailto:${l.email}?subject=${encodeURIComponent(l.subject)}&body=${encodeURIComponent(l.text)}`}>E-mail</a>}
@@ -500,14 +505,14 @@ export function CheckinSender() {
               <div className="table-wrap">
                 <table className="table">
                   <thead><tr>
-                    <th style={{ width: 36 }}><input type="checkbox" checked={allOn} onChange={() => setSel((cur) => { const n = new Set(cur); list.forEach((x) => (allOn ? n.delete(x.id) : n.add(x.id))); return n; })} /></th>
+                    <th style={{ width: 36 }}><input type="checkbox" checked={allOn} onChange={() => setSel((cur) => { const n = new Set(cur); list.forEach((x) => (allOn ? n.delete(x.key) : n.add(x.key))); return n; })} /></th>
                     <th>Aluno</th><th>E-mail</th><th>Telefone</th>
                   </tr></thead>
                   <tbody>
                     {list.map((x) => (
-                      <tr key={x.id} onClick={() => toggle(x.id)} style={{ cursor: 'pointer' }}>
-                        <td><input type="checkbox" checked={sel.has(x.id)} onChange={() => toggle(x.id)} onClick={(e) => e.stopPropagation()} /></td>
-                        <td><strong>{x.full_name}</strong></td>
+                      <tr key={x.key} onClick={() => toggle(x.key)} style={{ cursor: 'pointer' }}>
+                        <td><input type="checkbox" checked={sel.has(x.key)} onChange={() => toggle(x.key)} onClick={(e) => e.stopPropagation()} /></td>
+                        <td><strong>{x.name}</strong>{x.dupla && <div className="muted small">dupla de {x.dupla}</div>}</td>
                         <td className={x.email ? '' : 'muted'}>{x.email || 'sem e-mail'}</td>
                         <td className={x.phone ? '' : 'muted'}>{x.phone || '—'}</td>
                       </tr>

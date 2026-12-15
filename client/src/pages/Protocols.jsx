@@ -172,28 +172,45 @@ const LINK_TEXT = {
   },
 };
 
-export function StudentLinkModal({ s, kind: kind0 = 'anamnese', switchable = false, onClose }) {
+export function StudentLinkModal({ s: s0, kind: kind0 = 'anamnese', switchable = false, onClose }) {
   const [kind, setKind] = useState(kind0);
+  const [who, setWho] = useState('aluno'); // 'aluno' ou 'dupla' (casal num cadastro só)
+  const [s, setS] = useState(s0);
   const toast = useToast();
   const [url, setUrl] = useState('');
   const [err, setErr] = useState('');
   const T = LINK_TEXT[kind];
+  // Quem abriu pela Consultoria não tem os dados da dupla: busca o cadastro completo.
+  useEffect(() => {
+    if (s0.partner_name === undefined) data.get('students', s0.id).then((full) => setS({ ...s0, ...full })).catch(() => {});
+  }, [s0.id]);
+  const partner = who === 'dupla' && !!s.partner_name;
   useEffect(() => {
     setUrl(''); setErr('');
-    api('/protocol-links', { method: 'POST', body: { student_id: s.id, kind } })
+    api('/protocol-links', { method: 'POST', body: { student_id: s.id, kind, partner } })
       .then((r) => setUrl(window.location.origin + r.path))
       .catch((e) => setErr(e.message));
-  }, [s.id, kind]);
-  const first = String(s.full_name || '').split(' ')[0];
+  }, [s.id, kind, partner]);
+  const person = partner ? { name: s.partner_name, phone: s.partner_phone, email: s.partner_email } : { name: s.full_name, phone: s.phone, email: s.email };
+  const first = String(person.name || '').split(' ')[0];
   const msg = T.msg(first, url);
-  const d = String(s.phone || '').replace(/\D/g, '');
+  const d = String(person.phone || '').replace(/\D/g, '');
   const wa = d ? `https://wa.me/${d.length <= 11 ? '55' + d : d}?text=${encodeURIComponent(msg)}` : `https://wa.me/?text=${encodeURIComponent(msg)}`;
-  const mail = `mailto:${s.email || ''}?subject=${encodeURIComponent(T.subject)}&body=${encodeURIComponent(msg)}`;
+  const mail = `mailto:${person.email || ''}?subject=${encodeURIComponent(T.subject)}&body=${encodeURIComponent(msg)}`;
   async function copy() {
     try { await navigator.clipboard.writeText(url); toast('Link copiado.'); } catch { toast('Selecione o link e copie.', 'error'); }
   }
   return (
-    <Modal title={`${switchable ? 'Links para o aluno' : T.title} — ${s.full_name}`} onClose={onClose} footer={<button className="btn" onClick={onClose}>Fechar</button>}>
+    <Modal title={`${switchable ? 'Links para o aluno' : T.title} — ${person.name}`} onClose={onClose} footer={<button className="btn" onClick={onClose}>Fechar</button>}>
+      {s.partner_name && (
+        <div className="row" style={{ marginBottom: 10 }}>
+          <span className="muted small">Para quem:</span>
+          <div className="seg">
+            <button className={who === 'aluno' ? 'on' : ''} onClick={() => setWho('aluno')}>{s.full_name}</button>
+            <button className={who === 'dupla' ? 'on' : ''} onClick={() => setWho('dupla')}>{s.partner_name} (dupla)</button>
+          </div>
+        </div>
+      )}
       {switchable && (
         <div className="seg" style={{ marginBottom: 14 }}>
           <button className={kind === 'anamnese' ? 'on' : ''} onClick={() => setKind('anamnese')}>📋 Anamnese</button>
