@@ -26,6 +26,7 @@ export default function Onboarding() {
   const [business, setBusiness] = useBusiness();
   const biz = COMPANIES.includes(business) ? business : 'gika';
   const [params, setParams] = useSearchParams();
+  const only = params.get('so') === '1'; // aberto pelo menu da empresa: só ela
   const { user } = useAuth();
   const tour = useTour();
   const [rk, setRk] = useState(0);
@@ -54,9 +55,9 @@ export default function Onboarding() {
 
   return (
     <div className="stack">
-      <PageHead title="Onboarding Equipe" sub="Cada colaborador entende a função, as responsabilidades e exatamente o que fazer, como fazer e quando entregar." />
+      <PageHead title={only ? `Onboarding — ${bizName(biz)}` : 'Onboarding Equipe'} sub="Cada colaborador entende a função, as responsabilidades e exatamente o que fazer, como fazer e quando entregar." />
       <Tabs tabs={[['tarefas', '📋 Trilhas e tarefas'], ['equipe', '👥 Equipe'], ['minhas', '✅ Minhas tarefas'], ['clientes', '✉️ Onboarding de clientes'], ...(biz === 'gfit' ? [['app', '📱 Onboarding do app']] : [])]} value={view} onChange={setView} />
-      <BusinessTabs value={biz} onChange={(v) => { setBusiness(v); const n = new URLSearchParams(params); n.delete('trilha'); n.set('empresa', v); setParams(n, { replace: true }); }} include={COMPANIES} />
+      {!only && <BusinessTabs value={biz} onChange={(v) => { setBusiness(v); const n = new URLSearchParams(params); n.delete('trilha'); n.set('empresa', v); setParams(n, { replace: true }); }} include={COMPANIES} />}
 
       {view === 'clientes' && <ClientEmails biz={biz} />}
       {view === 'app' && <AppOnboarding />}
