@@ -352,14 +352,13 @@ function PlansKanban({ onOpen }) {
 export default function Trainings() {
   const [params, setParams] = useSearchParams();
   const planId = params.get('plan');
-  const [tab, setTab] = useState('kanban');
+  const [tab, setTab] = useState('planos');
   const [ex, setEx] = useState(null);
   if (planId) return <PlanEditor key={planId} planId={Number(planId)} onClose={(newId) => setParams(newId ? { plan: newId } : {})} />;
   return (
     <div>
       <PageHead title="Treinamentos" sub="Montagem de programas individuais por dia, semana, fase, objetivo e ciclo, com a lista de programas e a lista de treinos personal." />
-      <Tabs tabs={[['kanban', 'Kanban de vencimentos'], ['planos', 'Lista de programas'], ['personal', 'Lista de treinos personal']]} value={tab} onChange={setTab} />
-      {tab === 'kanban' && <PlansKanban onOpen={(id) => setParams({ plan: id })} />}
+      <Tabs tabs={[['planos', 'Lista de programas'], ['personal', 'Lista de treinos personal']]} value={tab} onChange={setTab} />
       {tab === 'planos' && <EntityTable entity="training_plans" onRowClick={(r) => setParams({ plan: r.id })} createLabel="Novo programa de treino" />}
       {tab === 'personal' && <EntityTable entity="training_plans" params={{ student_category: 'presencial' }} onRowClick={(r) => setParams({ plan: r.id })} createLabel="Novo treino personal" emptyText="Nenhum treino de aluno presencial (personal) cadastrado." />}
       {ex && <ExerciseDetail ex={ex} onClose={() => setEx(null)} />}
