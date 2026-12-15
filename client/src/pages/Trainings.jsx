@@ -417,7 +417,7 @@ function CheckinHistory() {
 }
 
 const digitsOf = (v) => String(v || '').replace(/\D/g, '');
-function CheckinSender() {
+export function CheckinSender() {
   const toast = useToast();
   const ms = useMsgStatus();
   const state = useLoad(() => data.list('students', { status: 'ativo', limit: 500 }), []);

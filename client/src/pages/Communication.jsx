@@ -4,6 +4,7 @@ import { api } from '../api.js';
 import { Inbox, IntegrationsSetup, useMsgStatus } from '../components/Messaging.jsx';
 import { data, br } from '../api.js';
 import { EntityTable, Loading, PageHead, Tabs, useLoad, useToast } from '../components/ui.jsx';
+import { CheckinSender } from './Trainings.jsx';
 import ClientEmails from './ClientEmails.jsx';
 import { BusinessTabs } from '../components/office.jsx';
 
@@ -209,7 +210,7 @@ function ClientOnboarding() {
   const [biz, setBiz] = useState('gika');
   return (
     <div className="stack">
-      <div className="muted small">Estes são os e-mails-base de cada empresa. Eles aparecem como modelos em "Enviar para alunos" e "Mensagem individual" e saem pelo e-mail conectado em Integrações.</div>
+      <div className="muted small">Estes são os e-mails-base de cada empresa. Eles aparecem como modelos em "Enviar para alunos" e saem pelo e-mail conectado em Integrações.</div>
       <BusinessTabs value={biz} onChange={setBiz} include={['gika', 'gfit', 'gamesoul']} />
       <ClientEmails biz={biz} />
     </div>
@@ -224,11 +225,12 @@ export default function Communication({ embedded }) {
   return (
     <div>
       {!embedded && <PageHead title="Comunicação e relacionamento" sub="WhatsApp Business, e-mail, contatos, feedbacks, solicitações e mensagens importantes." />}
-      <Tabs tabs={[['caixa', `Caixa de mensagens${unread ? ` (${unread})` : ''}`], ['registros', 'Registros'], ['alunos', '📣 Enviar para alunos'], ['onboarding', 'Onboarding de clientes'], ['integracoes', 'Integrações']]} value={tab} onChange={setTab} />
+      <Tabs tabs={[['caixa', `Caixa de mensagens${unread ? ` (${unread})` : ''}`], ['registros', 'Registros'], ['alunos', '📣 Enviar para alunos'], ['onboarding', 'Onboarding de clientes'], ['checkin', 'Check-in'], ['integracoes', 'Integrações']]} value={tab} onChange={setTab} />
       {tab === 'caixa' && <Loading state={ms}>{(st) => <Inbox status={st} />}</Loading>}
       {tab === 'registros' && <EntityTable entity="communications" createLabel="Novo registro" />}
       {tab === 'alunos' && <BulkSender />}
       {tab === 'onboarding' && <ClientOnboarding />}
+      {tab === 'checkin' && <CheckinSender />}
       {tab === 'integracoes' && <Loading state={ms}>{(st) => st ? <IntegrationsSetup status={st} isAdmin={user.role === 'admin'} onSaved={() => ms.reload()} /> : null}</Loading>}
     </div>
   );
