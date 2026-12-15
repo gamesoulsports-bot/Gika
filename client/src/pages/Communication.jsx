@@ -5,6 +5,25 @@ import { Inbox, IntegrationsSetup, useMsgStatus } from '../components/Messaging.
 import { TEMPLATE_CATEGORIES, optionLabel } from '@shared/schema.js';
 import { data, br } from '../api.js';
 import { EntityTable, Loading, PageHead, RefSelect, Tabs, useLoad, useRefOptions, useToast } from '../components/ui.jsx';
+import ClientEmails from './ClientEmails.jsx';
+import { BusinessTabs } from '../components/office.jsx';
+
+// Os e-mails do Onboarding de clientes são a base dos envios: aparecem como modelos em todos os seletores.
+const BIZ_NAME = { gika: 'Gika', gfit: 'GFIT', gamesoul: 'Game Soul' };
+function useAllTemplates() {
+  const templates = useRefOptions('templates');
+  const ce = useLoad(() => data.list('client_emails').catch(() => []), []);
+  const ORDER = { gika: 0, gfit: 1, gamesoul: 2 };
+  const onb = (ce.data || []).filter((e) => e.active !== 0).sort((x, y) => (ORDER[x.business] ?? 9) - (ORDER[y.business] ?? 9) || x.step - y.step).map((e) => [`c${e.id}`, `Onboarding ${BIZ_NAME[e.business] || ''} — ${e.step}. ${e.phase}`, { name: e.phase, subject: e.subject, body: e.body, category: 'onboarding' }]);
+  return { onb, other: templates, all: [...onb, ...templates] };
+}
+const TemplateOptions = ({ t }) => (
+  <>
+    {t.onb.length > 0 && <optgroup label="Onboarding de clientes (base)">{t.onb.map(([id, name]) => <option key={id} value={id}>{name}</option>)}</optgroup>}
+    {t.other.length > 0 && <optgroup label="Outros modelos">{t.other.map(([id, name, x]) => <option key={id} value={id}>{optionLabel(TEMPLATE_CATEGORIES, x.category)} — {name}</option>)}</optgroup>}
+  </>
+);
+
 
 const fill = (text, s) =>
   String(text || '')
@@ -29,7 +48,8 @@ export function TemplateSender({ student }) {
     }
   }
   const auto = ms.data || {};
-  const templates = useRefOptions('templates');
+  const tset = useAllTemplates();
+  const templates = tset.all;
   const [tid, setTid] = useState(null);
   const [text, setText] = useState('');
   const tpl = templates.find((t) => t[0] === tid)?.[2];
@@ -51,9 +71,9 @@ export function TemplateSender({ student }) {
     <div className="card stack" style={{ gap: 8 }}>
       <h3 style={{ margin: 0 }}>Enviar mensagem a partir de modelo</h3>
       <div className="row">
-        <select style={{ width: 'auto', minWidth: 260 }} value={tid || ''} onChange={(e) => choose(Number(e.target.value) || null)}>
+        <select style={{ width: 'auto', minWidth: 260 }} value={tid || ''} onChange={(e) => choose(e.target.value ? (e.target.value.startsWith('c') ? e.target.value : Number(e.target.value)) : null)}>
           <option value="">Selecione um modelo…</option>
-          {templates.map(([id, name, t]) => <option key={id} value={id}>{optionLabel(TEMPLATE_CATEGORIES, t.category)} — {name}</option>)}
+          <TemplateOptions t={tset} />
         </select>
       </div>
       {tid && (
@@ -89,7 +109,8 @@ function BulkSender() {
   const [text, setText] = useState('');
   const [sending, setSending] = useState(false);
   const [result, setResult] = useState(null);
-  const templates = useRefOptions('templates');
+  const tset = useAllTemplates();
+  const templates = tset.all;
   const state = useLoad(() => data.list('students', status === 'todos' ? { exclude_status: 'arquivado' } : { status }), [status]);
   const auto = ms.data || {};
   const all = (state.data || []).filter((s) => !q || `${s.full_name} ${s.phone || ''} ${s.email || ''}`.toLowerCase().includes(q.toLowerCase()));
@@ -104,7 +125,7 @@ function BulkSender() {
   const withPhone = chosen.filter((s) => digits(s.phone).length >= 10);
   const withEmail = chosen.filter((s) => /@/.test(s.email || ''));
   function applyTemplate(id) {
-    const t = templates.find((x) => x[0] === Number(id))?.[2];
+    const t = templates.find((x) => String(x[0]) === String(id))?.[2];
     if (!t) return;
     setText(String(t.body || '').replaceAll('{{programa}}', 'seu programa').replaceAll('{{data}}', ''));
     if (t.subject) setSubject(t.subject);
@@ -156,7 +177,7 @@ function BulkSender() {
         </div>
         <select value="" onChange={(e) => applyTemplate(e.target.value)}>
           <option value="">Usar um modelo (opcional)…</option>
-          {templates.map(([id, name]) => <option key={id} value={id}>{name}</option>)}
+          <TemplateOptions t={tset} />
         </select>
         {em && <input placeholder="Assunto do e-mail" value={subject} onChange={(e) => setSubject(e.target.value)} />}
         <textarea style={{ minHeight: 160 }} placeholder="Oi, {{nome}}! …" value={text} onChange={(e) => setText(e.target.value)} />
@@ -187,6 +208,17 @@ function BulkSender() {
   );
 }
 
+function ClientOnboarding() {
+  const [biz, setBiz] = useState('gika');
+  return (
+    <div className="stack">
+      <div className="muted small">Estes são os e-mails-base de cada empresa. Eles aparecem como modelos em "Enviar para alunos" e "Mensagem individual" e saem pelo e-mail conectado em Integrações.</div>
+      <BusinessTabs value={biz} onChange={setBiz} include={['gika', 'gfit', 'gamesoul']} />
+      <ClientEmails biz={biz} />
+    </div>
+  );
+}
+
 export default function Communication({ embedded }) {
   const { user } = useContext(AuthCtx);
   const [tab, setTab] = useState(() => new URLSearchParams(window.location.search).get('tab') || 'caixa');
@@ -198,7 +230,7 @@ export default function Communication({ embedded }) {
   return (
     <div>
       {!embedded && <PageHead title="Comunicação e relacionamento" sub="WhatsApp Business, e-mail, contatos, feedbacks, solicitações e mensagens importantes." />}
-      <Tabs tabs={[['caixa', `Caixa de mensagens${unread ? ` (${unread})` : ''}`], ['registros', 'Registros'], ['alunos', '📣 Enviar para alunos'], ['enviar', 'Mensagem individual'], ['modelos', 'Modelos de comunicação'], ['integracoes', 'Integrações']]} value={tab} onChange={setTab} />
+      <Tabs tabs={[['caixa', `Caixa de mensagens${unread ? ` (${unread})` : ''}`], ['registros', 'Registros'], ['alunos', '📣 Enviar para alunos'], ['enviar', 'Mensagem individual'], ['onboarding', 'Onboarding de clientes'], ['modelos', 'Outros modelos'], ['integracoes', 'Integrações']]} value={tab} onChange={setTab} />
       {tab === 'caixa' && <Loading state={ms}>{(st) => <Inbox status={st} />}</Loading>}
       {tab === 'registros' && <EntityTable entity="communications" createLabel="Novo registro" />}
       {tab === 'alunos' && <BulkSender />}
@@ -208,6 +240,7 @@ export default function Communication({ embedded }) {
           {s && <TemplateSender key={s.id} student={s} />}
         </div>
       )}
+      {tab === 'onboarding' && <ClientOnboarding />}
       {tab === 'modelos' && <EntityTable entity="templates" createLabel="Novo modelo" />}
       {tab === 'integracoes' && <Loading state={ms}>{(st) => st ? <IntegrationsSetup status={st} isAdmin={user.role === 'admin'} onSaved={() => ms.reload()} /> : null}</Loading>}
     </div>

@@ -18,7 +18,7 @@ export default function ClientEmails({ biz }) {
   const [aud, setAud] = useState('treinador');
   const state = useLoad(() => (NAMES[biz] ? data.list('client_emails', { business: biz }) : Promise.resolve([])), [biz]);
   const info = CLIENT_EMAIL_INFO[biz];
-  const mayEdit = can(user, 'onboarding', 'editar');
+  const mayEdit = can(user, 'comunicacao', 'editar');
 
   if (!NAMES[biz]) {
     return <div className="card empty">Escolha uma empresa acima (Gika Treinadora, GFIT Trainer ou Game Soul Sports) para ver a régua de e-mails dos clientes dela.</div>;

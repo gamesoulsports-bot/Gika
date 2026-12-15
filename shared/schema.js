@@ -594,7 +594,7 @@ export const ENTITIES = {
     ],
   },
   client_emails: {
-    label: 'E-mail do onboarding de clientes', plural: 'Onboarding de clientes (e-mails)', module: 'onboarding', title: 'subject', order: 'step, id',
+    label: 'E-mail do onboarding de clientes', plural: 'Onboarding de clientes (e-mails)', module: 'comunicacao', title: 'subject', order: 'step, id',
     fields: [
       BUSINESS('gamesoul'),
       { name: 'audience', label: 'Para quem', type: 'select', options: [['todos', 'Todos'], ['treinador', 'Treinador'], ['aluno', 'Aluno']], default: 'todos', list: true, filter: true },

@@ -31,7 +31,7 @@ function AutomationFlow() {
           <p className="muted small" style={{ margin: '4px 0 0' }}>Depois do cadastro, o perfil é identificado e cada um segue o seu fluxo, com 5 e-mails nos primeiros 5 dias.</p>
         </div>
         <div className="row" style={{ gap: 6 }}>
-          <Link className="btn sm" to="/onboarding?empresa=gfit&aba=clientes">✉️ Ver os e-mails</Link>
+          <Link className="btn sm" to="/crm?aba=comunicacao&tab=onboarding">✉️ Ver os e-mails</Link>
           <Link className="btn sm" to="/automacoes">⚙️ Ligar a automação</Link>
         </div>
       </div>
