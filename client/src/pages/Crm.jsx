@@ -3,6 +3,8 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { LEAD_STAGES, SOURCES, CATEGORIES, ENTITIES, optionLabel } from '@shared/schema.js';
 import { api, data, br, todayStr, addDays } from '../api.js';
 import { useMsgStatus } from '../components/Messaging.jsx';
+import Communication from './Communication.jsx';
+import { useAuth, can } from '../auth.js';
 import { Badge, EntityForm, EntityTable, Loading, Modal, PageHead, RefSelect, Tabs, useLoad, useToast, invalidateRefs } from '../components/ui.jsx';
 
 function ConvertModal({ lead, onClose, onDone }) {
@@ -252,7 +254,10 @@ function WaBanner() {
 
 export default function Crm() {
   const [params, setParams] = useSearchParams();
-  const [view, setView] = useState('kanban');
+  const { user } = useAuth();
+  const canCom = can(user, 'comunicacao');
+  const [view, setView0] = useState(() => (params.get('aba') === 'comunicacao' && canCom ? 'comunicacao' : 'kanban'));
+  const setView = (v) => { setView0(v); const n = new URLSearchParams(params); if (v === 'comunicacao') n.set('aba', v); else n.delete('aba'); setParams(n, { replace: true }); };
   const [open, setOpen] = useState(params.get('lead') ? Number(params.get('lead')) : null);
   const [creating, setCreating] = useState(false);
   const [rk, setRk] = useState(0);
@@ -263,12 +268,10 @@ export default function Crm() {
         <button className="btn primary" onClick={() => setCreating(true)}>+ Novo lead</button>
       </PageHead>
       <WaBanner />
-      <Tabs tabs={[['kanban', 'Funil (Kanban)'], ['lista', 'Lista']]} value={view} onChange={setView} />
-      {view === 'kanban' ? (
-        <Kanban reloadKey={rk} onOpen={setOpen} bump={bump} />
-      ) : (
-        <EntityTable entity="leads" reloadKey={rk} onRowClick={(r) => setOpen(r.id)} canCreate={false} />
-      )}
+      <Tabs tabs={[['kanban', 'Funil (Kanban)'], ['lista', 'Lista'], ...(canCom ? [['comunicacao', '💬 Comunicação']] : [])]} value={view} onChange={setView} />
+      {view === 'kanban' && <Kanban reloadKey={rk} onOpen={setOpen} bump={bump} />}
+      {view === 'lista' && <EntityTable entity="leads" reloadKey={rk} onRowClick={(r) => setOpen(r.id)} canCreate={false} />}
+      {view === 'comunicacao' && <Communication embedded />}
       {creating && <EntityForm entity="leads" onClose={() => setCreating(false)} onSaved={() => { setCreating(false); bump(); }} />}
       {open && <LeadDetail id={open} onClose={() => { setOpen(null); setParams({}); }} onChanged={bump} />}
     </div>

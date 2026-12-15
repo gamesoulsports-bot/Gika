@@ -187,7 +187,7 @@ function BulkSender() {
   );
 }
 
-export default function Communication() {
+export default function Communication({ embedded }) {
   const { user } = useContext(AuthCtx);
   const [tab, setTab] = useState(() => new URLSearchParams(window.location.search).get('tab') || 'caixa');
   const [student, setStudent] = useState(null);
@@ -197,7 +197,7 @@ export default function Communication() {
   const unread = ms.data?.unread || 0;
   return (
     <div>
-      <PageHead title="Comunicação e relacionamento" sub="WhatsApp Business, e-mail, contatos, feedbacks, solicitações e mensagens importantes." />
+      {!embedded && <PageHead title="Comunicação e relacionamento" sub="WhatsApp Business, e-mail, contatos, feedbacks, solicitações e mensagens importantes." />}
       <Tabs tabs={[['caixa', `Caixa de mensagens${unread ? ` (${unread})` : ''}`], ['registros', 'Registros'], ['alunos', '📣 Enviar para alunos'], ['enviar', 'Mensagem individual'], ['modelos', 'Modelos de comunicação'], ['integracoes', 'Integrações']]} value={tab} onChange={setTab} />
       {tab === 'caixa' && <Loading state={ms}>{(st) => <Inbox status={st} />}</Loading>}
       {tab === 'registros' && <EntityTable entity="communications" createLabel="Novo registro" />}

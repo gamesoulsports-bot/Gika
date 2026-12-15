@@ -47,7 +47,7 @@ export const MODULES = [
   { key: 'avaliacoes', label: 'Avaliações', path: '/avaliacoes', group: 'gika', menu: false }, // fica na ficha do aluno
   { key: 'treinamentos', label: 'Treinamentos', path: '/treinamentos', group: 'gika' },
   { key: 'evolucao', label: 'Acompanhamento e Evolução', path: '/evolucao', group: 'gika', menu: false }, // fica na ficha do aluno
-  { key: 'comunicacao', label: 'Comunicação', path: '/comunicacao', group: 'gika' },
+  { key: 'comunicacao', label: 'Comunicação', path: '/comunicacao', group: 'gika', menu: false }, // fica como aba em CRM e Comercial
   { key: 'indicadores', label: 'Indicadores e Relatórios', path: '/indicadores', group: 'gika' },
   // GFIT Trainer — plataforma para profissionais
   { key: 'gfit', label: 'Painel GFIT', path: '/gfit', group: 'gfit' },

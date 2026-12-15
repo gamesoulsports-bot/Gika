@@ -267,7 +267,7 @@ export const COMPANY_TOURS = {
     ['/programas', 'Programas e Serviços', 'Os programas vendidos, com valores e o que está incluído em cada um.'],
     ['/treinamentos', 'Treinamentos', 'Montagem e entrega dos treinos. Fique de olho nos que estão vencendo.'],
     ['/consultoria', 'Consultoria Online', 'Etapa de cada aluno online: onboarding, anamnese, avaliação, treino e check-ins semanais.'],
-    ['/comunicacao', 'Comunicação', 'WhatsApp, e-mail e os modelos de mensagem (boas-vindas, check-in, renovação).'],
+    ['/crm?aba=comunicacao', 'CRM e Comercial → Comunicação', 'WhatsApp, e-mail e os modelos de mensagem (boas-vindas, check-in, renovação).'],
     ['/financeiro?empresa=gika', 'Financeiro Gika', 'Mensalidades e contas da Gika. Cobre as vencidas e dê baixa nas pagas.'],
     ['/tarefas?empresa=gika', 'Checklists Gika', 'Rotina diária e semanal da Gika. Marque cada item conforme fizer.'],
     ['/indicadores', 'Indicadores e Relatórios', 'Números da operação: alunos, conversão, receita e relatórios em PDF.'],
