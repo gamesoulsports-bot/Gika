@@ -44,14 +44,14 @@
 .bars { display: flex; flex-direction: column; gap: 6px; }
 .bar-row { display: grid; grid-template-columns: 150px 1fr 70px; gap: 8px; align-items: center; font-size: 12.5px; }
 .bar-row .track { background: #f1f1f1; border-radius: 6px; height: 14px; overflow: hidden; }
-.bar-row .fill { height: 100%; background: var(--co-accent); border-radius: 6px; min-width: 2px; }
+.bar-row .fill { display: block; height: 100%; background: var(--co-accent); border-radius: 6px; min-width: 2px; }
 .bar-row .num { text-align: right; font-variant-numeric: tabular-nums; color: var(--muted); }
 .compare th.co { color: #fff; background: var(--co-primary); text-align: right; }
 .compare td.n { text-align: right; font-variant-numeric: tabular-nums; }
 
 /* Kanban */
 .kanban { display: flex; gap: 12px; overflow-x: auto; padding-bottom: 12px; align-items: flex-start; }
-.k-col { flex: 0 0 272px; background: #f6f6f4; border-radius: 12px; border: 1px solid #ececec; display: flex; flex-direction: column; max-height: calc(100vh - 230px); }
+.k-col { flex: 0 0 240px; background: #f6f6f4; border-radius: 12px; border: 1px solid #ececec; display: flex; flex-direction: column; max-height: calc(100vh - 230px); }
 .k-col.over { outline: 2px dashed var(--co-accent); background: var(--g3-soft); }
 .k-col > header { padding: 10px 12px; border-bottom: 1px solid #ececec; }
 .k-col > header .t { font-weight: 700; font-size: 13px; display: flex; justify-content: space-between; gap: 6px; }
