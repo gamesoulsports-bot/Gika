@@ -311,6 +311,9 @@ test('relatórios por empresa e exportação em Excel', async () => {
   assert.equal(gfit.revenue, 1188);
   assert.ok(gfit.avg_response_min !== null);
   assert.ok(rep.sources.some((s) => s.business === 'gfit' && s.source === 'whatsapp'));
+  // Lead criado pelo webhook usa a data de São Paulo (não a data UTC do servidor).
+  const { localToday } = await import('../server/crm/service.js');
+  assert.equal(db.prepare("SELECT entry_date FROM crm_contact_links WHERE business = 'gfit' AND source = 'whatsapp'").get().entry_date, localToday());
   const x = await fetch(base + '/crm/reports/export?format=xlsx', { headers: { cookie: '' } });
   assert.equal(x.status, 401);
   const r = await admin('GET', '/crm/reports/export?format=csv');

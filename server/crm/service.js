@@ -516,7 +516,7 @@ export function createDeal(user, body) {
   applyStage(null, stage, data, user);
   return db.transaction(() => {
     if (!db.prepare('SELECT 1 FROM crm_contact_links WHERE contact_id = ? AND business = ?').get(contact.id, business)) {
-      db.prepare('INSERT INTO crm_contact_links (contact_id, business, status, source) VALUES (?, ?, ?, ?)').run(contact.id, business, 'lead', data.source);
+      db.prepare('INSERT INTO crm_contact_links (contact_id, business, status, source, entry_date) VALUES (?, ?, ?, ?, ?)').run(contact.id, business, 'lead', data.source, localToday());
     }
     const cols = Object.keys(data);
     const id = Number(db.prepare(`INSERT INTO crm_deals (business, contact_id, created_by, ${cols.join(',')}) VALUES (?, ?, ?, ${cols.map(() => '?').join(',')})`).run(business, contact.id, user?.id ?? null, ...cols.map((k) => data[k])).lastInsertRowid);

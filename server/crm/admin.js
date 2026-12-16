@@ -3,7 +3,7 @@
 import { db, audit } from '../db.js';
 import { HttpError } from '../errors.js';
 import { CRM_BUSINESSES } from '../../shared/crm.js';
-import { assertContact, scopeOf, normalizeWa, prettyPhone, getContact } from './service.js';
+import { assertContact, scopeOf, normalizeWa, prettyPhone, getContact, localToday } from './service.js';
 import { deleteMediaFiles } from './whatsapp.js';
 
 const inList = (arr) => `(${arr.map(() => '?').join(',')})`;
@@ -94,7 +94,7 @@ function ensureLink(contactId, business, data) {
   const ex = db.prepare('SELECT id FROM crm_contact_links WHERE contact_id = ? AND business = ?').get(contactId, business);
   if (ex) return ex.id;
   return db.prepare(`INSERT INTO crm_contact_links (contact_id, business, status, source, entry_date, notes, next_activity, next_activity_date, extra) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`)
-    .run(contactId, business, data.status, data.source || 'importacao', data.entry_date || new Date().toISOString().slice(0, 10), data.notes || null, data.next_activity || null, data.next_activity_date || null, JSON.stringify(data.extra || {})).lastInsertRowid;
+    .run(contactId, business, data.status, data.source || 'importacao', data.entry_date || localToday(), data.notes || null, data.next_activity || null, data.next_activity_date || null, JSON.stringify(data.extra || {})).lastInsertRowid;
 }
 function addDeal(key, business, contactId, { title, stage, value = 0, lost_reason = null, product = null, extra = {}, renewal_date = null, created_at = null, source = null }) {
   if (mapped(key)) return 0;

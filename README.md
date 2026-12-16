@@ -78,6 +78,38 @@ WhatsApp Business e e-mail **não estão conectados**. Os modelos de comunicaç�
 WhatsApp/e-mail para envio manual, e o contato é registrado no histórico. A API REST (`/api`) é a base para
 integrações futuras (incluindo o GFIT Trainer). Os dados da Gika Treinadora ficam em banco próprio e isolado.
 
+## CRM Grupo G3 (multiempresa)
+
+Menu **CRM Grupo G3**: um CRM único para **Gika Personal / Gika Treinadora**, **GFIT Trainer** e **Game Soul Sports**,
+no mesmo sistema, banco, login e permissões já existentes.
+
+- **Painel** (`/g3`): indicadores separados por empresa (nunca somados), com filtros por período, responsável, origem e etapa.
+- **Contatos** (`/g3-contatos`): cadastro central; a mesma pessoa pode se relacionar com várias empresas sem duplicar
+  (mesmo WhatsApp ou e-mail = mesmo cadastro). Oportunidades, conversas, tarefas e histórico ficam separados por empresa.
+- **Funil** (`/g3-funil`): Kanban por empresa (arrastar e soltar; no celular, seletor de etapa), etapas personalizáveis,
+  motivo de perda obrigatório, histórico.
+- **Tarefas** (`/g3-tarefas`): Pendente / Em andamento / Concluída / Atrasada, com notificações de vencimento.
+- **WhatsApp** (`/g3-whatsapp`): caixa de entrada unificada dos três números (Meta Cloud API oficial).
+- **Relatórios** (`/g3-relatorios`): por empresa e consolidados, exportação Excel/CSV.
+- **Configurações** (`/g3-config`): identidade das empresas, números de WhatsApp, etapas, respostas rápidas, modelos,
+  automações, equipe e perfis (Administrador geral, Gestor, Comercial, Atendimento, Suporte) e importação dos dados já existentes.
+
+### WhatsApp (Meta Cloud API)
+
+- Webhook (um só para os três números): `https://SEU-DOMINIO/api/crm/whatsapp/webhook`. O sistema identifica a empresa
+  pelo `phone_number_id` e confere a assinatura `X-Hub-Signature-256` com o App Secret de cada número.
+- Credenciais (Phone Number ID, WABA ID, token permanente, App Secret) são informadas em CRM › Configurações › WhatsApp,
+  ficam criptografadas (AES-256-GCM, chave `VAULT_KEY` ou `DATA_DIR/.vault_key`) e nunca voltam ao navegador.
+- O status só vira “Conectado e validado” após consulta real à Graph API. Texto livre e mídia só dentro da janela de
+  24 h; fora dela, apenas modelos **APPROVED**. Automações só enviam modelos a contatos com consentimento registrado;
+  “PARAR/SAIR/CANCELAR” revoga o consentimento.
+- Variável opcional: `WHATSAPP_GRAPH_VERSION` (padrão `v24.0`).
+
+### LGPD no CRM
+
+Registro de consentimento por contato, exportação dos dados do titular (JSON, auditada) e anonimização (somente
+administrador), que apaga dados pessoais, mensagens e arquivos mantendo apenas números agregados.
+
 ## Dados iniciais
 
 Na primeira execução são cadastrados apenas dados de referência: os três programas (Performance, Personal,

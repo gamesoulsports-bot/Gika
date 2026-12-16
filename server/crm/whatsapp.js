@@ -12,7 +12,7 @@ import { encrypt, decrypt } from '../vault.js';
 import { HttpError } from '../errors.js';
 import { legacyWhatsAppConfig } from '../messaging.js';
 import { CRM_BUSINESSES } from '../../shared/crm.js';
-import { assertBiz, scopeOf, bizFilter, normalizeWa, prettyPhone, logActivity, crmEvents } from './service.js';
+import { assertBiz, scopeOf, bizFilter, normalizeWa, prettyPhone, logActivity, crmEvents, localToday } from './service.js';
 
 export const GRAPH_VERSION = process.env.WHATSAPP_GRAPH_VERSION || 'v24.0';
 const graphUrl = (p) => `https://graph.facebook.com/${GRAPH_VERSION}/${p}`;
@@ -520,7 +520,7 @@ function inbound(acc, wa, profileName, m) {
   }
   const hasLink = db.prepare('SELECT 1 FROM crm_contact_links WHERE contact_id = ? AND business = ?').get(contact.id, business);
   if (!hasLink && acc.auto_lead) {
-    db.prepare(`INSERT INTO crm_contact_links (contact_id, business, status, source, next_activity, next_activity_date) VALUES (?, ?, 'lead', 'whatsapp', 'Responder a mensagem do WhatsApp', date('now','-3 hours'))`).run(contact.id, business);
+    db.prepare(`INSERT INTO crm_contact_links (contact_id, business, status, source, entry_date, next_activity, next_activity_date) VALUES (?, ?, 'lead', 'whatsapp', ?, 'Responder a mensagem do WhatsApp', ?)`).run(contact.id, business, localToday(), localToday());
     logActivity({ business, contact_id: contact.id, type: 'whatsapp', summary: 'Novo lead recebido pelo WhatsApp (cadastro automático)' });
     newLead = true;
   }

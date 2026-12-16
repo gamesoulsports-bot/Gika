@@ -1271,3 +1271,5 @@ input, select, textarea { border-radius: 5px; }
 .person-switch { display: flex; align-items: center; gap: 10px; margin: -4px 0 12px; flex-wrap: wrap; }
 .person-switch .seg button { display: inline-flex; gap: 6px; align-items: baseline; }
 .person-switch .seg button.on .muted { color: inherit; opacity: .75; }
+/* Ícone do grupo "CRM Grupo G3" no menu lateral */
+.g3-ico { display: inline-flex; align-items: center; justify-content: center; width: 18px; height: 18px; border-radius: 5px; background: #e5e7eb; color: #111; font-size: 8.5px; font-weight: 800; letter-spacing: -.02em; }

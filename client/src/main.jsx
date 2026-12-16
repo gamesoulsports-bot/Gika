@@ -17,6 +17,13 @@ import { AuthCtx, can } from './auth.js';
 import './styles.css';
 
 const pages = {
+  crm_painel: lazy(() => import('./pages/crm/Painel.jsx')),
+  crm_contatos: lazy(() => import('./pages/crm/Contatos.jsx')),
+  crm_funil: lazy(() => import('./pages/crm/Funil.jsx')),
+  crm_tarefas: lazy(() => import('./pages/crm/Tarefas.jsx')),
+  crm_whatsapp: lazy(() => import('./pages/crm/WhatsApp.jsx')),
+  crm_relatorios: lazy(() => import('./pages/crm/Relatorios.jsx')),
+  crm_config: lazy(() => import('./pages/crm/Config.jsx')),
   ceo: lazy(() => import('./pages/office/Ceo.jsx')),
   escritorio_virtual: () => <Navigate to="/agentes?tab=escritorio" replace />,
   agentes: lazy(() => import('./pages/office/Agents.jsx')),
@@ -59,7 +66,7 @@ const StudentProfile = lazy(() => import('./pages/StudentProfile.jsx'));
 const Account = lazy(() => import('./pages/Account.jsx'));
 
 
-const GROUP_ICON = { escritorio: <Icon d={ICONS.building} />, gika: <BizMark value="gika" size={18} />, gfit: <BizMark value="gfit" size={18} />, gamesoul: <BizMark value="gamesoul" size={18} />, sistema: <Icon d={ICONS.gear} /> };
+const GROUP_ICON = { crm_g3: <span className="g3-ico">G3</span>, escritorio: <Icon d={ICONS.building} />, gika: <BizMark value="gika" size={18} />, gfit: <BizMark value="gfit" size={18} />, gamesoul: <BizMark value="gamesoul" size={18} />, sistema: <Icon d={ICONS.gear} /> };
 
 function Shell({ user, logout }) {
   const [open, setOpen] = useState(false);
