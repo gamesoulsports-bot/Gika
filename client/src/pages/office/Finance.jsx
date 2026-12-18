@@ -135,6 +135,9 @@ function TicketCard({ d, showBiz }) {
 function Summary({ month, business, rk }) {
   // No Grupo / Ecossistema o resumo soma, por padrão, as empresas (Gika + GFIT + Game Soul) e as contas do próprio grupo.
   const consolidado = business === 'grupo';
+  // No Ecossistema: contas a pagar/receber só do próprio Ecossistema (padrão) ou de todas as empresas.
+  const [contas, setContas] = useState(() => localStorage.getItem('fin_contas_grupo') || 'grupo');
+  const pickContas = (v) => { localStorage.setItem('fin_contas_grupo', v); setContas(v); };
   const state = useLoad(() => api(`/office/finance?month=${month}${business ? `&business=${business}` : ''}${consolidado ? '&consolidado=1' : ''}`), [month, business, rk, consolidado]);
   const toast = useToast();
   const [editing, setEditing] = useState(null);
@@ -148,37 +151,56 @@ function Summary({ month, business, rk }) {
     <Loading state={state}>
       {(d) => {
         const t = d.totals;
+        const soGrupo = d.consolidado && contas === 'grupo';
+        const only = (block) => {
+          if (!soGrupo) return block;
+          const items = block.items.filter((x) => x.business === 'grupo');
+          return { items, total: round2(items.reduce((a, x) => a + x.amount, 0)) };
+        };
+        const receber = only(d.receber);
+        const pagar = only(d.pagar);
+        const g = soGrupo ? d.byBusiness.find((b) => b.business === 'grupo') || { recebido: 0, pago: 0, receitas: 0, despesas: 0 } : t;
         const margin = t.receitas ? Math.round((t.resultado / t.receitas) * 100) : null;
-        const previsto = round2(t.recebido - t.pago + d.receber.total - d.pagar.total);
-        const recPct = t.receitas ? Math.round((t.recebido / t.receitas) * 100) : 0;
-        const pagPct = t.despesas ? Math.round((t.pago / t.despesas) * 100) : 0;
+        const previsto = round2(g.recebido - g.pago + receber.total - pagar.total);
+        const recPct = g.receitas ? Math.round((g.recebido / g.receitas) * 100) : 0;
+        const pagPct = g.despesas ? Math.round((g.pago / g.despesas) * 100) : 0;
         const showBiz = !business || d.consolidado;
         return (
         <div className="stack" style={{ gap: 16 }}>
+          {d.consolidado && (
+            <div className="row" style={{ gap: 10, flexWrap: 'wrap' }}>
+              <span className="small muted">Contas a pagar e a receber:</span>
+              <div className="seg">
+                <button className={contas === 'grupo' ? 'on' : ''} onClick={() => pickContas('grupo')}>Só do Ecossistema</button>
+                <button className={contas !== 'grupo' ? 'on' : ''} onClick={() => pickContas('todas')}>Todas as empresas</button>
+              </div>
+              {soGrupo && <span className="small muted">Receitas, despesas, resultado e ticket continuam somando as empresas. A receber, a pagar, recebido, pago e as listas mostram só as contas do Ecossistema.</span>}
+            </div>
+          )}
           <div className="kpi-row">
             <Kpi label="Receitas do mês" value={money(t.receitas)} sub={vs(t.receitas, d.previous.receitas)} />
             <Kpi label="Despesas do mês" value={money(t.despesas)} sub={vs(t.despesas, d.previous.despesas, true)} />
             <Kpi label="Resultado" value={money(t.resultado)} sub={margin == null ? '—' : `margem ${margin}%`} tone={t.resultado < 0 ? 'danger' : ''} />
-            <Kpi label="A receber" value={money(d.receber.total)} sub={`${d.receber.items.length} conta(s)`} tone={d.receber.items.some((x) => x.due_date < d.today) ? 'warn' : ''} />
-            <Kpi label="A pagar" value={money(d.pagar.total)} sub={`${d.pagar.items.length} conta(s)`} tone={d.pagar.items.some((x) => x.due_date < d.today) ? 'danger' : ''} />
+            <Kpi label={soGrupo ? 'A receber (Ecossistema)' : 'A receber'} value={money(receber.total)} sub={`${receber.items.length} conta(s)`} tone={receber.items.some((x) => x.due_date < d.today) ? 'warn' : ''} />
+            <Kpi label={soGrupo ? 'A pagar (Ecossistema)' : 'A pagar'} value={money(pagar.total)} sub={`${pagar.items.length} conta(s)`} tone={pagar.items.some((x) => x.due_date < d.today) ? 'danger' : ''} />
             <Kpi label="Saldo previsto do mês" value={money(previsto)} sub="recebido − pago + a receber − a pagar" tone={previsto < 0 ? 'danger' : ''} />
           </div>
           {d.ticket && <TicketCard d={d} showBiz={showBiz} />}
           <div className="card">
             <div className="grid g2">
               <div>
-                <div className="spread small"><span>Recebido <strong>{money(t.recebido)}</strong> de {money(t.receitas)}</span><span className="muted">{recPct}%</span></div>
+                <div className="spread small"><span>Recebido{soGrupo ? ' (Ecossistema)' : ''} <strong>{money(g.recebido)}</strong> de {money(g.receitas)}</span><span className="muted">{recPct}%</span></div>
                 <Progress value={recPct} />
               </div>
               <div>
-                <div className="spread small"><span>Pago <strong>{money(t.pago)}</strong> de {money(t.despesas)}</span><span className="muted">{pagPct}%</span></div>
+                <div className="spread small"><span>Pago{soGrupo ? ' (Ecossistema)' : ''} <strong>{money(g.pago)}</strong> de {money(g.despesas)}</span><span className="muted">{pagPct}%</span></div>
                 <Progress value={pagPct} />
               </div>
             </div>
           </div>
           <div className="grid g2" style={{ alignItems: 'start' }}>
-            <OpenList title="Contas a receber" kind="receita" block={d.receber} today={d.today} onPaid={paid} onEdit={edit} onDelete={del} showBiz={showBiz} />
-            <OpenList title="Contas a pagar" kind="despesa" block={d.pagar} today={d.today} onPaid={paid} onEdit={edit} onDelete={del} showBiz={showBiz} />
+            <OpenList title={soGrupo ? 'Contas a receber — Ecossistema' : 'Contas a receber'} kind="receita" block={receber} today={d.today} onPaid={paid} onEdit={edit} onDelete={del} showBiz={showBiz && !soGrupo} />
+            <OpenList title={soGrupo ? 'Contas a pagar — Ecossistema' : 'Contas a pagar'} kind="despesa" block={pagar} today={d.today} onPaid={paid} onEdit={edit} onDelete={del} showBiz={showBiz && !soGrupo} />
           </div>
           <div className="grid g2">
             <div className="card">
