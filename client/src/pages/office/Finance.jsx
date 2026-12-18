@@ -72,6 +72,66 @@ function OpenList({ title, kind, block, today, onPaid, onEdit, onDelete, showBiz
   );
 }
 
+const pctTxt = (v) => (v == null ? '—' : `${String(v).replace('.', ',')}%`);
+/** Ticket médio (mês e ano) e quanto do dinheiro movimentado foi entrada e quanto foi saída. */
+function TicketCard({ d, showBiz }) {
+  const t = d.ticket;
+  const year = d.month.slice(0, 4);
+  const mesNome = new Date(d.month + '-15').toLocaleDateString('pt-BR', { month: 'long' });
+  const Split = ({ p }) => (
+    <div className="io-split" title={`Entradas ${pctTxt(p.entrada)} · Saídas ${pctTxt(p.saida)}`}>
+      <span className="io-in" style={{ width: `${p.entrada || 0}%` }} />
+      <span className="io-out" style={{ width: `${p.saida || 0}%` }} />
+    </div>
+  );
+  return (
+    <div className="card">
+      <div className="spread" style={{ marginBottom: 12 }}>
+        <h2 style={{ margin: 0 }}>Ticket médio e entradas x saídas</h2>
+        <span className="small muted">ticket médio = receita ÷ nº de lançamentos de receita</span>
+      </div>
+      <div className="kpi-row">
+        <Kpi label={`Ticket médio de ${mesNome}`} value={t.mes == null ? '—' : money(t.mes)} sub={`${t.vendas_mes} receita(s) no mês`} />
+        <Kpi label={`Ticket médio de ${year}`} value={t.ano == null ? '—' : money(t.ano)} sub={`${t.vendas_ano} receita(s) de jan até ${mesNome}`} />
+        <Kpi label="Entradas no mês" value={pctTxt(t.pct.entrada)} sub="do total movimentado" />
+        <Kpi label="Saídas no mês" value={pctTxt(t.pct.saida)} sub={t.pct.comprometido == null ? 'sem receita no mês' : `despesas = ${pctTxt(t.pct.comprometido)} da receita`} tone={t.pct.comprometido > 100 ? 'danger' : ''} />
+        <Kpi label={`Entradas x saídas ${year}`} value={`${pctTxt(t.pctAno.entrada)} / ${pctTxt(t.pctAno.saida)}`} sub={t.pctAno.comprometido == null ? '—' : `despesas = ${pctTxt(t.pctAno.comprometido)} da receita`} tone={t.pctAno.comprometido > 100 ? 'danger' : ''} />
+      </div>
+      <div className="grid g2" style={{ marginTop: 12 }}>
+        <div><div className="spread small"><span>Mês</span><span className="muted"><span className="io-dot in" /> entradas <span className="io-dot out" /> saídas</span></div><Split p={t.pct} /></div>
+        <div><div className="spread small"><span>Ano ({year})</span></div><Split p={t.pctAno} /></div>
+      </div>
+      {showBiz && (
+        <div className="table-wrap" style={{ marginTop: 14 }}><table className="table">
+          <thead><tr><th>Empresa</th><th className="right">Ticket médio do mês</th><th className="right">Ticket médio do ano</th><th className="right">Entradas (mês)</th><th className="right">Saídas (mês)</th><th className="right">Entradas (ano)</th><th className="right">Saídas (ano)</th></tr></thead>
+          <tbody>
+            {d.byBusiness.map((b) => (
+              <tr key={b.business}>
+                <td><BizTag value={b.business} /></td>
+                <td className="right">{b.ticket.mes == null ? '—' : money(b.ticket.mes)} <span className="muted small">({b.ticket.vendas_mes})</span></td>
+                <td className="right">{b.ticket.ano == null ? '—' : money(b.ticket.ano)} <span className="muted small">({b.ticket.vendas_ano})</span></td>
+                <td className="right money-pos">{pctTxt(b.pct.entrada)}</td>
+                <td className="right money-neg">{pctTxt(b.pct.saida)}</td>
+                <td className="right money-pos">{pctTxt(b.pctAno.entrada)}</td>
+                <td className="right money-neg">{pctTxt(b.pctAno.saida)}</td>
+              </tr>
+            ))}
+            <tr>
+              <td><strong>Total</strong></td>
+              <td className="right"><strong>{t.mes == null ? '—' : money(t.mes)}</strong></td>
+              <td className="right"><strong>{t.ano == null ? '—' : money(t.ano)}</strong></td>
+              <td className="right"><strong>{pctTxt(t.pct.entrada)}</strong></td>
+              <td className="right"><strong>{pctTxt(t.pct.saida)}</strong></td>
+              <td className="right"><strong>{pctTxt(t.pctAno.entrada)}</strong></td>
+              <td className="right"><strong>{pctTxt(t.pctAno.saida)}</strong></td>
+            </tr>
+          </tbody>
+        </table></div>
+      )}
+    </div>
+  );
+}
+
 function Summary({ month, business, rk }) {
   // No Grupo / Ecossistema o resumo soma, por padrão, as empresas (Gika + GFIT + Game Soul) e as contas do próprio grupo.
   const consolidado = business === 'grupo';
@@ -103,6 +163,7 @@ function Summary({ month, business, rk }) {
             <Kpi label="A pagar" value={money(d.pagar.total)} sub={`${d.pagar.items.length} conta(s)`} tone={d.pagar.items.some((x) => x.due_date < d.today) ? 'danger' : ''} />
             <Kpi label="Saldo previsto do mês" value={money(previsto)} sub="recebido − pago + a receber − a pagar" tone={previsto < 0 ? 'danger' : ''} />
           </div>
+          {d.ticket && <TicketCard d={d} showBiz={showBiz} />}
           <div className="card">
             <div className="grid g2">
               <div>

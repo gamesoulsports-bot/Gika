@@ -1271,3 +1271,8 @@ input, select, textarea { border-radius: 5px; }
 .person-switch { display: flex; align-items: center; gap: 10px; margin: -4px 0 12px; flex-wrap: wrap; }
 .person-switch .seg button { display: inline-flex; gap: 6px; align-items: baseline; }
 .person-switch .seg button.on .muted { color: inherit; opacity: .75; }
+.io-split { display: flex; height: 12px; border-radius: 6px; overflow: hidden; background: var(--border, #e5e5e5); margin-top: 4px; }
+.io-split .io-in { background: #2e9e5b; }
+.io-split .io-out { background: #d9534f; }
+.io-dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin: 0 3px 0 8px; vertical-align: middle; }
+.io-dot.in { background: #2e9e5b; } .io-dot.out { background: #d9534f; }

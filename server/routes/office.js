@@ -48,9 +48,32 @@ function financeSummary(month, business) {
        FROM finance_entries WHERE substr(due_date,1,7) = ? ${bw} GROUP BY business`
     )
     .all(month, ...bp);
+  // Ticket médio: receita ÷ número de lançamentos de receita (no mês e no ano até o mês escolhido).
+  const year = month.slice(0, 4);
+  const tk = db
+    .prepare(
+      `SELECT business,
+        SUM(CASE WHEN kind='receita' AND substr(due_date,1,7) = ? THEN 1 ELSE 0 END) n_mes,
+        SUM(CASE WHEN kind='receita' AND substr(due_date,1,7) = ? THEN amount ELSE 0 END) r_mes,
+        SUM(CASE WHEN kind='receita' THEN 1 ELSE 0 END) n_ano,
+        SUM(CASE WHEN kind='receita' THEN amount ELSE 0 END) r_ano,
+        SUM(CASE WHEN kind='despesa' THEN amount ELSE 0 END) d_ano
+       FROM finance_entries WHERE substr(due_date,1,7) BETWEEN ? AND ? AND amount > 0 ${bw} GROUP BY business`
+    )
+    .all(month, month, `${year}-01`, month, ...bp);
+  const ticketOf = (rows) => {
+    const g = (k) => rows.reduce((a, x) => a + (x[k] || 0), 0);
+    const nM = g('n_mes'), rM = g('r_mes'), nA = g('n_ano'), rA = g('r_ano'), dA = g('d_ano');
+    return { mes: nM ? round(rM / nM) : null, vendas_mes: nM, ano: nA ? round(rA / nA) : null, vendas_ano: nA, receitas_ano: round(rA), despesas_ano: round(dA) };
+  };
+  const pct = (r, d) => {
+    const tot = (r || 0) + (d || 0);
+    return { entrada: tot ? Math.round((r / tot) * 1000) / 10 : null, saida: tot ? Math.round((d / tot) * 1000) / 10 : null, comprometido: r ? Math.round((d / r) * 1000) / 10 : null };
+  };
   const byBusiness = BUSINESSES.map(([k, label]) => {
     const t = totals.find((x) => x.business === k) || {};
-    return { business: k, label, receitas: round(t.receitas), despesas: round(t.despesas), recebido: round(t.recebido), pago: round(t.pago), resultado: round((t.receitas || 0) - (t.despesas || 0)) };
+    const ticket = ticketOf(tk.filter((x) => x.business === k));
+    return { business: k, label, receitas: round(t.receitas), despesas: round(t.despesas), recebido: round(t.recebido), pago: round(t.pago), resultado: round((t.receitas || 0) - (t.despesas || 0)), ticket, pct: pct(t.receitas, t.despesas), pctAno: pct(ticket.receitas_ano, ticket.despesas_ano) };
   }).filter((b) => !list || list.includes(b.business));
   const sum = (k) => round(byBusiness.reduce((a, b) => a + b[k], 0));
   const byCategory = db
@@ -86,6 +109,7 @@ function financeSummary(month, business) {
     month,
     today: t,
     totals: { receitas: sum('receitas'), despesas: sum('despesas'), recebido: sum('recebido'), pago: sum('pago'), resultado: sum('resultado') },
+    ticket: (() => { const x = ticketOf(tk.filter((r) => !list || list.includes(r.business))); return { ...x, pct: pct(sum('receitas'), sum('despesas')), pctAno: pct(x.receitas_ano, x.despesas_ano) }; })(),
     previous: { month: shiftMonth(month, -1), receitas: prev.receitas, despesas: prev.despesas, resultado: round(prev.receitas - prev.despesas) },
     receber: { total: tot(receber), items: receber },
     pagar: { total: tot(pagar), items: pagar },

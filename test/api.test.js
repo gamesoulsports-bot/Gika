@@ -1388,3 +1388,25 @@ test('Alunos em dupla: links da anamnese e do check-in também para a pessoa da 
   assert.equal(evD.checkins, 1);
   assert.equal((await admin('GET', `/reports/evolution/${st.id}/resumo?from=2026-01-01`)).body.checkins, 0);
 });
+
+test('Financeiro: ticket médio do mês e do ano e % de entradas e saídas', async () => {
+  const e = (kind, amount, due_date, business = 'gfit') => admin('POST', '/data/finance_entries', { business, kind, description: `${kind} ${amount}`, amount, due_date, category: kind === 'receita' ? 'outros' : 'outros' });
+  await e('receita', 100, '2031-03-05');
+  await e('receita', 300, '2031-03-10');
+  await e('despesa', 100, '2031-03-12');
+  await e('receita', 200, '2031-01-10');
+  await e('receita', 1000, '2031-03-05', 'gika');
+  const d = (await admin('GET', '/office/finance?month=2031-03&business=gfit')).body;
+  assert.equal(d.ticket.mes, 200);
+  assert.equal(d.ticket.vendas_mes, 2);
+  assert.equal(d.ticket.ano, 200);
+  assert.equal(d.ticket.vendas_ano, 3);
+  const T = d.totals;
+  assert.equal(d.ticket.pct.entrada, Math.round((T.receitas / (T.receitas + T.despesas)) * 1000) / 10);
+  assert.equal(Math.round((d.ticket.pct.entrada + d.ticket.pct.saida) * 10) / 10, 100);
+  assert.equal(d.ticket.pct.comprometido, Math.round((T.despesas / T.receitas) * 1000) / 10);
+  const g = (await admin('GET', '/office/finance?month=2031-03&business=grupo&consolidado=1')).body;
+  assert.equal(g.ticket.vendas_mes, 3);
+  assert.equal(Math.round(g.ticket.mes * 100) / 100, 466.67);
+  assert.equal(g.byBusiness.find((b) => b.business === 'gika').ticket.mes, 1000);
+});
