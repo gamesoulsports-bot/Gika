@@ -310,13 +310,13 @@ function Annual({ year, business, rk }) {
 const KIND_OPTS = [['receita', 'Receita'], ['despesa', 'Despesa']];
 
 /** Lançamentos do mês: filtros rápidos, totais, adicionar rápido, baixa em lote. */
-function Ledger({ month, business, rk, onChanged }) {
+function Ledger({ month, business, rk, onChanged, onlyGroup = false }) {
   const toast = useToast();
   const { user } = useAuth();
   const canAdd = can(user, 'financeiro', 'cadastrar');
   const canEdit = can(user, 'financeiro', 'editar');
   const canDel = can(user, 'financeiro', 'excluir');
-  const [show, setShow] = useState('todos');
+  const [show, setShow] = useState(onlyGroup ? 'despesas' : 'todos');
   const [q, setQ] = useState('');
   const [cat, setCat] = useState('');
   const [sel, setSel] = useState(new Set());
@@ -326,11 +326,12 @@ function Ledger({ month, business, rk, onChanged }) {
   const [quick, setQuick] = useState(blank);
   const query = { ...(business ? { business } : {}), from: `${month}-01`, to: lastDay(month) };
   // No Grupo / Ecossistema aparecem os lançamentos de todas as empresas (Gika, GFIT, Game Soul) + os do grupo.
-  const consol = business === 'grupo';
+  // Aba "Despesas do grupo": só os lançamentos do próprio Grupo / Ecossistema.
+  const consol = business === 'grupo' && !onlyGroup;
   const [biz, setBiz] = useState('');
   const state = useLoad(() => (consol
     ? Promise.all(ECOSYSTEM.map((b) => data.list('finance_entries', { ...query, business: b, limit: 2000 }))).then((ls) => ls.flat())
-    : data.list('finance_entries', { ...query, limit: 2000 })), [month, business, rk, lrk]);
+    : data.list('finance_entries', { ...query, limit: 2000 })), [month, business, rk, lrk, onlyGroup]);
   const reload = () => { setLrk((x) => x + 1); setSel(new Set()); onChanged?.(); };
   const fail = (e) => toast(e.message, 'error');
   const today = todayStr();
@@ -780,7 +781,8 @@ export default function Finance() {
   const { user } = useAuth();
   const [business, setBusiness] = useBusiness();
   const [month, setMonth] = useState(todayStr().slice(0, 7));
-  const [tab, setTab] = useState('resumo');
+  const [tab0, setTab] = useState('resumo');
+  const tab = tab0 === 'despesas_grupo' && business !== 'grupo' ? 'resumo' : tab0;
   const [year, setYear] = useState(Number(todayStr().slice(0, 4)));
   const [rk] = useState(0);
   return (
@@ -802,11 +804,12 @@ export default function Finance() {
         )}
       </PageHead>
       <BusinessTabs value={business} onChange={setBusiness} />
-      <Tabs tabs={[['resumo', 'Resumo do mês'], ['lancamentos', 'Lançamentos'], ['anual', 'Visão do ano'], ...(can(user, 'programas') && business === 'gika' ? [['planos', 'Planos e preços']] : []), ...(business === 'pessoal' ? [['dividas', 'Dívidas e empréstimos']] : []), ['anotacoes', 'Anotações']]} value={tab} onChange={setTab} />
+      <Tabs tabs={[['resumo', 'Resumo do mês'], ['lancamentos', 'Lançamentos'], ...(business === 'grupo' ? [['despesas_grupo', 'Despesas / Grupo']] : []), ['anual', 'Visão do ano'], ...(can(user, 'programas') && business === 'gika' ? [['planos', 'Planos e preços']] : []), ...(business === 'pessoal' ? [['dividas', 'Dívidas e empréstimos']] : []), ['anotacoes', 'Anotações']]} value={tab} onChange={setTab} />
       {tab === 'planos' && business === 'gika' && <Plans />}
       {tab === 'resumo' && <Summary month={month} business={business} rk={rk} />}
       {tab === 'anual' && <Annual year={year} business={business} rk={rk} />}
       {tab === 'lancamentos' && <Ledger month={month} business={business} rk={rk} />}
+      {tab === 'despesas_grupo' && business === 'grupo' && <Ledger key="so-grupo" month={month} business="grupo" rk={rk} onlyGroup />}
       {tab === 'dividas' && business === 'pessoal' && <Debts />}
       {tab === 'anotacoes' && <NotesBoard business={business} areas={['financeiro']} title="Anotações financeiras" />}
     </div>
