@@ -17,6 +17,7 @@ export const PLAN_SECTIONS = [
   ['prioridades', 'Prioridades do ano'], ['objetivos', 'Objetivos estratégicos'], ['pilares', 'Pilares estratégicos'],
   ['trimestre', 'Plano por trimestre'], ['kpis', 'Indicadores (KPIs)'], ['estrutura', 'Estrutura de gestão'],
   ['ordem', 'Ordem de execução'], ['final', 'Direcionamento final'], ['observacao', 'Observações'],
+  ['metas', 'Metas gerais'], ['swot', 'Análise SWOT'], ['fundadora', 'Organização pessoal da fundadora'], ['resultado', 'Resultado esperado'], ['mapa', 'Mapa visual de processos'],
 ];
 
 export const MODULES = [

@@ -5,7 +5,7 @@ import { EntityForm, Loading, TrashIcon, useLoad } from '../../components/ui.jsx
 import { BizTag, Progress } from '../../components/office.jsx';
 
 const SEC = Object.fromEntries(PLAN_SECTIONS);
-const CHECKABLE = new Set(['objetivos', 'prioridades', 'trimestre']);
+const CHECKABLE = new Set(['objetivos', 'prioridades', 'trimestre', 'metas', 'fundadora', 'resultado']);
 const QCOLOR = ['#0f766e', '#2563eb', '#7c3aed', '#e11d48'];
 const BIZ_NAME = { grupo: 'Grupo G3', gika: 'Gika Treinadora', gfit: 'GFIT Trainer', gamesoul: 'Game Soul Sports', pessoal: 'Pessoal' };
 
@@ -123,6 +123,48 @@ export default function StrategicPlan({ business }) {
           </div>
         );
 
+        const swot = by('swot');
+        const mapa = by('mapa');
+        const extra = swot.length > 0 || mapa.length > 0;
+        const SWOT_TONE = { 'Forças': '#0f766e', 'Fraquezas': '#e11d48', 'Oportunidades': '#2563eb', 'Ameaças': '#b45309' };
+
+        const Swot = () => (
+          <div className="card">
+            <div className="card-head"><h2 style={{ margin: 0 }}>Análise SWOT — Grupo G3</h2><button className="btn sm" title="Adicionar" onClick={() => add('swot')}>+</button></div>
+            <div className="grid g2">
+              {swot.map((q) => (
+                <div key={q.id} className="plan-q" style={{ borderTopColor: SWOT_TONE[q.title] || 'var(--brand)' }}>
+                  <div className="spread"><strong>{q.title}</strong><button className="btn sm ghost edit-btn" title="Editar" onClick={() => setEditing(q)}>✎</button></div>
+                  <div className="pre small" style={{ marginTop: 4 }}>{q.content}</div>
+                </div>
+              ))}
+            </div>
+          </div>
+        );
+
+        const Mapa = () => {
+          const resumo = mapa.find((m) => m.title === 'Resumo do fluxo');
+          const steps = mapa.filter((m) => m !== resumo);
+          const main = steps.slice(0, Math.max(0, steps.length - 2));
+          const last = steps.slice(-2);
+          const Box = ({ m }) => (
+            <div className="map-box clickable" title="Clique para editar" onClick={() => setEditing(m)}>
+              <strong>{m.title}</strong>
+              {m.content && <div className="pre small muted">{m.content}</div>}
+            </div>
+          );
+          return (
+            <div className="card">
+              <div className="card-head"><h2 style={{ margin: 0 }}>Mapa visual de processos — Grupo G3 ({year})</h2><button className="btn sm" title="Adicionar etapa" onClick={() => add('mapa', { position: (mapa.at(-1)?.position || 0) + 1 })}>+</button></div>
+              <div className="map-flow">
+                {main.map((m) => <div key={m.id} className="map-step"><Box m={m} /><div className="map-arrow">↓</div></div>)}
+                {last.length > 0 && <div className="map-split">{last.map((m) => <Box key={m.id} m={m} />)}</div>}
+              </div>
+              {resumo && <div className="small muted clickable" style={{ marginTop: 12, cursor: 'pointer' }} onClick={() => setEditing(resumo)}><strong>Resumo do fluxo:</strong> {resumo.content} <span className="edit-btn">✎</span></div>}
+            </div>
+          );
+        };
+
         const Text = ({ section, title }) => {
           const it = by(section)[0];
           return (
@@ -182,18 +224,31 @@ export default function StrategicPlan({ business }) {
                 </div>
                 <div className="grid g2">
                   <Section section="objetivos" items={by('objetivos')} numbered />
-                  <Goals />
+                  {by('metas').length ? <Section section="metas" items={by('metas')} title={`Metas gerais ${year}`} /> : <Goals />}
                 </div>
+                {swot.length > 0 && <Swot />}
                 <Quarters />
                 <div className="grid g2">
                   <Section section="pilares" items={by('pilares')} numbered />
                   <Section section="kpis" items={by('kpis')} />
                 </div>
-                <div className="grid g2">
-                  <Section section="ordem" items={by('ordem')} numbered title="Ordem de execução recomendada" />
-                  <Section section="estrutura" items={by('estrutura')} />
-                </div>
-                <Section section="final" items={by('final')} />
+                {(by('fundadora').length > 0 || by('resultado').length > 0) && (
+                  <div className="grid g2">
+                    <Section section="fundadora" items={by('fundadora')} title="Organização pessoal da fundadora">
+                      {by('direcionamento')[1] && <div className="small" style={{ marginBottom: 6 }}><strong>{by('direcionamento')[1].title}:</strong> {by('direcionamento')[1].content}</div>}
+                    </Section>
+                    <Section section="resultado" items={by('resultado')} title={`Resultado esperado em dez/${year}`} />
+                  </div>
+                )}
+                {mapa.length > 0 && <Mapa />}
+                {(!extra || by('ordem').length > 0 || by('estrutura').length > 0) && (
+                  <div className="grid g2">
+                    <Section section="ordem" items={by('ordem')} numbered title="Ordem de execução recomendada" />
+                    <Section section="estrutura" items={by('estrutura')} />
+                  </div>
+                )}
+                {(!extra || by('final').length > 0) && <Section section="final" items={by('final')} />}
+                {extra && by('observacao').length > 0 && <Section section="observacao" items={by('observacao')} title="Anotações" />}
               </>
             )}
 

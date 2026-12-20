@@ -1276,3 +1276,10 @@ input, select, textarea { border-radius: 5px; }
 .io-split .io-out { background: #d9534f; }
 .io-dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin: 0 3px 0 8px; vertical-align: middle; }
 .io-dot.in { background: #2e9e5b; } .io-dot.out { background: #d9534f; }
+.map-flow { display: flex; flex-direction: column; align-items: center; gap: 0; }
+.map-step { display: flex; flex-direction: column; align-items: center; width: 100%; }
+.map-box { border: 1px solid var(--border); border-left: 4px solid var(--brand); border-radius: 8px; padding: 10px 14px; background: var(--surface); width: min(360px, 100%); text-align: center; cursor: pointer; }
+.map-box:hover { border-color: var(--brand); }
+.map-arrow { color: var(--muted); font-size: 18px; line-height: 1; padding: 4px 0; }
+.map-split { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; width: min(740px, 100%); justify-items: center; }
+@media (max-width: 640px) { .map-split { grid-template-columns: 1fr; } }

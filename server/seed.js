@@ -5,6 +5,7 @@ import { db, getSettings, setSetting } from './db.js';
 import { create, syncAllConsulting } from './crud.js';
 import { syncAllCharges } from './student-billing.js';
 import { seedGroupProcesses, seedPlan2027 } from './plan-2027.js';
+import { seedPlan2026 } from './plan-2026.js';
 import { importStudentsFile } from './importers/alunos.js';
 import { seedOnboarding } from './onboarding-seed.js';
 import { seedOwnerWeekly } from './weekly.js';
@@ -202,6 +203,12 @@ function upgrades() {
       seedBrindes();
       upgradeGfitEmails();
       setSetting('seed_version', 26);
+    })();
+  }
+  if (version < 27) {
+    db.transaction(() => {
+      seedPlan2026();
+      setSetting('seed_version', 27);
     })();
   }
 }
