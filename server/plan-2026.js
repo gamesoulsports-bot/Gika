@@ -145,6 +145,12 @@ export const PLAN_2026 = {
   },
 };
 
+/** Copia o mapa visual de processos do Grupo para outro ano (se aquele ano ainda não tiver mapa). */
+export function seedGroupMap(year) {
+  if (db.prepare("SELECT COUNT(*) c FROM plan_items WHERE year = ? AND business = 'grupo' AND section = 'mapa'").get(year).c > 0) return;
+  PLAN_2026.grupo.mapa.forEach((it, i) => create('plan_items', { business: 'grupo', year, section: 'mapa', title: it.title, content: it.content, status: 'pendente', position: i + 1 }, SYS));
+}
+
 const st = (it) => (it.done ? 'concluido' : 'pendente');
 
 /** Coloca o planejamento de 2026. Pula a empresa que já tiver itens de 2026 (não mexe no que a pessoa cadastrou). */

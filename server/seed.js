@@ -5,7 +5,7 @@ import { db, getSettings, setSetting } from './db.js';
 import { create, syncAllConsulting } from './crud.js';
 import { syncAllCharges } from './student-billing.js';
 import { seedGroupProcesses, seedPlan2027 } from './plan-2027.js';
-import { seedPlan2026 } from './plan-2026.js';
+import { seedPlan2026, seedGroupMap } from './plan-2026.js';
 import { importStudentsFile } from './importers/alunos.js';
 import { seedOnboarding } from './onboarding-seed.js';
 import { seedOwnerWeekly } from './weekly.js';
@@ -209,6 +209,12 @@ function upgrades() {
     db.transaction(() => {
       seedPlan2026();
       setSetting('seed_version', 27);
+    })();
+  }
+  if (version < 28) {
+    db.transaction(() => {
+      seedGroupMap(2027);
+      setSetting('seed_version', 28);
     })();
   }
 }

@@ -125,7 +125,7 @@ export default function StrategicPlan({ business }) {
 
         const swot = by('swot');
         const mapa = by('mapa');
-        const extra = swot.length > 0 || mapa.length > 0;
+        const extra = swot.length > 0;
         const SWOT_TONE = { 'Forças': '#0f766e', 'Fraquezas': '#e11d48', 'Oportunidades': '#2563eb', 'Ameaças': '#b45309' };
 
         const Swot = () => (
