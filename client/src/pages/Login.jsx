@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { api } from '../api.js';
 import gikaLogo from '../assets/logos/gika-logo.png';
+import { BizMark } from '../components/office.jsx';
 
 export default function Login({ onLogin, notice }) {
   const [status, setStatus] = useState(null);
@@ -32,8 +33,18 @@ export default function Login({ onLogin, notice }) {
     <div className="auth-wrap">
       <form className="auth-card stack" onSubmit={submit}>
         <div>
-          <img className="auth-logo" src={gikaLogo} alt="Gika Personal Trainer" />
-          <div className="muted small" style={{ textAlign: 'center' }}>{status?.app_mode === 'crm' ? 'CRM Grupo G3 · Gika · GFIT · Game Soul' : 'Ecossistema Gika 360 · Sistema operacional'}</div>
+          {status?.app_mode === 'crm' ? (
+            <div className="crm-auth-brand">
+              <div className="crm-auth-mark">G3</div>
+              <div className="crm-auth-title">CRM Grupo G3</div>
+              <div className="crm-auth-cos"><span><BizMark value="gika" size={18} />Gika</span><span><BizMark value="gfit" size={18} />GFIT Trainer</span><span><BizMark value="gamesoul" size={18} />Game Soul</span></div>
+            </div>
+          ) : (
+            <>
+              <img className="auth-logo" src={gikaLogo} alt="Gika Personal Trainer" />
+              <div className="muted small" style={{ textAlign: 'center' }}>Ecossistema Gika 360 · Sistema operacional</div>
+            </>
+          )}
         </div>
         {notice && !error && <div className="alert">{notice}</div>}
         {setup && <div className="alert">Primeiro acesso: crie a conta de administrador.</div>}

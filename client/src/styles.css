@@ -1273,3 +1273,11 @@ input, select, textarea { border-radius: 5px; }
 .person-switch .seg button.on .muted { color: inherit; opacity: .75; }
 /* Ícone do grupo "CRM Grupo G3" no menu lateral */
 .g3-ico { display: inline-flex; align-items: center; justify-content: center; width: 18px; height: 18px; border-radius: 5px; background: #e5e7eb; color: #111; font-size: 8.5px; font-weight: 800; letter-spacing: -.02em; }
+
+/* Login do modo CRM (APP_MODE=crm): identidade neutra do Grupo G3 */
+.crm-auth-brand { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 4px 0 6px; }
+.crm-auth-mark { width: 56px; height: 56px; border-radius: 14px; background: #1f2937; color: #fff; display: flex; align-items: center; justify-content: center; font-weight: 800; font-size: 22px; letter-spacing: -.02em; }
+.crm-auth-title { font-size: 22px; font-weight: 700; color: #111827; }
+.crm-auth-cos { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; font-size: 13px; color: #6b7280; }
+.crm-auth-cos span { display: inline-flex; align-items: center; gap: 5px; }
+html.dark .crm-auth-title { color: #f3f4f6; }
