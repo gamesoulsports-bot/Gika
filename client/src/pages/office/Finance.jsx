@@ -7,7 +7,7 @@ import { BarChart, DoughnutChart } from '../../components/Charts.jsx';
 import { BizTag, BusinessTabs, NotesBoard, Progress, money, useBusiness } from '../../components/office.jsx';
 
 const round2 = (v) => Math.round((v || 0) * 100) / 100;
-import { BUSINESSES, ENTITIES, optionLabel } from '@shared/schema.js';
+import { BUSINESSES, ENTITIES, optionLabel, SUBSCRIPTION_TYPES, SUBSCRIPTION_CYCLES, CYCLE_MONTHS } from '@shared/schema.js';
 
 // Empresas somadas no Grupo / Ecossistema (o Pessoal fica de fora).
 const ECOSYSTEM = ['grupo', 'gika', 'gfit', 'gamesoul'];
@@ -777,6 +777,107 @@ function Debts() {
   );
 }
 
+/** Soma meses a uma data AAAA-MM-DD, mantendo o dia (ou o último dia do mês). */
+function addMonths(d, n) {
+  const [y, m, day] = d.split('-').map(Number);
+  const t = new Date(Date.UTC(y, m - 1 + n, 1));
+  const last = new Date(Date.UTC(t.getUTCFullYear(), t.getUTCMonth() + 1, 0)).getUTCDate();
+  t.setUTCDate(Math.min(day, last));
+  return t.toISOString().slice(0, 10);
+}
+
+/** Assinaturas que a empresa paga (sistemas, IA, hospedagem…): custo por mês e por ano, próximas cobranças e registro do pagamento. */
+function Subscriptions({ business }) {
+  const { user } = useAuth();
+  const toast = useToast();
+  const [editing, setEditing] = useState(null);
+  const [show, setShow] = useState('ativas');
+  const [rk, setRk] = useState(0);
+  const state = useLoad(() => data.list('subscriptions', { business, limit: 1000 }), [business, rk]);
+  const canAdd = can(user, 'financeiro', 'cadastrar');
+  const canEdit = can(user, 'financeiro', 'editar');
+  const today = todayStr();
+  const in7 = new Date(Date.parse(today) + 7 * 864e5).toISOString().slice(0, 10);
+  const perMonth = (r) => (r.amount || 0) / (CYCLE_MONTHS[r.cycle] || 1);
+  async function pay(r) {
+    const due = r.next_charge || today;
+    if (!window.confirm(`Registrar o pagamento de ${r.name} (${money(r.amount)}) como despesa paga em ${br(due)}?`)) return;
+    try {
+      await data.create('finance_entries', { business: r.business, kind: 'despesa', description: `Assinatura: ${r.name}`, category: 'ferramentas', amount: r.amount, due_date: due, paid: 1, paid_date: today, notes: r.card ? `Pago com: ${r.card}` : null });
+      await data.update('subscriptions', r.id, { next_charge: addMonths(due, CYCLE_MONTHS[r.cycle] || 1) });
+      toast('Pagamento lançado nas despesas e próxima cobrança atualizada.');
+      setRk((x) => x + 1);
+    } catch (e) { toast(e.message, 'error'); }
+  }
+  return (
+    <Loading state={state}>
+      {(rows) => {
+        const active = rows.filter((r) => r.status === 'ativa');
+        const mes = round2(active.reduce((a, r) => a + perMonth(r), 0));
+        const soon = active.filter((r) => r.next_charge && r.next_charge <= in7);
+        const late = soon.filter((r) => r.next_charge < today);
+        const list = show === 'ativas' ? active : show === 'outras' ? rows.filter((r) => r.status !== 'ativa') : rows;
+        const byType = SUBSCRIPTION_TYPES.map(([k, l]) => [l, round2(active.filter((r) => r.category === k).reduce((a, r) => a + perMonth(r), 0))]).filter(([, v]) => v > 0);
+        return (
+          <div className="stack" style={{ gap: 16 }}>
+            <div className="kpi-row">
+              <Kpi label="Custo por mês" value={money(mes)} sub={`${active.length} assinatura(s) ativa(s)`} />
+              <Kpi label="Custo por ano" value={money(round2(mes * 12))} sub="anuais e semestrais já divididas" />
+              <Kpi label="Cobram nos próximos 7 dias" value={soon.length} tone={late.length ? 'danger' : soon.length ? 'warn' : ''} sub={late.length ? `${late.length} com a data já passada` : money(round2(soon.reduce((a, r) => a + (r.amount || 0), 0)))} />
+              <Kpi label="Pausadas ou canceladas" value={rows.length - active.length} />
+            </div>
+            <div className="card">
+              <div className="spread" style={{ flexWrap: 'wrap', gap: 8 }}>
+                <h2 style={{ margin: 0 }}>Assinaturas pagas</h2>
+                <div className="row" style={{ gap: 8 }}>
+                  <div className="seg">
+                    <button className={show === 'ativas' ? 'on' : ''} onClick={() => setShow('ativas')}>Ativas ({active.length})</button>
+                    <button className={show === 'outras' ? 'on' : ''} onClick={() => setShow('outras')}>Pausadas / canceladas ({rows.length - active.length})</button>
+                    <button className={show === 'todas' ? 'on' : ''} onClick={() => setShow('todas')}>Todas</button>
+                  </div>
+                  {canAdd && <button className="btn primary" onClick={() => setEditing({ business, status: 'ativa', cycle: 'mensal', category: 'sistemas', payment_method: 'cartao' })}>＋ Nova assinatura</button>}
+                </div>
+              </div>
+              <p className="muted small" style={{ margin: '6px 0 12px' }}>Sistemas, apps e serviços que a empresa paga todo mês ou todo ano. Em <strong>Paguei</strong>, o valor entra como despesa paga nos lançamentos e a próxima cobrança avança sozinha.</p>
+              {!list.length ? <div className="empty">{show === 'ativas' ? 'Nenhuma assinatura ativa cadastrada. Clique em ＋ Nova assinatura.' : 'Nada aqui.'}</div> : (
+                <div className="table-wrap"><table className="table">
+                  <thead><tr><th>Serviço</th><th>Tipo</th><th>Cobrança</th><th style={{ textAlign: 'right' }}>Valor</th><th style={{ textAlign: 'right' }}>Por mês</th><th>Próxima cobrança</th><th>Pagamento</th><th>Situação</th><th></th></tr></thead>
+                  <tbody>
+                    {list.map((r) => {
+                      const due = r.status === 'ativa' && r.next_charge;
+                      const tone = due && r.next_charge < today ? 'txt-danger' : due && r.next_charge <= in7 ? 'txt-warn' : '';
+                      return (
+                        <tr key={r.id} className={canEdit ? 'clickable' : ''} onClick={canEdit ? () => setEditing(r) : undefined}>
+                          <td><strong>{r.name}</strong>{business === 'grupo' && r.business !== 'grupo' ? <> <BizTag value={r.business} /></> : null}{r.notes && <div className="small muted">{r.notes}</div>}</td>
+                          <td className="small">{optionLabel(SUBSCRIPTION_TYPES, r.category)}</td>
+                          <td className="small">{optionLabel(SUBSCRIPTION_CYCLES, r.cycle)}</td>
+                          <td style={{ textAlign: 'right' }}>{money(r.amount)}</td>
+                          <td style={{ textAlign: 'right' }} className="muted">{money(round2(perMonth(r)))}</td>
+                          <td className={tone}>{r.next_charge ? br(r.next_charge) : '—'}</td>
+                          <td className="small">{optionLabel(ENTITIES.subscriptions.fields.find((f) => f.name === 'payment_method').options, r.payment_method)}{r.card ? <div className="muted">{r.card}</div> : null}</td>
+                          <td><span className={`badge ${r.status === 'ativa' ? 'ok' : r.status === 'pausada' ? 'warn' : ''}`}>{optionLabel(ENTITIES.subscriptions.fields.find((f) => f.name === 'status').options, r.status)}</span></td>
+                          <td style={{ whiteSpace: 'nowrap' }} onClick={(e) => e.stopPropagation()}>
+                            {r.status === 'ativa' && canAdd && <button className="btn sm" onClick={() => pay(r)}>✓ Paguei</button>}
+                            {r.url && <a className="btn sm ghost" href={/^https?:/i.test(r.url) ? r.url : `https://${r.url}`} target="_blank" rel="noreferrer" title="Abrir o site">↗</a>}
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table></div>
+              )}
+              {byType.length > 1 && (
+                <div className="small muted" style={{ marginTop: 10 }}>Por mês, por tipo: {byType.map(([l, v]) => `${l} ${money(v)}`).join(' · ')}</div>
+              )}
+            </div>
+            {editing && <EntityForm entity="subscriptions" initial={editing} onClose={() => setEditing(null)} onSaved={() => { setEditing(null); setRk((x) => x + 1); }} onDeleted={() => { setEditing(null); setRk((x) => x + 1); }} />}
+          </div>
+        );
+      }}
+    </Loading>
+  );
+}
+
 export default function Finance() {
   const { user } = useAuth();
   const [business, setBusiness] = useBusiness();
@@ -804,13 +905,14 @@ export default function Finance() {
         )}
       </PageHead>
       <BusinessTabs value={business} onChange={setBusiness} />
-      <Tabs tabs={[['resumo', 'Resumo do mês'], ['lancamentos', 'Lançamentos'], ...(business === 'grupo' ? [['despesas_grupo', 'Despesas / Grupo']] : []), ['anual', 'Visão do ano'], ...(can(user, 'programas') && business === 'gika' ? [['planos', 'Planos e preços']] : []), ...(business === 'pessoal' ? [['dividas', 'Dívidas e empréstimos']] : []), ['anotacoes', 'Anotações']]} value={tab} onChange={setTab} />
+      <Tabs tabs={[['resumo', 'Resumo do mês'], ['lancamentos', 'Lançamentos'], ...(business === 'grupo' ? [['despesas_grupo', 'Despesas / Grupo']] : []), ['anual', 'Visão do ano'], ...(can(user, 'programas') && business === 'gika' ? [['planos', 'Planos e preços']] : []), ...(business === 'pessoal' ? [['dividas', 'Dívidas e empréstimos']] : []), ['assinaturas', 'Assinaturas pagas'], ['anotacoes', 'Anotações']]} value={tab} onChange={setTab} />
       {tab === 'planos' && business === 'gika' && <Plans />}
       {tab === 'resumo' && <Summary month={month} business={business} rk={rk} />}
       {tab === 'anual' && <Annual year={year} business={business} rk={rk} />}
       {tab === 'lancamentos' && <Ledger month={month} business={business} rk={rk} />}
       {tab === 'despesas_grupo' && business === 'grupo' && <Ledger key="so-grupo" month={month} business="grupo" rk={rk} onlyGroup />}
       {tab === 'dividas' && business === 'pessoal' && <Debts />}
+      {tab === 'assinaturas' && <Subscriptions key={business} business={business} />}
       {tab === 'anotacoes' && <NotesBoard business={business} areas={['financeiro']} title="Anotações financeiras" />}
     </div>
   );

@@ -11,6 +11,10 @@ export const MODULE_GROUPS = [
   ['sistema', 'Sistema'],
 ];
 
+export const SUBSCRIPTION_TYPES = [['sistemas', 'Sistemas e apps'], ['ia', 'Inteligência artificial'], ['hospedagem', 'Hospedagem e domínio'], ['marketing', 'Marketing e redes'], ['design', 'Design e vídeo'], ['comunicacao', 'Telefone e internet'], ['streaming', 'Streaming e música'], ['outros', 'Outros']];
+export const SUBSCRIPTION_CYCLES = [['mensal', 'Mensal'], ['trimestral', 'Trimestral'], ['semestral', 'Semestral'], ['anual', 'Anual']];
+export const CYCLE_MONTHS = { mensal: 1, trimestral: 3, semestral: 6, anual: 12 };
+
 export const PLAN_SECTIONS = [
   ['direcionamento', 'Direcionamento estratégico'], ['proposito', 'Propósito'], ['visao', 'Visão do ano'], ['valores', 'Valores'],
   ['funcao', 'Função estratégica'], ['posicionamento', 'Posicionamento'], ['responsabilidades', 'Responsabilidades-chave'],
@@ -742,6 +746,23 @@ export const ENTITIES = {
       { name: 'status', label: 'Situação', type: 'select', options: [['aberta', 'Em aberto'], ['quitada', 'Quitada']], default: 'aberta', required: true, list: true, filter: true },
       { name: 'plan', label: 'Plano de ação (como vou pagar)', type: 'textarea' },
       { name: 'notes', label: 'Observações', type: 'textarea' },
+    ],
+  },
+  subscriptions: {
+    label: 'Assinatura', plural: 'Assinaturas pagas', module: 'financeiro', title: 'name', order: "CASE status WHEN 'ativa' THEN 0 WHEN 'pausada' THEN 1 ELSE 2 END, next_charge IS NULL, next_charge, name",
+    fields: [
+      BUSINESS('grupo'),
+      { name: 'name', label: 'Serviço / ferramenta', type: 'text', required: true, list: true },
+      { name: 'category', label: 'Tipo', type: 'select', options: SUBSCRIPTION_TYPES, default: 'sistemas', list: true, filter: true },
+      { name: 'amount', label: 'Valor cobrado (R$)', type: 'number', required: true, min: 0, list: true },
+      { name: 'cycle', label: 'Cobrança', type: 'select', options: SUBSCRIPTION_CYCLES, default: 'mensal', required: true, list: true },
+      { name: 'next_charge', label: 'Próxima cobrança', type: 'date', list: true },
+      { name: 'payment_method', label: 'Forma de pagamento', type: 'select', options: [['cartao', 'Cartão de crédito'], ['pix', 'Pix'], ['boleto', 'Boleto'], ['debito', 'Débito automático'], ['outro', 'Outro']], default: 'cartao' },
+      { name: 'card', label: 'Cartão / conta usada', type: 'text' },
+      { name: 'status', label: 'Situação', type: 'select', options: [['ativa', 'Ativa'], ['pausada', 'Pausada'], ['cancelada', 'Cancelada']], default: 'ativa', required: true, list: true, filter: true },
+      { name: 'start_date', label: 'Assinou em', type: 'date' },
+      { name: 'url', label: 'Site / link da conta', type: 'text' },
+      { name: 'notes', label: 'Observações (para que usa, quem usa)', type: 'textarea' },
     ],
   },
   goals: {
