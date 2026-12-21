@@ -68,8 +68,8 @@ export const MODULES = [
 export const MENU_SHORTCUTS = {
   escritorio: [['comunicacao', 'WhatsApp e e-mail', '/comunicacao']],
   gika: [['processos', 'Processos Gika', '/processos?empresa=gika&so=1'], ['onboarding', 'Onboarding Gika', '/onboarding?empresa=gika&so=1']],
-  gfit: [['processos', 'Processos GFIT', '/processos?empresa=gfit&so=1'], ['onboarding', 'Onboarding GFIT', '/onboarding?empresa=gfit&so=1']],
-  gamesoul: [['processos', 'Processos Game Soul', '/processos?empresa=gamesoul&so=1'], ['onboarding', 'Onboarding Game Soul', '/onboarding?empresa=gamesoul&so=1']],
+  gfit: [['crm', 'CRM e Comercial', '/crm?empresa=gfit&so=1'], ['processos', 'Processos GFIT', '/processos?empresa=gfit&so=1'], ['onboarding', 'Onboarding GFIT', '/onboarding?empresa=gfit&so=1']],
+  gamesoul: [['crm', 'CRM e Comercial', '/crm?empresa=gamesoul&so=1'], ['processos', 'Processos Game Soul', '/processos?empresa=gamesoul&so=1'], ['onboarding', 'Onboarding Game Soul', '/onboarding?empresa=gamesoul&so=1']],
 };
 
 /** Páginas do sistema que uma tarefa de onboarding pode mostrar no tour guiado (setinha). */

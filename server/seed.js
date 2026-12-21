@@ -217,6 +217,13 @@ function upgrades() {
       setSetting('seed_version', 28);
     })();
   }
+  if (version < 29) {
+    db.transaction(() => {
+      // Leads antigos sem empresa ficam na Gika (o CRM agora separa por empresa).
+      db.prepare("UPDATE leads SET business = 'gika' WHERE business IS NULL OR business = ''").run();
+      setSetting('seed_version', 29);
+    })();
+  }
 }
 
 // Primeiras tarefas da proprietária em "Minhas tarefas" (Onboarding Equipe). Liga o usuário dela a um cadastro na equipe se ainda não tiver.

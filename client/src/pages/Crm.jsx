@@ -53,7 +53,7 @@ function ConvertModal({ lead, onClose, onDone }) {
   );
 }
 
-function LeadDetail({ id, onClose, onChanged }) {
+function LeadDetail({ id, onClose, onChanged, biz = 'gika' }) {
   const toast = useToast();
   const nav = useNavigate();
   const state = useLoad(() => Promise.all([data.get('leads', id), data.list('lead_interactions', { lead_id: id })]), [id]);
@@ -75,7 +75,7 @@ function LeadDetail({ id, onClose, onChanged }) {
       {([lead, notes]) => (
         <Modal title={lead.name} onClose={onClose} wide footer={
           <>
-            {!lead.student_id && lead.stage !== 'perdido' && <button className="btn primary" onClick={() => setConverting(true)}>Fechar venda → criar aluno</button>}
+            {biz === 'gika' && !lead.student_id && lead.stage !== 'perdido' && <button className="btn primary" onClick={() => setConverting(true)}>Fechar venda → criar aluno</button>}
             {lead.student_id && <Link className="btn" to={`/alunos/${lead.student_id}`}>Abrir aluno</Link>}
             <button className="btn" onClick={() => setEditing(true)}>Editar lead</button>
           </>
@@ -252,8 +252,11 @@ function WaBanner() {
   return <div className="wa-banner">💬 Conecte o WhatsApp da Gika para os contatos que mandarem mensagem entrarem sozinhos aqui no funil. <Link to="/comunicacao?tab=integracoes">Conectar WhatsApp →</Link></div>;
 }
 
+const BIZ_LABEL = { gika: 'Gika Treinadora', gfit: 'GFIT Trainer', gamesoul: 'Game Soul Sports' };
+
 export default function Crm() {
   const [params, setParams] = useSearchParams();
+  const biz = BIZ_LABEL[params.get('empresa')] ? params.get('empresa') : 'gika';
   const { user } = useAuth();
   const canCom = can(user, 'comunicacao');
   const [view, setView0] = useState(() => (params.get('aba') === 'comunicacao' && canCom ? 'comunicacao' : 'lista'));
@@ -264,15 +267,15 @@ export default function Crm() {
   const bump = () => setRk((x) => x + 1);
   return (
     <div>
-      <PageHead title="CRM e funil comercial" sub="Acompanhamento de potenciais clientes, do primeiro contato ao fechamento.">
+      <PageHead title={biz === 'gika' ? 'CRM e funil comercial' : `CRM e Comercial — ${BIZ_LABEL[biz]}`} sub={`Acompanhamento de potenciais clientes${biz === 'gika' ? '' : ` da ${BIZ_LABEL[biz]}`}, do primeiro contato ao fechamento.`}>
         <button className="btn primary" onClick={() => setCreating(true)}>+ Novo lead</button>
       </PageHead>
-      <WaBanner />
+      {biz === 'gika' && <WaBanner />}
       <Tabs tabs={[['lista', 'Lista'], ...(canCom ? [['comunicacao', '💬 Comunicação']] : [])]} value={view} onChange={setView} />
-      {view === 'lista' && <EntityTable entity="leads" reloadKey={rk} onRowClick={(r) => setOpen(r.id)} canCreate={false} />}
+      {view === 'lista' && <EntityTable key={biz} entity="leads" params={{ business: biz }} reloadKey={rk} onRowClick={(r) => setOpen(r.id)} canCreate={false} />}
       {view === 'comunicacao' && <Communication embedded />}
-      {creating && <EntityForm entity="leads" onClose={() => setCreating(false)} onSaved={() => { setCreating(false); bump(); }} />}
-      {open && <LeadDetail id={open} onClose={() => { setOpen(null); setParams({}); }} onChanged={bump} />}
+      {creating && <EntityForm entity="leads" initial={{ business: biz }} onClose={() => setCreating(false)} onSaved={() => { setCreating(false); bump(); }} />}
+      {open && <LeadDetail id={open} biz={biz} onClose={() => { setOpen(null); const n = new URLSearchParams(params); n.delete('lead'); setParams(n, { replace: true }); }} onChanged={bump} />}
     </div>
   );
 }
