@@ -4,6 +4,7 @@ import { LEAD_STAGES, SOURCES, CATEGORIES, ENTITIES, optionLabel } from '@shared
 import { api, data, br, todayStr, addDays } from '../api.js';
 import { useMsgStatus } from '../components/Messaging.jsx';
 import Communication from './Communication.jsx';
+import ClientEmails from './ClientEmails.jsx';
 import { useAuth, can } from '../auth.js';
 import { Badge, EntityForm, EntityTable, Loading, Modal, PageHead, RefSelect, Tabs, useLoad, useToast, invalidateRefs } from '../components/ui.jsx';
 
@@ -273,7 +274,13 @@ export default function Crm() {
       {biz === 'gika' && <WaBanner />}
       <Tabs tabs={[['lista', 'Lista'], ...(canCom ? [['comunicacao', '💬 Comunicação']] : [])]} value={view} onChange={setView} />
       {view === 'lista' && <EntityTable key={biz} entity="leads" params={{ business: biz }} reloadKey={rk} onRowClick={(r) => setOpen(r.id)} canCreate={false} />}
-      {view === 'comunicacao' && <Communication embedded />}
+      {view === 'comunicacao' && biz === 'gika' && <Communication embedded />}
+      {view === 'comunicacao' && biz !== 'gika' && (
+        <div className="stack">
+          <div className="muted small">E-mails de onboarding de clientes da {BIZ_LABEL[biz]}. A caixa de mensagens, o envio para alunos e o check-in são da Gika e ficam só no CRM da Gika.</div>
+          <ClientEmails biz={biz} />
+        </div>
+      )}
       {creating && <EntityForm entity="leads" initial={{ business: biz }} onClose={() => setCreating(false)} onSaved={() => { setCreating(false); bump(); }} />}
       {open && <LeadDetail id={open} biz={biz} onClose={() => { setOpen(null); const n = new URLSearchParams(params); n.delete('lead'); setParams(n, { replace: true }); }} onChanged={bump} />}
     </div>

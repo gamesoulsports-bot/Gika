@@ -74,7 +74,12 @@ function Shell({ user, logout }) {
   }, [dark]);
   const toggleDark = () => setDark((d) => !d);
   const allowed = MODULES.filter((m) => can(user, m.key));
-  const shortcutGroup = Object.entries(MENU_SHORTCUTS).find(([, list]) => list.some(([, , to]) => to === loc.pathname + loc.search))?.[0];
+  // Um atalho fica ativo pela página e pela empresa (?empresa=…&so=1), mesmo com outros parâmetros (aba, lead…).
+  const isShortcut = (to) => {
+    const u = new URL(to, 'http://x'); const q = new URLSearchParams(loc.search);
+    return u.pathname === loc.pathname && q.get('so') === '1' && q.get('empresa') === u.searchParams.get('empresa');
+  };
+  const shortcutGroup = Object.entries(MENU_SHORTCUTS).find(([, list]) => list.some(([, , to]) => isShortcut(to)))?.[0];
   const routeGroup = MODULES.find((m) => (m.path === '/' ? loc.pathname === '/' : loc.pathname === m.path || loc.pathname.startsWith(m.path + '/')))?.group;
   const currentGroup = shortcutGroup || routeGroup;
   const [openGroups, setOpenGroups] = useState(() => {
@@ -121,7 +126,7 @@ function Shell({ user, logout }) {
                       <NavLink key={m.key} to={m.path} end={m.path === '/'} className={({ isActive }) => (isActive && !shortcutGroup ? 'active' : '')}>{m.label}</NavLink>
                     ))}
                     {shortcuts.map(([mod, label, to]) => (
-                      <Link key={to} to={to} className={`shortcut ${loc.pathname + loc.search === to ? 'active' : ''}`}>{label}</Link>
+                      <Link key={to} to={to} className={`shortcut ${isShortcut(to) ? 'active' : ''}`}>{label}</Link>
                     ))}
                   </div>
                 )}
