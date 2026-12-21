@@ -168,10 +168,9 @@ export default function OnboardingTeam({ biz, onOpenTrack, reloadAll }) {
         </div>
         {can(user, 'onboarding', 'cadastrar') && <AddEmployeeButton onClick={add} />}
       </div>
-      <div className="grid g4">
+      <div className="grid g3">
         <Kpi label="Na equipe" value={stats.total} />
         <Kpi label="Em integração" value={stats.integ} tone={stats.integ ? 'warn' : undefined} />
-        <Kpi label="Tarefas em aberto com a equipe" value={stats.openTasks} />
         {isAdmin && <Kpi label="Sem acesso ao sistema" value={stats.noAccess} sub="Abra a pessoa para dar acesso" />}
       </div>
       <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
@@ -189,8 +188,6 @@ export default function OnboardingTeam({ biz, onOpenTrack, reloadAll }) {
               {shown.map((e) => {
                 const acc = accounts.get(e.id);
                 const [, stl, tone] = accessState(acc);
-                const mine = tasks.filter((t) => t.employee_id === e.id);
-                const late = mine.filter((t) => openTask(t) && t.due_date && t.due_date < todayStr()).length;
                 return (
                   <div key={e.id} className={`card stack team-card ${isOwnerEmp(e) ? 'owner' : ''}`} onClick={() => setOpen(e.id)}>
                     <div className="team-head">
@@ -203,10 +200,9 @@ export default function OnboardingTeam({ biz, onOpenTrack, reloadAll }) {
                     <div className="row" style={{ gap: 6 }}>
                       <Badge tone={STATUS_TONE[e.status]}>{optionLabel(EMPLOYEE_STATUS, e.status)}</Badge>
                       {isAdmin && <span className={`badge ${tone}`}>{acc ? stl : 'Sem acesso'}</span>}
-                      {late > 0 && <span className="badge danger">{late} atrasada(s)</span>}
                     </div>
                     <Progress value={stepsPct(e)} />
-                    <div className="small muted">Integração {stepsPct(e)}% · {mine.filter(openTask).length} tarefa(s) em aberto</div>
+                    <div className="small muted">Integração {stepsPct(e)}%</div>
                   </div>
                 );
               })}
