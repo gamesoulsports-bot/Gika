@@ -7,7 +7,7 @@ import { HttpError } from '../errors.js';
 import { notify } from '../notifications.js';
 import { AUTOMATIONS, CRM_BUSINESSES } from '../../shared/crm.js';
 import { assertBiz, crmEvents, createTask, localNow, localToday } from './service.js';
-import { sendAutoText, sendTemplateAuto } from './whatsapp.js';
+import { sendAutoText, sendTemplateAuto, botActive } from './whatsapp.js';
 
 const parseJson = (s, def) => { try { return s ? JSON.parse(s) : def; } catch { return def; } };
 const SYSTEM = { id: null, name: 'Automação do CRM', businesses: null };
@@ -70,7 +70,8 @@ crmEvents.on('lead', (ev) => {
       notify({ userIds: ids, kind: 'crm', title: `Novo lead (${ev.business === 'gika' ? 'Gika' : ev.business === 'gfit' ? 'GFIT' : 'Game Soul'}): ${c?.full_name || ''}`, body: ev.via === 'whatsapp' ? 'Chegou pelo WhatsApp.' : 'Cadastrado no CRM.', link: ev.conversation_id ? `/g3-whatsapp?c=${ev.conversation_id}` : `/g3-contatos?id=${ev.contact_id}`, dedupe: `crm-lead-${ev.business}-${ev.contact_id}` });
     }
     const welcome = getAutomation(ev.business, 'boas_vindas');
-    if (ev.via === 'whatsapp' && ev.conversation_id && welcome.enabled && String(welcome.params.text || '').trim()) {
+    // Com o robô de atendimento ligado no número, ele já cumprimenta o cliente: a boas-vindas não é enviada em dobro.
+    if (ev.via === 'whatsapp' && ev.conversation_id && welcome.enabled && String(welcome.params.text || '').trim() && !botActive(ev.business)) {
       const first = db.prepare('SELECT full_name FROM crm_contacts WHERE id = ?').get(ev.contact_id)?.full_name?.split(' ')[0] || '';
       sendAutoText(ev.business, ev.conversation_id, welcome.params.text.replaceAll('{{nome}}', first)).then((ok) => logRun(ev.business, 'boas_vindas', ok ? 'Boas-vindas enviada a um lead novo' : 'Boas-vindas não enviada (falha no envio)'));
     }

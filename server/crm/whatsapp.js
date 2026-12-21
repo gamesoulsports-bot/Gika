@@ -447,6 +447,7 @@ export async function sendMessage(user, conversationId, { text, template, file }
   try {
     const r = await graph(acc, `${acc.phone_number_id}/messages`, { method: 'POST', json: { messaging_product: 'whatsapp', recipient_type: 'individual', to: v.wa_id, ...payload } });
     const id = recordOut(v, { ...rec, wa_message_id: r?.messages?.[0]?.id ?? null, status: 'enviado', user });
+    if (user?.id) db.prepare('UPDATE crm_wa_conversations SET bot_state = NULL, bot_tries = 0 WHERE id = ?').run(v.id); // atendente assumiu
     if (v.contact_id && !db.prepare("SELECT 1 FROM crm_wa_messages WHERE conversation_id = ? AND direction = 'out' AND id <> ? AND status <> 'erro'").get(v.id, id)) {
       logActivity({ business: v.business, contact_id: v.contact_id, type: 'whatsapp', summary: 'Primeira mensagem enviada pelo WhatsApp', user });
     }
@@ -543,6 +544,7 @@ function messageContent(m) {
 export function processWebhook(payload) {
   let received = 0;
   const pending = [];
+  const botJobs = [];
   for (const entry of payload?.entry || []) {
     for (const ch of entry.changes || []) {
       if (ch.field && ch.field !== 'messages') continue;
@@ -558,7 +560,7 @@ export function processWebhook(payload) {
         const wa = normalizeWa(m.from) || String(m.from || '').replace(/\D/g, '');
         if (!wa) continue;
         const r = db.transaction(() => inbound({ ...acc, business: routeInbound(group, wa) }, wa, names[m.from] || null, m))();
-        if (r) { received++; if (r.newLead) pending.push(r); }
+        if (r) { received++; if (r.newLead) pending.push(r); botJobs.push(r); }
       }
       for (const s of v.statuses || []) {
         const label = { sent: 'enviado', delivered: 'entregue', read: 'lido', failed: 'erro' }[s.status];
@@ -571,6 +573,8 @@ export function processWebhook(payload) {
     }
   }
   for (const r of pending) crmEvents.emit('lead', r);
+  // O robô responde em seguida, em ordem, sem segurar a resposta do webhook para a Meta.
+  if (botJobs.length) botQueue = botQueue.then(async () => { for (const j of botJobs) await runBot(j).catch((e) => console.error('Robô WhatsApp', e)); });
   return received;
 }
 
@@ -602,6 +606,8 @@ function inbound(acc, wa, profileName, m) {
   }
   const linked = hasLink || newLead;
   const conv = upsertConversation(business, wa, { contactId: linked ? contact.id : null, profileName });
+  const idleHours = Number(botConfig(acc.business).idle_hours) || 12;
+  const fresh = !conv.last_message_at || Date.now() - new Date(conv.last_message_at.replace(' ', 'T') + 'Z').getTime() >= idleHours * 3600e3;
   const { body, media } = messageContent(m);
   const at = m.timestamp ? new Date(Number(m.timestamp) * 1000).toISOString().slice(0, 19).replace('T', ' ') : utcNow();
   db.prepare(`INSERT INTO crm_wa_messages (conversation_id, business, direction, type, body, media_id, media_mime, media_name, wa_message_id, status, at)
@@ -614,7 +620,117 @@ function inbound(acc, wa, profileName, m) {
     db.prepare(`UPDATE crm_contacts SET consent_whatsapp = 0, consent_whatsapp_at = datetime('now'), consent_source = 'Pedido do cliente pelo WhatsApp' WHERE id = ?`).run(contact.id);
     if (linked) logActivity({ business, contact_id: contact.id, type: 'consentimento', summary: `Cliente pediu para não receber mais mensagens ("${body}"). Consentimento revogado.` });
   }
-  return { business, contact_id: contact.id, conversation_id: conv.id, newLead, via: 'whatsapp' };
+  return { business, contact_id: contact.id, conversation_id: conv.id, newLead, via: 'whatsapp', fresh, owner: acc.business, text: m.type === 'text' ? body : m.type === 'interactive' || m.type === 'button' ? body : null, optOut: m.type === 'text' && OPT_OUT.test(body || '') };
+}
+
+// ---------- Robô de primeiro atendimento ----------
+// Responde só a quem escreveu (dentro da janela de 24 h aberta pelo cliente), com texto livre: não usa modelo
+// nem faz disparo ativo. Desliga sozinho quando um atendente responde ou quando o cliente escolhe uma opção.
+const BOT = { id: null, name: 'Robô de atendimento', businesses: null };
+let botQueue = Promise.resolve();
+export const _botIdle = () => botQueue;
+
+const BOT_DEFAULTS = {
+  gika: {
+    greeting: 'Olá{{nome}}! Aqui é a equipe da Gika Treinadora. Como podemos te ajudar? Responda com o número da opção:',
+    options: [
+      { key: '1', label: 'Personal presencial', reply: 'Ótimo! Em instantes alguém da equipe vai te chamar para entender seu objetivo e sua rotina.', tag: 'presencial' },
+      { key: '2', label: 'Consultoria online', reply: 'Perfeito! Já vamos te explicar como funciona a consultoria online.', tag: 'online' },
+      { key: '3', label: 'Avaliação física e funcional', reply: 'Certo! Vamos te passar os horários disponíveis para a avaliação.', tag: 'avaliação' },
+      { key: '4', label: 'Já sou aluno(a)', reply: 'Que bom falar com você! Já vamos te responder.', tag: 'aluno' },
+      { key: '5', label: 'Falar com uma pessoa', reply: '', tag: '' },
+    ],
+  },
+  gamesoul: {
+    greeting: 'Olá{{nome}}! Você está falando com a Game Soul Sports e a GFIT Trainer. Responda com o número da opção:',
+    options: [
+      { key: '1', label: 'Produtos Game Soul Sports', reply: 'Show! Já vamos te ajudar com os produtos.', business: 'gamesoul', tag: 'produtos' },
+      { key: '2', label: 'Pedido, troca ou reclamação', reply: 'Certo! Se tiver, mande o número do pedido. Já vamos te atender.', business: 'gamesoul', tag: 'pós-venda' },
+      { key: '3', label: 'App GFIT Trainer para personal trainers', reply: 'Que legal! Já vamos te apresentar o app GFIT Trainer.', business: 'gfit', tag: 'demonstração' },
+      { key: '4', label: 'Suporte do app GFIT', reply: 'Certo! Conte o que está acontecendo que o suporte da GFIT já te responde.', business: 'gfit', tag: 'suporte' },
+      { key: '5', label: 'Falar com uma pessoa', reply: '', tag: '' },
+    ],
+  },
+};
+const botBase = (b) => ({
+  enabled: false, idle_hours: 12,
+  fallback: 'Obrigado! Um atendente vai te responder em breve.',
+  invalid: 'Não entendi. Responda só com o número de uma das opções:',
+  ...(BOT_DEFAULTS[b] || { greeting: 'Olá{{nome}}! Como podemos te ajudar? Responda com o número da opção:', options: [{ key: '1', label: 'Falar com uma pessoa', reply: '', tag: '' }] }),
+});
+export function botConfig(business) {
+  const own = ownerOf(business);
+  return { ...botBase(own), ...parseJson(accountRow(own)?.bot, {}) };
+}
+export function getBot(user, business) {
+  assertBiz(user, business);
+  const own = ownerOf(business);
+  return { business: own, group: groupOf(own), ...botConfig(own) };
+}
+export function saveBot(user, business, body) {
+  assertBiz(user, business);
+  const own = ownerOf(business);
+  assertBiz(user, own);
+  const group = groupOf(own);
+  const txt = (v, max) => String(v ?? '').trim().slice(0, max);
+  const options = (Array.isArray(body.options) ? body.options : []).slice(0, 9).map((o, i) => ({
+    key: String(i + 1), label: txt(o.label, 60), reply: txt(o.reply, 1000), tag: txt(o.tag, 30).toLowerCase(),
+    ...(group.length > 1 ? { business: group.includes(o.business) ? o.business : own } : {}),
+  })).filter((o) => o.label);
+  const cfg = {
+    enabled: !!body.enabled, idle_hours: Math.min(168, Math.max(1, Number(body.idle_hours) || 12)),
+    greeting: txt(body.greeting, 1000), fallback: txt(body.fallback, 1000), invalid: txt(body.invalid, 500), options,
+  };
+  if (cfg.enabled && (!cfg.greeting || !options.length)) throw new HttpError(400, 'Escreva a saudação e pelo menos uma opção antes de ligar o robô.');
+  db.prepare("UPDATE crm_wa_accounts SET bot = ?, updated_at = datetime('now') WHERE business = ?").run(JSON.stringify(cfg), own);
+  audit({ user, entity: 'crm_wa_accounts', action: 'update', summary: `Robô de atendimento do número da ${own} ${cfg.enabled ? 'ligado' : 'desligado'} (${options.length} opção(ões))` });
+  return getBot(user, own);
+}
+export const botActive = (business) => { const a = numberOf(business); return !!(a?.enabled && a.status === 'conectado' && botConfig(business).enabled); };
+
+const menuText = (cfg, head) => `${head}\n\n${cfg.options.map((o) => `${o.key} - ${o.label}`).join('\n')}`;
+function pickOption(cfg, text) {
+  const t = String(text || '').trim().toLowerCase().replace(/[.)!-]+$/, '').trim();
+  if (!t) return null;
+  return cfg.options.find((o) => o.key === t || t === `opção ${o.key}` || t === `opcao ${o.key}` || o.label.toLowerCase() === t) || null;
+}
+
+async function runBot(j) {
+  if (j.optOut || !botActive(j.owner)) return;
+  const cfg = botConfig(j.owner);
+  const conv = db.prepare('SELECT * FROM crm_wa_conversations WHERE id = ?').get(j.conversation_id);
+  if (!conv) return;
+  const say = (text) => sendMessage(BOT, conv.id, { text });
+  if (j.fresh) {
+    const name = db.prepare('SELECT full_name FROM crm_contacts WHERE id = ?').get(conv.contact_id)?.full_name?.split(' ')[0];
+    db.prepare("UPDATE crm_wa_conversations SET bot_state = 'menu', bot_tries = 0 WHERE id = ?").run(conv.id);
+    await say(menuText(cfg, cfg.greeting.replaceAll('{{nome}}', name ? `, ${name}` : '')));
+    return;
+  }
+  if (conv.bot_state !== 'menu') return;
+  const opt = pickOption(cfg, j.text);
+  if (!opt) {
+    if (conv.bot_tries + 1 < 2) {
+      db.prepare('UPDATE crm_wa_conversations SET bot_tries = bot_tries + 1 WHERE id = ?').run(conv.id);
+      await say(menuText(cfg, cfg.invalid || 'Responda com o número da opção:'));
+    } else {
+      db.prepare('UPDATE crm_wa_conversations SET bot_state = NULL, bot_tries = 0 WHERE id = ?').run(conv.id);
+      if (cfg.fallback) await say(cfg.fallback);
+    }
+    return;
+  }
+  db.prepare('UPDATE crm_wa_conversations SET bot_state = NULL, bot_tries = 0 WHERE id = ?').run(conv.id);
+  let v = conv;
+  if (opt.business && opt.business !== conv.business && groupOf(ownerOf(conv.business)).includes(opt.business)) {
+    try { moveConversation(BOT, conv, opt.business); v = db.prepare('SELECT * FROM crm_wa_conversations WHERE id = ?').get(conv.id); } catch (e) { console.error('Robô: transferência', e.message); }
+  }
+  if (opt.tag) {
+    const tags = [...new Set([...parseJson(v.tags, []), opt.tag])].slice(0, 15);
+    db.prepare('UPDATE crm_wa_conversations SET tags = ? WHERE id = ?').run(JSON.stringify(tags), v.id);
+  }
+  if (v.contact_id) logActivity({ business: v.business, contact_id: v.contact_id, type: 'whatsapp', summary: `Robô de atendimento: cliente escolheu "${opt.label}"` });
+  const reply = opt.reply || cfg.fallback;
+  if (reply) await say(reply);
 }
 
 export const unreadByBusiness = (user) => {

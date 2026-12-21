@@ -273,4 +273,9 @@ function seedCrm() {
     db.exec('ALTER TABLE crm_wa_accounts ADD COLUMN shares_with TEXT');
     db.prepare("UPDATE crm_wa_accounts SET shares_with = 'gamesoul' WHERE business = 'gfit' AND phone_number_id IS NULL AND token_enc IS NULL").run();
   }
+  // Robô de primeiro atendimento (menu de opções) por conector; estado do robô em cada conversa.
+  if (!wcols.has('bot')) db.exec('ALTER TABLE crm_wa_accounts ADD COLUMN bot TEXT');
+  const vcols = new Set(db.prepare('PRAGMA table_info(crm_wa_conversations)').all().map((c) => c.name));
+  if (!vcols.has('bot_state')) db.exec('ALTER TABLE crm_wa_conversations ADD COLUMN bot_state TEXT');
+  if (!vcols.has('bot_tries')) db.exec('ALTER TABLE crm_wa_conversations ADD COLUMN bot_tries INTEGER NOT NULL DEFAULT 0');
 }

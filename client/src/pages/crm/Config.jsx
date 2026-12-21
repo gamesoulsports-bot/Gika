@@ -154,7 +154,68 @@ function WaCard({ a, n, all, onChange }) {
             </div>
           </>
         ) : <div className="small muted">Somente o administrador geral altera credenciais da Meta.</div>}
+        {!a.shares_with && <WaBot business={a.business} connected={a.status === 'conectado'} />}
       </div>
+    </div>
+  );
+}
+
+/** Robô de primeiro atendimento do número: saudação + menu numerado; cada opção pode levar a conversa para uma empresa. */
+function WaBot({ business, connected }) {
+  const meta = useMeta();
+  const { user } = useAuth();
+  const isAdmin = user?.role === 'admin';
+  const st = useLoad(() => api(`/crm/whatsapp/bot/${business}`), [business]);
+  const [f, setF] = useState(null);
+  const [open, setOpen] = useState(false);
+  const s = useSubmit();
+  useEffect(() => { if (st.data) setF(st.data); }, [st.data]);
+  if (!f) return null;
+  const shared = (f.group || []).length > 1;
+  const setOpt = (i, k, v) => setF({ ...f, options: f.options.map((o, j) => (j === i ? { ...o, [k]: v } : o)) });
+  const save = async (enabled = f.enabled) => { await s.run(() => api(`/crm/whatsapp/bot/${business}`, { method: 'PUT', body: { ...f, enabled } }), enabled ? 'Robô ligado.' : 'Robô salvo.').catch(() => {}); st.reload(); };
+  const preview = `${(f.greeting || '').replaceAll('{{nome}}', ', Ana')}\n\n${f.options.filter((o) => o.label).map((o, i) => `${i + 1} - ${o.label}`).join('\n')}`;
+  return (
+    <div className="card stack" style={{ padding: 12, background: 'var(--bg)' }}>
+      <div className="row" style={{ justifyContent: 'space-between', alignItems: 'center' }}>
+        <div className="small"><strong>Robô de primeiro atendimento</strong> · {st.data?.enabled ? <span style={{ color: 'var(--ok, #15803d)' }}>ligado</span> : 'desligado'}{st.data?.enabled && !connected ? ' (começa a responder quando o número estiver conectado)' : ''}</div>
+        <button className="btn sm" onClick={() => setOpen(!open)}>{open ? 'Fechar' : isAdmin ? 'Configurar robô' : 'Ver robô'}</button>
+      </div>
+      {open && (
+        <>
+          <div className="small muted">Quando alguém escreve pela primeira vez (ou depois de {f.idle_hours} h sem conversa), o robô responde com a saudação e o menu. A escolha do cliente marca uma etiqueta{shared ? ', leva a conversa para a empresa certa' : ''} e envia a resposta da opção. Depois disso, ou assim que um atendente responder, o robô para naquela conversa. Ele só responde a quem escreveu, dentro da janela de 24 h aberta pelo cliente, como a Meta permite.</div>
+          <Field label="Saudação ({{nome}} = primeiro nome do cliente)"><textarea rows={2} value={f.greeting} disabled={!isAdmin} onChange={(e) => setF({ ...f, greeting: e.target.value })} /></Field>
+          <div className="table-wrap"><table className="table">
+            <thead><tr><th>Nº</th><th>Opção do menu</th><th>Resposta do robô</th>{shared && <th>Empresa</th>}<th>Etiqueta</th><th /></tr></thead>
+            <tbody>
+              {f.options.map((o, i) => (
+                <tr key={i}>
+                  <td>{i + 1}</td>
+                  <td><input value={o.label} disabled={!isAdmin} onChange={(e) => setOpt(i, 'label', e.target.value)} /></td>
+                  <td><input value={o.reply} disabled={!isAdmin} onChange={(e) => setOpt(i, 'reply', e.target.value)} placeholder="Em branco: usa a mensagem final" /></td>
+                  {shared && <td><select value={o.business || f.business} disabled={!isAdmin} onChange={(e) => setOpt(i, 'business', e.target.value)}>{f.group.map((b) => <option key={b} value={b}>{coOf(meta, b).name}</option>)}</select></td>}
+                  <td><input value={o.tag} disabled={!isAdmin} onChange={(e) => setOpt(i, 'tag', e.target.value)} style={{ width: 120 }} /></td>
+                  <td>{isAdmin && <button className="btn ghost sm danger" onClick={() => setF({ ...f, options: f.options.filter((_, j) => j !== i) })}>Remover</button>}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table></div>
+          {isAdmin && f.options.length < 9 && <div><button className="btn sm" onClick={() => setF({ ...f, options: [...f.options, { label: '', reply: '', tag: '', business: f.business }] })}>+ Opção</button></div>}
+          <div className="form-grid">
+            <Field label="Mensagem final (quando a opção não tem resposta própria, ou depois de 2 respostas que o robô não entendeu)"><textarea rows={2} value={f.fallback} disabled={!isAdmin} onChange={(e) => setF({ ...f, fallback: e.target.value })} /></Field>
+            <Field label="Quando não entender a resposta (o menu é repetido em seguida)"><textarea rows={2} value={f.invalid} disabled={!isAdmin} onChange={(e) => setF({ ...f, invalid: e.target.value })} /></Field>
+            <Field label="Recomeçar o menu depois de quantas horas sem conversa"><input type="number" min="1" max="168" value={f.idle_hours} disabled={!isAdmin} onChange={(e) => setF({ ...f, idle_hours: e.target.value })} /></Field>
+          </div>
+          <div className="small"><strong>Prévia da primeira mensagem</strong></div>
+          <pre className="small" style={{ whiteSpace: 'pre-wrap', margin: 0, padding: 10, background: 'var(--card, #fff)', borderRadius: 8, border: '1px solid var(--line, #e5e7eb)' }}>{preview}</pre>
+          {isAdmin && (
+            <div className="row">
+              <button className="btn" disabled={s.busy} onClick={() => save()}>Salvar</button>
+              {st.data?.enabled ? <button className="btn danger" disabled={s.busy} onClick={() => save(false)}>Desligar robô</button> : <button className="btn primary" disabled={s.busy} onClick={() => save(true)}>Salvar e ligar robô</button>}
+            </div>
+          )}
+        </>
+      )}
     </div>
   );
 }

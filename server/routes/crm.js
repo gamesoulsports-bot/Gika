@@ -118,6 +118,8 @@ r.post('/whatsapp/accounts/:business/validate', requireRole('admin'), async (req
 r.post('/whatsapp/accounts/:business/subscribe', requireRole('admin'), async (req, res) => res.json(pub(req, await W.subscribeWebhooks(req.user, req.params.business))));
 r.post('/whatsapp/accounts/:business/disconnect', requireRole('admin'), (req, res) => res.json(pub(req, W.disconnect(req.user, req.params.business, { wipe: !!req.body?.wipe }))));
 r.post('/whatsapp/accounts/gika/import-legacy', requireRole('admin'), (req, res) => res.json(pub(req, W.importLegacy(req.user))));
+r.get('/whatsapp/bot/:business', mod('crm_config', 'ver'), (req, res) => res.json(W.getBot(req.user, req.params.business)));
+r.put('/whatsapp/bot/:business', requireRole('admin'), (req, res) => res.json(W.saveBot(req.user, req.params.business, req.body || {})));
 r.post('/whatsapp/templates/:business/sync', mod('crm_config', 'editar'), async (req, res) => res.json(await W.syncTemplates(req.user, req.params.business)));
 r.post('/whatsapp/quick-replies/:business', mod('crm_config', 'editar'), (req, res) => res.status(201).json(W.saveQuickReply(req.user, req.params.business, req.body || {})));
 r.put('/whatsapp/quick-replies/:business/:id', mod('crm_config', 'editar'), (req, res) => res.json(W.saveQuickReply(req.user, req.params.business, req.body || {}, id(req))));

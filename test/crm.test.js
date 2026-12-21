@@ -49,6 +49,7 @@ const sales = client();
 
 // "fetch" de teste para a Graph API: registra as chamadas e responde como a Meta responderia.
 const calls = [];
+let outN = 0;
 let metaReply = null;
 wa._setFetch(async (url, opts = {}) => {
   calls.push({ url: String(url), opts });
@@ -57,7 +58,7 @@ wa._setFetch(async (url, opts = {}) => {
   const json = (status, body) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
   if (/\/\d+\?fields=display_phone_number/.test(url)) return json(200, { display_phone_number: '+55 11 90000-0000', verified_name: 'GFIT Trainer', quality_rating: 'GREEN', id: '1112223334' });
   if (/\/phone_numbers/.test(url)) return json(200, { data: [{ id: '1112223334' }] });
-  if (/\/messages$/.test(url)) return json(200, { messages: [{ id: `wamid.OUT${calls.length}` }] });
+  if (/\/messages$/.test(url)) return json(200, { messages: [{ id: `wamid.OUT${++outN}` }] });
   if (/message_templates/.test(url)) return json(200, { data: [{ name: 'retomada', language: 'pt_BR', status: 'APPROVED', category: 'MARKETING', components: [{ type: 'BODY', text: 'Olá {{1}}, podemos retomar?' }] }, { name: 'promo', language: 'pt_BR', status: 'PENDING', components: [] }] });
   if (/subscribed_apps/.test(url)) return json(200, { success: true });
   return json(404, { error: { message: 'não esperado', code: 100 } });
@@ -402,4 +403,54 @@ test('WhatsApp: número compartilhado (Game Soul + GFIT) — roteamento, transfe
     await webhook(inboundPayload('7770001112', gfitOnly.whatsapp, 'oi de novo', 'wamid.SH3'), SECRET);
     assert.equal(db.prepare('SELECT business FROM crm_wa_conversations WHERE wa_id = ?').get(gfitOnly.whatsapp).business, 'gfit');
   }
+});
+
+test('WhatsApp: robô de primeiro atendimento — menu, escolha encaminha para a empresa certa, atendente assume', async () => {
+  const sent = () => calls.filter((c) => c.url.includes('/7770001112/messages')).map((c) => JSON.parse(c.opts.body).text?.body || '');
+  const bot = (await admin('GET', '/crm/whatsapp/bot/gfit')).body;
+  assert.equal(bot.business, 'gamesoul', 'GFIT e Game Soul usam o mesmo robô (mesmo número)');
+  assert.equal(bot.enabled, false, 'desligado por padrão');
+  assert.equal((await sales('PUT', '/crm/whatsapp/bot/gamesoul', { ...bot, enabled: true })).status, 403);
+  assert.equal((await admin('PUT', '/crm/whatsapp/bot/gamesoul', { ...bot, enabled: true, greeting: '' })).status, 400);
+  assert.equal((await admin('PUT', '/crm/whatsapp/bot/gamesoul', { ...bot, enabled: true })).body.enabled, true);
+
+  calls.length = 0;
+  await webhook(inboundPayload('7770001112', '5511933332222', 'Boa tarde', 'wamid.BOT1', 'Lucas Treinador'), SECRET);
+  await wa._botIdle();
+  assert.match(sent()[0], /^Olá, Lucas!/);
+  assert.match(sent()[0], /3 - App GFIT Trainer/);
+  const conv = db.prepare("SELECT * FROM crm_wa_conversations WHERE wa_id = '5511933332222'").get();
+  assert.equal(conv.business, 'gamesoul');
+  assert.equal(conv.bot_state, 'menu');
+  // Resposta inválida: repete o menu; a escolha "3" leva a conversa (e o lead) para a GFIT.
+  await webhook(inboundPayload('7770001112', '5511933332222', 'quanto custa?', 'wamid.BOT2'), SECRET);
+  await wa._botIdle();
+  assert.match(sent().at(-1), /^Não entendi/);
+  await webhook(inboundPayload('7770001112', '5511933332222', '3', 'wamid.BOT3'), SECRET);
+  await wa._botIdle();
+  const after = db.prepare('SELECT * FROM crm_wa_conversations WHERE id = ?').get(conv.id);
+  assert.equal(after.business, 'gfit');
+  assert.equal(after.bot_state, null);
+  assert.ok(JSON.parse(after.tags).includes('demonstração'));
+  assert.match(sent().at(-1), /app GFIT Trainer/);
+  assert.ok(db.prepare("SELECT 1 FROM crm_activities WHERE contact_id = ? AND business = 'gfit' AND summary LIKE 'Robô de atendimento%'").get(after.contact_id));
+  // Depois da escolha, o robô fica quieto: a conversa é da equipe.
+  const n = sent().length;
+  await webhook(inboundPayload('7770001112', '5511933332222', 'ok, aguardo', 'wamid.BOT4'), SECRET);
+  await wa._botIdle();
+  assert.equal(sent().length, n);
+  // Duas respostas inválidas seguidas: o robô avisa que um atendente vai responder e para.
+  await webhook(inboundPayload('7770001112', '5511922221111', 'oi', 'wamid.BOT5', 'Ana'), SECRET);
+  await webhook(inboundPayload('7770001112', '5511922221111', 'hm', 'wamid.BOT6'), SECRET);
+  await webhook(inboundPayload('7770001112', '5511922221111', 'não sei', 'wamid.BOT7'), SECRET);
+  await wa._botIdle();
+  assert.match(sent().at(-1), /Um atendente vai te responder/);
+  assert.equal(db.prepare("SELECT bot_state FROM crm_wa_conversations WHERE wa_id = '5511922221111'").get().bot_state, null);
+  // Atendente respondendo durante o menu desliga o robô naquela conversa.
+  await webhook(inboundPayload('7770001112', '5511911110000', 'olá', 'wamid.BOT8', 'Bia'), SECRET);
+  await wa._botIdle();
+  const c3 = db.prepare("SELECT id FROM crm_wa_conversations WHERE wa_id = '5511911110000'").get();
+  await admin('POST', `/crm/whatsapp/conversations/${c3.id}/send`, { text: 'Oi Bia, aqui é a Gi!' });
+  assert.equal(db.prepare('SELECT bot_state FROM crm_wa_conversations WHERE id = ?').get(c3.id).bot_state, null);
+  await admin('PUT', '/crm/whatsapp/bot/gamesoul', { ...bot, enabled: false });
 });
