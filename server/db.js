@@ -1,4 +1,4 @@
-import Database from 'better-sqlite3';
+import Database from './sqlite.js';
 import fs from 'node:fs';
 import crypto from 'node:crypto';
 import path from 'node:path';

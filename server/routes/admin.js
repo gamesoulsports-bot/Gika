@@ -2,7 +2,7 @@ import express from 'express';
 import fs from 'node:fs';
 import path from 'node:path';
 import multer from 'multer';
-import Database from 'better-sqlite3';
+import Database from '../sqlite.js';
 import { db, audit, getSettings, setSetting, DEFAULT_SETTINGS, backupNow, BACKUP_DIR, DB_PATH, openDb, closeDb, isEncryptedBackup, decryptBackup } from '../db.js';
 import { HttpError } from '../crud.js';
 import { requireRole, publicUser, revokeUserSessions, logSecurity } from '../auth.js';
