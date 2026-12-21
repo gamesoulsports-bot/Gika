@@ -266,4 +266,11 @@ function seedCrm() {
     for (const a of AUTOMATIONS) insAuto.run(b, a.kind, JSON.stringify(Object.fromEntries(a.params.map((p) => [p.name, p.def]))));
     insWa.run(b);
   }
+  // Um número pode atender mais de uma empresa (shares_with = empresa dona do número).
+  // Padrão do grupo: número 1 só da Gika; número 2 da Game Soul, compartilhado com a GFIT.
+  const wcols = new Set(db.prepare('PRAGMA table_info(crm_wa_accounts)').all().map((c) => c.name));
+  if (!wcols.has('shares_with')) {
+    db.exec('ALTER TABLE crm_wa_accounts ADD COLUMN shares_with TEXT');
+    db.prepare("UPDATE crm_wa_accounts SET shares_with = 'gamesoul' WHERE business = 'gfit' AND phone_number_id IS NULL AND token_enc IS NULL").run();
+  }
 }

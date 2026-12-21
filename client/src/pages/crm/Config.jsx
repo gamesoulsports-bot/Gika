@@ -78,10 +78,14 @@ function WhatsAppAccounts() {
   return (
     <div className="stack" style={{ gap: 18 }}>
       <div className="alert">
-        Integração pela <strong>API oficial do WhatsApp Business Platform (Meta Cloud API)</strong>. Cada empresa tem o próprio número e pode ser conectada ou desconectada separadamente.
+        Integração pela <strong>API oficial do WhatsApp Business Platform (Meta Cloud API)</strong>. Cada conector é um número de WhatsApp e pode ser conectado ou desconectado separadamente.
+        Um número pode atender mais de uma empresa: as conversas de cliente novo entram na primeira empresa do conector, e quem atende transfere para a outra com um clique na central de WhatsApp.
         O status “Conectado e validado” só aparece depois que o sistema consulta a Meta com as credenciais informadas e recebe resposta válida. Tokens e chaves ficam criptografados no servidor e nunca voltam para o navegador.
       </div>
-      {st.data.map((a) => <WaCard key={a.business} a={a} onChange={() => { st.reload(); meta.reload(); }} />)}
+      {(() => {
+        const list = st.data.filter((a) => !a.shares_with || !st.data.some((o) => o.business === a.shares_with));
+        return list.map((a, i) => <WaCard key={a.business} n={i + 1} a={a} all={st.data} onChange={() => { st.reload(); meta.reload(); }} />);
+      })()}
       <div className="card">
         <h2>Passo a passo na Meta (para cada número)</h2>
         <ol className="steps">
@@ -100,7 +104,7 @@ function WhatsAppAccounts() {
   );
 }
 
-function WaCard({ a, onChange }) {
+function WaCard({ a, n, all, onChange }) {
   const meta = useMeta();
   const { user } = useAuth();
   const toast = useToast();
@@ -114,16 +118,18 @@ function WaCard({ a, onChange }) {
   return (
     <div className="wa-card" style={themeStyle(c.colors)}>
       <header>
-        <strong>WhatsApp {c.name}</strong>
+        <strong>Conector {n} · WhatsApp {[a.business, ...(a.shared_by || [])].map((b) => coOf(meta, b).name).join(' + ')}</strong>
         <span className={`st ${a.status}`}>{WA_STATUS[a.status] || a.status}</span>
       </header>
       <div className="body">
         <div className="small">
           {a.status === 'conectado' ? <>Número <strong>{a.display_phone}</strong>{a.verified_name ? ` · nome verificado: ${a.verified_name}` : ''}{a.quality_rating ? ` · qualidade: ${a.quality_rating}` : ''} · validado em {dt(a.last_validated_at)}</> : a.business === 'gika' ? 'Número já existente da Gika: informe as credenciais da Meta para conectar.' : 'Novo número exclusivo: será conectado assim que for registrado na Meta e as credenciais forem informadas.'}
         </div>
+        {a.shares_with && <div className="small">Esta empresa usa o número da <strong>{coOf(meta, a.shares_with).name}</strong>. A configuração é feita no conector da {coOf(meta, a.shares_with).name}.</div>}
+        {isAdmin && !a.shares_with && <WaSharing a={a} all={all} onChange={onChange} />}
         {a.last_error && <div className="alert danger">Último erro: {a.last_error}</div>}
         <div className="small muted">Último webhook recebido: {dt(a.last_webhook_at)} · webhooks assinados: {a.webhook_subscribed_at ? dt(a.webhook_subscribed_at) : 'não'} · modelos sincronizados: {a.templates}</div>
-        {isAdmin ? (
+        {a.shares_with ? null : isAdmin ? (
           <>
             <div className="form-grid">
               <Field label="Phone Number ID *" error={s.errors.phone_number_id}><input value={f.phone_number_id} onChange={(e) => setF({ ...f, phone_number_id: e.target.value.trim() })} inputMode="numeric" /></Field>
@@ -137,18 +143,37 @@ function WaCard({ a, onChange }) {
               <button className="btn primary" disabled={s.busy} onClick={() => act('', f, 'Configuração salva. Agora valide a conexão.')}>Salvar</button>
               <button className="btn" disabled={s.busy || !a.has_token || !a.phone_number_id} onClick={() => act('/validate', {}, 'Conexão validada com a Meta.')}>Validar conexão</button>
               <button className="btn" disabled={s.busy || a.status !== 'conectado' || !a.waba_id} onClick={() => act('/subscribe', {}, 'App assinado para receber webhooks desta WABA.')}>Assinar webhooks</button>
-              {a.business === 'gika' && <button className="btn ghost" disabled={s.busy} onClick={() => act('/import-legacy', {}, 'Credenciais copiadas de Comunicação › Integrações. Valide a conexão.')}>Usar credenciais de Comunicação › Integrações</button>}
+              {a.business === 'gika' && user?.app_mode !== 'crm' && <button className="btn ghost" disabled={s.busy} onClick={() => act('/import-legacy', {}, 'Credenciais copiadas de Comunicação › Integrações. Valide a conexão.')}>Usar credenciais de Comunicação › Integrações</button>}
               {a.status !== 'nao_configurado' && <button className="btn danger" disabled={s.busy} onClick={() => { const wipe = confirm('Desconectar este número. Deseja também APAGAR as credenciais salvas? (OK = apagar, Cancelar = só desconectar)'); act('/disconnect', { wipe }, 'Número desconectado.'); }}>Desconectar</button>}
             </div>
             <div className="card stack" style={{ padding: 12, background: 'var(--bg)' }}>
               <div className="small"><strong>Webhook (configure no app da Meta)</strong></div>
               <div className="copy"><input readOnly value={a.webhook_url || ''} /><button className="btn sm" onClick={() => copy(a.webhook_url)}>Copiar URL</button></div>
               <div className="copy"><input readOnly value={a.verify_token || ''} /><button className="btn sm" onClick={() => copy(a.verify_token)}>Copiar token de verificação</button></div>
-              <div className="small muted">A mesma URL atende os três números: o sistema identifica a empresa pelo Phone Number ID de cada mensagem e confere a assinatura com o App Secret. Mensagens de números não conectados são ignoradas.</div>
+              <div className="small muted">A mesma URL atende todos os conectores: o sistema identifica a empresa pelo Phone Number ID de cada mensagem e confere a assinatura com o App Secret. Mensagens de números não conectados são ignoradas.</div>
             </div>
           </>
         ) : <div className="small muted">Somente o administrador geral altera credenciais da Meta.</div>}
       </div>
+    </div>
+  );
+}
+
+/** Empresas atendidas pelo número: separar uma delas ou incluir outra que ainda não tem número. */
+function WaSharing({ a, all, onChange }) {
+  const meta = useMeta();
+  const s = useSubmit();
+  const share = async (biz, owner, msg) => { await s.run(() => api(`/crm/whatsapp/accounts/${biz}`, { method: 'PUT', body: { shares_with: owner } }), msg).catch(() => {}); onChange(); };
+  const addable = all.filter((o) => o.business !== a.business && !o.shares_with && !(o.shared_by || []).length && o.status === 'nao_configurado' && !o.phone_number_id);
+  return (
+    <div className="row small" style={{ gap: 8, alignItems: 'center' }}>
+      <span>Empresas neste número: <strong>{[a.business, ...(a.shared_by || [])].map((b) => coOf(meta, b).name).join(', ')}</strong></span>
+      {(a.shared_by || []).map((b) => (
+        <button key={b} className="btn ghost sm" disabled={s.busy} onClick={() => confirm(`A ${coOf(meta, b).name} passa a precisar de um número próprio. Continuar?`) && share(b, '', `${coOf(meta, b).name} separada: configure o número próprio dela.`)}>Separar {coOf(meta, b).name}</button>
+      ))}
+      {addable.map((o) => (
+        <button key={o.business} className="btn ghost sm" disabled={s.busy} onClick={() => share(o.business, a.business, `${coOf(meta, o.business).name} passa a usar este número.`)}>+ Usar também para {coOf(meta, o.business).name}</button>
+      ))}
     </div>
   );
 }

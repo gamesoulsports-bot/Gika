@@ -135,6 +135,9 @@ function Thread({ id, onBack, onChanged }) {
           </div>
           <div className="row">
             {canEdit && <select value={v.status} onChange={(e) => update({ status: e.target.value })}>{CONVERSATION_STATUS.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>}
+            {canEdit && (v.move_to || []).map((b) => (
+              <button key={b} className="btn sm" title="Este número atende mais de uma empresa" onClick={() => confirm(`Transferir esta conversa para ${coOf(meta, b).name}? O contato passa a ser lead de ${coOf(meta, b).name}.`) && update({ business: b })}>Transferir para {coOf(meta, b).short || coOf(meta, b).name}</button>
+            ))}
           </div>
         </header>
         <div className="msgs" ref={msgs}>

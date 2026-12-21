@@ -84,6 +84,11 @@ test('estrutura: três empresas, funis padrão e WhatsApp não configurado (sem 
   }
   assert.equal(db.prepare('SELECT COUNT(*) n FROM crm_contacts').get().n, 0);
   assert.equal(db.prepare('SELECT COUNT(*) n FROM crm_deals').get().n, 0);
+  // Dois conectores por padrão: número 1 da Gika; número 2 da Game Soul, também usado pela GFIT.
+  const acc = (await admin('GET', '/crm/whatsapp/accounts')).body;
+  assert.equal(acc.find((x) => x.business === 'gfit').shares_with, 'gamesoul');
+  assert.deepEqual(acc.find((x) => x.business === 'gamesoul').shared_by, ['gfit']);
+  assert.equal(acc.find((x) => x.business === 'gika').shares_with, null);
 });
 
 let mariaId;
@@ -185,6 +190,8 @@ test('tarefas: atrasada calculada, conclusão registrada no histórico', async (
 
 const SECRET = 'segredo-do-app-gfit';
 test('WhatsApp: configuração protegida, validação real na Meta e status conectado', async () => {
+  assert.equal((await admin('PUT', '/crm/whatsapp/accounts/gfit', { phone_number_id: '1112223334' })).status, 400, 'GFIT usa o número da Game Soul');
+  assert.equal((await admin('PUT', '/crm/whatsapp/accounts/gfit', { shares_with: '' })).body.shares_with, null, 'separa a GFIT para ter número próprio');
   const s = (await admin('PUT', '/crm/whatsapp/accounts/gfit', { phone_number_id: '1112223334', waba_id: '9998887776', token: 'EAAG-token-de-teste', app_secret: SECRET })).body;
   assert.equal(s.status, 'pendente_validacao');
   assert.equal(s.has_token, true);
@@ -352,4 +359,47 @@ test('importação dos dados existentes (leads e assinantes) sem duplicar', asyn
   assert.equal(g.status, 'ganha');
   assert.equal(g.value, 99);
   assert.equal((await sales('POST', '/crm/import', {})).status, 403);
+});
+
+test('WhatsApp: número compartilhado (Game Soul + GFIT) — roteamento, transferência e envio pelo número da dona', async () => {
+  // A GFIT volta a usar o número da Game Soul (antes, apaga as credenciais do número próprio).
+  assert.equal((await admin('PUT', '/crm/whatsapp/accounts/gfit', { shares_with: 'gamesoul' })).status, 400, 'com número próprio configurado não compartilha');
+  await admin('POST', '/crm/whatsapp/accounts/gfit/disconnect', { wipe: true });
+  assert.equal((await admin('PUT', '/crm/whatsapp/accounts/gfit', { shares_with: 'gamesoul' })).body.shares_with, 'gamesoul');
+  assert.equal((await admin('PUT', '/crm/whatsapp/accounts/gamesoul', { shares_with: 'gfit' })).status, 400, 'a dona não pode compartilhar o número de outra');
+  await admin('PUT', '/crm/whatsapp/accounts/gamesoul', { phone_number_id: '7770001112', token: 'EAAG-gs', app_secret: SECRET });
+  // Validar pela GFIT valida o número da Game Soul.
+  assert.equal((await admin('POST', '/crm/whatsapp/accounts/gfit/validate')).body.status, 'conectado');
+  const acc = (await admin('GET', '/crm/whatsapp/accounts')).body;
+  assert.equal(acc.find((x) => x.business === 'gfit').status, 'conectado');
+  assert.equal(acc.find((x) => x.business === 'gfit').phone_number_id, '7770001112');
+
+  // Cliente novo no número 2 entra na Game Soul (dona do número).
+  assert.equal(await webhook(inboundPayload('7770001112', '5511955554444', 'Quero testar o app de treino', 'wamid.SH1', 'Rafa Personal'), SECRET), 200);
+  const conv = db.prepare("SELECT * FROM crm_wa_conversations WHERE wa_id = '5511955554444'").get();
+  assert.equal(conv.business, 'gamesoul');
+  const detail = (await admin('GET', `/crm/whatsapp/conversations/${conv.id}`)).body;
+  assert.deepEqual(detail.move_to, ['gfit']);
+  // Quem atende transfere para a GFIT: conversa, mensagens e lead vão junto; o lead automático sai da Game Soul.
+  const moved = (await admin('PUT', `/crm/whatsapp/conversations/${conv.id}`, { business: 'gfit' })).body;
+  assert.equal(moved.business, 'gfit');
+  assert.equal(db.prepare('SELECT business FROM crm_wa_messages WHERE conversation_id = ?').get(conv.id).business, 'gfit');
+  assert.ok(db.prepare("SELECT 1 FROM crm_contact_links WHERE contact_id = ? AND business = 'gfit'").get(conv.contact_id));
+  assert.equal(db.prepare("SELECT COUNT(*) n FROM crm_contact_links WHERE contact_id = ? AND business = 'gamesoul'").get(conv.contact_id).n, 0);
+  assert.equal((await admin('PUT', `/crm/whatsapp/conversations/${conv.id}`, { business: 'gika' })).status, 400, 'Gika usa outro número');
+  // As próximas mensagens desse cliente já caem na GFIT.
+  await webhook(inboundPayload('7770001112', '5511955554444', 'Qual o valor do plano?', 'wamid.SH2', 'Rafa Personal'), SECRET);
+  assert.equal(db.prepare("SELECT COUNT(*) n FROM crm_wa_messages WHERE conversation_id = ? AND direction = 'in'").get(conv.id).n, 2);
+  assert.equal(db.prepare("SELECT COUNT(*) n FROM crm_wa_conversations WHERE wa_id = '5511955554444'").get().n, 1);
+  // A resposta da GFIT sai pelo número 2 (Phone Number ID da Game Soul).
+  calls.length = 0;
+  assert.equal((await admin('POST', `/crm/whatsapp/conversations/${conv.id}/send`, { text: 'O plano mensal é R$ 49.' })).status, 200);
+  assert.ok(calls.some((c) => c.url.includes('/7770001112/messages')));
+  // Cliente que já é da GFIT e escreve pela primeira vez no número 2 vai direto para a GFIT.
+  const gfitOnly = db.prepare("SELECT c.whatsapp FROM crm_contacts c JOIN crm_contact_links l ON l.contact_id = c.id WHERE l.business = 'gfit' AND c.whatsapp IS NOT NULL AND c.whatsapp <> '5511955554444' AND NOT EXISTS (SELECT 1 FROM crm_contact_links x WHERE x.contact_id = c.id AND x.business = 'gamesoul') LIMIT 1").get();
+  if (gfitOnly) {
+    db.prepare('DELETE FROM crm_wa_conversations WHERE wa_id = ?').run(gfitOnly.whatsapp);
+    await webhook(inboundPayload('7770001112', gfitOnly.whatsapp, 'oi de novo', 'wamid.SH3'), SECRET);
+    assert.equal(db.prepare('SELECT business FROM crm_wa_conversations WHERE wa_id = ?').get(gfitOnly.whatsapp).business, 'gfit');
+  }
 });

@@ -1,4 +1,5 @@
-// CRM Grupo G3 — WhatsApp Business Platform (API oficial da Meta, Cloud API), um número por empresa.
+// CRM Grupo G3 — WhatsApp Business Platform (API oficial da Meta, Cloud API).
+// Cada número (conector) é de uma empresa; outra empresa pode usar o mesmo número (shares_with).
 //
 // Nada aqui é simulado: o status "conectado" só aparece depois que a própria Meta responde à validação
 // com o Phone Number ID e o Access Token informados. Mensagens só entram no sistema pelo webhook
@@ -30,10 +31,19 @@ const safeDecrypt = (v) => { try { return v ? decrypt(v) : null; } catch { retur
 
 // ---------- Configuração das contas ----------
 const accountRow = (b) => db.prepare('SELECT * FROM crm_wa_accounts WHERE business = ?').get(b);
+/** Empresa dona do número que esta empresa usa (ela mesma, se tiver número próprio). */
+export const ownerOf = (b) => accountRow(b)?.shares_with || b;
+/** Dados do número usado pela empresa: o próprio ou o da empresa com quem ela compartilha. */
+const numberOf = (b) => accountRow(ownerOf(b));
+/** Empresas atendidas por um número (dona primeiro). */
+const groupOf = (owner) => [owner, ...db.prepare('SELECT business FROM crm_wa_accounts WHERE shares_with = ? ORDER BY business').all(owner).map((r) => r.business)];
 
-export function publicAccount(row, { admin = false, webhookUrl = null } = {}) {
+export function publicAccount(own, { admin = false, webhookUrl = null } = {}) {
+  const row = own.shares_with ? { ...accountRow(own.shares_with), business: own.business } : own;
   return {
     business: row.business,
+    shares_with: own.shares_with || null,
+    shared_by: own.shares_with ? [] : groupOf(own.business).slice(1),
     status: row.status,
     enabled: !!row.enabled,
     auto_lead: !!row.auto_lead,
@@ -50,7 +60,7 @@ export function publicAccount(row, { admin = false, webhookUrl = null } = {}) {
     webhook_subscribed_at: row.webhook_subscribed_at,
     webhook_url: webhookUrl,
     verify_token: admin ? row.verify_token : null,
-    templates: db.prepare('SELECT COUNT(*) n FROM crm_wa_templates WHERE business = ?').get(row.business).n,
+    templates: db.prepare('SELECT COUNT(*) n FROM crm_wa_templates WHERE business = ?').get(ownerOf(row.business)).n,
   };
 }
 export function listAccounts(user, opts) {
@@ -60,7 +70,9 @@ export function listAccounts(user, opts) {
 /** Salva os dados do número. Campos de segredo em branco mantêm o valor salvo. Qualquer mudança exige nova validação. */
 export function saveAccount(user, business, body) {
   assertBiz(user, business);
+  if (body.shares_with !== undefined) return setSharing(user, business, body.shares_with);
   const before = accountRow(business);
+  if (before.shares_with) throw new HttpError(400, `Esta empresa usa o número da ${before.shares_with}. Configure lá, ou separe para usar um número próprio.`);
   const str = (v) => (v === undefined || v === null ? undefined : String(v).trim());
   const phoneId = str(body.phone_number_id);
   const wabaId = str(body.waba_id);
@@ -86,6 +98,23 @@ export function saveAccount(user, business, body) {
       enabled = CASE WHEN ? = 'conectado' THEN enabled ELSE 0 END, last_error = CASE WHEN ? THEN NULL ELSE last_error END, updated_at = datetime('now') WHERE business = ?`)
     .run(next.phone_number_id, next.waba_id, next.display_phone, next.token_enc, next.app_secret_enc, next.auto_lead, status, status, credsChanged ? 1 : 0, business);
   audit({ user, entity: 'crm_wa_accounts', action: 'update', summary: `WhatsApp ${business}: configuração salva${token ? ' (novo token)' : ''}${secret ? ' (nova chave do app)' : ''}` });
+  return accountRow(business);
+}
+
+/** Liga a empresa ao número de outra (owner) ou volta a ter número próprio (owner vazio). */
+export function setSharing(user, business, owner) {
+  assertBiz(user, business);
+  owner = owner ? String(owner) : null;
+  if (owner) {
+    assertBiz(user, owner);
+    if (owner === business) throw new HttpError(400, 'Escolha outra empresa.');
+    if (accountRow(owner)?.shares_with) throw new HttpError(400, 'Essa empresa também usa o número de outra. Escolha a empresa dona do número.');
+    if (groupOf(business).length > 1) throw new HttpError(400, 'Outras empresas usam o número desta. Separe-as antes.');
+    const own = accountRow(business);
+    if (own.phone_number_id || own.token_enc) throw new HttpError(400, 'Esta empresa tem um número próprio configurado. Desconecte e apague as credenciais dele antes de compartilhar.');
+  }
+  db.prepare(`UPDATE crm_wa_accounts SET shares_with = ?, status = CASE WHEN ? IS NULL THEN 'nao_configurado' ELSE status END, enabled = 0, updated_at = datetime('now') WHERE business = ?`).run(owner, owner, business);
+  audit({ user, entity: 'crm_wa_accounts', action: 'update', summary: owner ? `WhatsApp ${business}: passa a usar o número da ${owner}` : `WhatsApp ${business}: volta a usar número próprio` });
   return accountRow(business);
 }
 
@@ -140,6 +169,8 @@ async function graph(acc, p, { method = 'GET', json, form, raw = false } = {}) {
 /** Validação real: consulta o número na Meta com o token salvo. Só aqui o status vira "conectado". */
 export async function validateAccount(user, business) {
   assertBiz(user, business);
+  business = ownerOf(business);
+  assertBiz(user, business);
   const acc = accountRow(business);
   if (!acc.phone_number_id || !acc.token_enc) throw new HttpError(400, 'Preencha o Phone Number ID e o Access Token antes de validar.');
   try {
@@ -162,6 +193,8 @@ export async function validateAccount(user, business) {
 /** Inscreve o app nos webhooks da WABA (sem isso a Meta não entrega as mensagens recebidas). */
 export async function subscribeWebhooks(user, business) {
   assertBiz(user, business);
+  business = ownerOf(business);
+  assertBiz(user, business);
   const acc = accountRow(business);
   if (!acc.waba_id) throw new HttpError(400, 'Informe o ID da conta WhatsApp Business (WABA) para inscrever os webhooks.');
   const r = await graph(acc, `${acc.waba_id}/subscribed_apps`, { method: 'POST' });
@@ -174,6 +207,7 @@ export async function subscribeWebhooks(user, business) {
 /** Desconecta o número (para de enviar e de aceitar webhooks). Com wipe, apaga também as credenciais. */
 export function disconnect(user, business, { wipe = false } = {}) {
   assertBiz(user, business);
+  if (accountRow(business).shares_with) throw new HttpError(400, 'Esta empresa usa o número de outra. Para parar, separe-a ou desconecte o número na empresa dona.');
   if (wipe) {
     db.prepare(`UPDATE crm_wa_accounts SET token_enc = NULL, app_secret_enc = NULL, phone_number_id = NULL, waba_id = NULL, status = 'nao_configurado', enabled = 0,
       verified_name = NULL, quality_rating = NULL, last_error = NULL, verify_token = lower(hex(randomblob(18))), updated_at = datetime('now') WHERE business = ?`).run(business);
@@ -187,6 +221,8 @@ export function disconnect(user, business, { wipe = false } = {}) {
 
 /** Busca na Meta os modelos de mensagem da WABA (somente os aprovados podem ser enviados). */
 export async function syncTemplates(user, business) {
+  assertBiz(user, business);
+  business = ownerOf(business);
   assertBiz(user, business);
   const acc = accountRow(business);
   if (!acc.waba_id) throw new HttpError(400, 'Informe o ID da conta WhatsApp Business (WABA) para buscar os modelos.');
@@ -207,7 +243,7 @@ export async function syncTemplates(user, business) {
 }
 export function listTemplates(user, business) {
   assertBiz(user, business);
-  return db.prepare('SELECT * FROM crm_wa_templates WHERE business = ? ORDER BY status, name').all(business).map((t) => {
+  return db.prepare('SELECT * FROM crm_wa_templates WHERE business = ? ORDER BY status, name').all(ownerOf(business)).map((t) => {
     const components = parseJson(t.components, []);
     const bodyText = components.find((c) => c.type === 'BODY')?.text || '';
     return { ...t, components, body_text: bodyText, params: (bodyText.match(/\{\{\d+\}\}/g) || []).length };
@@ -271,9 +307,10 @@ export function conversationDetail(user, id, { markRead = true } = {}) {
   const messages = db.prepare(`SELECT m.id, m.direction, m.type, m.body, m.media_mime, m.media_name, m.media_id IS NOT NULL OR m.media_file IS NOT NULL has_media, m.template_name, m.status, m.error, m.at, u.name user_name
     FROM crm_wa_messages m LEFT JOIN users u ON u.id = m.user_id WHERE m.conversation_id = ? ORDER BY m.id DESC LIMIT 400`).all(v.id).reverse();
   const contact = v.contact_id ? db.prepare('SELECT id, full_name, email, whatsapp, consent_whatsapp FROM crm_contacts WHERE id = ?').get(v.contact_id) : null;
-  const acc = accountRow(v.business);
+  const acc = numberOf(v.business);
+  const group = groupOf(ownerOf(v.business));
   return {
-    ...v, tags: parseJson(v.tags, []), wa_pretty: prettyPhone(v.wa_id), window_open: windowOpen(v), messages, contact,
+    ...v, move_to: group.filter((b) => b !== v.business && scopeOf(user).includes(b)), tags: parseJson(v.tags, []), wa_pretty: prettyPhone(v.wa_id), window_open: windowOpen(v), messages, contact,
     account: { status: acc.status, display_phone: acc.display_phone, verified_name: acc.verified_name },
     deals: contact ? db.prepare("SELECT id, title, status, value FROM crm_deals WHERE contact_id = ? AND business = ? ORDER BY id DESC LIMIT 10").all(contact.id, v.business) : [],
   };
@@ -302,8 +339,34 @@ export function updateConversation(user, id, body) {
     sets.push('contact_id = ?'); p.push(cid);
   }
   if (sets.length) db.prepare(`UPDATE crm_wa_conversations SET ${sets.join(', ')} WHERE id = ?`).run(...p, v.id);
+  if (body.business !== undefined && body.business !== v.business) moveConversation(user, v, String(body.business));
   if (body.status && body.status !== v.status && v.contact_id) logActivity({ business: v.business, contact_id: v.contact_id, type: 'whatsapp', summary: `Atendimento no WhatsApp: ${body.status === 'resolvida' ? 'resolvido' : body.status === 'pendente' ? 'aguardando cliente' : 'reaberto'}`, user });
   return conversationDetail(user, v.id, { markRead: false });
+}
+
+/** Passa a conversa para outra empresa que usa o mesmo número (ex.: cliente da GFIT que escreveu no número da Game Soul). */
+function moveConversation(user, v, target) {
+  assertBiz(user, target);
+  if (!groupOf(ownerOf(v.business)).includes(target)) throw new HttpError(400, 'Só é possível transferir para uma empresa que usa o mesmo número de WhatsApp.');
+  if (db.prepare('SELECT 1 FROM crm_wa_conversations WHERE business = ? AND wa_id = ?').get(target, v.wa_id)) throw new HttpError(400, 'Já existe uma conversa com este cliente na outra empresa.');
+  db.transaction(() => {
+    let contactId = v.contact_id;
+    if (contactId && !db.prepare('SELECT 1 FROM crm_contact_links WHERE contact_id = ? AND business = ?').get(contactId, target)) {
+      db.prepare(`INSERT INTO crm_contact_links (contact_id, business, status, source, entry_date, next_activity, next_activity_date) VALUES (?, ?, 'lead', 'whatsapp', ?, 'Responder a mensagem do WhatsApp', ?)`).run(contactId, target, localToday(), localToday());
+    }
+    db.prepare('UPDATE crm_wa_conversations SET business = ? WHERE id = ?').run(target, v.id);
+    db.prepare('UPDATE crm_wa_messages SET business = ? WHERE conversation_id = ?').run(target, v.id);
+    if (contactId) {
+      logActivity({ business: target, contact_id: contactId, type: 'whatsapp', summary: `Conversa do WhatsApp transferida da ${v.business} para esta empresa`, user });
+      // Lead criado automaticamente na empresa errada, sem nenhum histórico além da mensagem: some de lá.
+      const src = db.prepare("SELECT * FROM crm_contact_links WHERE contact_id = ? AND business = ? AND source = 'whatsapp' AND status = 'lead'").get(contactId, v.business);
+      const busy = db.prepare('SELECT (SELECT COUNT(*) FROM crm_deals WHERE contact_id = ? AND business = ?) + (SELECT COUNT(*) FROM crm_tasks WHERE contact_id = ? AND business = ?) n').get(contactId, v.business, contactId, v.business).n;
+      if (src && !busy && db.prepare("SELECT COUNT(*) n FROM crm_activities WHERE contact_id = ? AND business = ? AND type <> 'whatsapp'").get(contactId, v.business).n === 0) {
+        db.prepare('DELETE FROM crm_contact_links WHERE contact_id = ? AND business = ?').run(contactId, v.business);
+      }
+    }
+  })();
+  audit({ user, entity: 'crm_wa_conversations', action: 'update', summary: `Conversa ${v.id} transferida de ${v.business} para ${target}` });
 }
 
 function upsertConversation(business, wa, { contactId = null, profileName = null } = {}) {
@@ -324,7 +387,7 @@ export function startConversation(user, { business, contact_id }) {
 }
 
 function requireConnected(business) {
-  const acc = accountRow(business);
+  const acc = numberOf(business);
   if (acc.status !== 'conectado' || !acc.enabled) throw new HttpError(400, 'O WhatsApp desta empresa não está conectado. Configure e valide em CRM › Configurações › WhatsApp.');
   return acc;
 }
@@ -349,7 +412,7 @@ export async function sendMessage(user, conversationId, { text, template, file }
   let payload;
   let rec;
   if (template?.name) {
-    const t = db.prepare("SELECT * FROM crm_wa_templates WHERE business = ? AND name = ? AND language = ?").get(v.business, String(template.name), String(template.language || 'pt_BR'));
+    const t = db.prepare("SELECT * FROM crm_wa_templates WHERE business = ? AND name = ? AND language = ?").get(ownerOf(v.business), String(template.name), String(template.language || 'pt_BR'));
     if (!t) throw new HttpError(400, 'Modelo não encontrado. Sincronize os modelos da Meta em Configurações › WhatsApp.');
     if (t.status !== 'APPROVED') throw new HttpError(400, 'Só modelos aprovados pela Meta podem ser enviados.');
     const params = (Array.isArray(template.params) ? template.params : []).map((x) => String(x ?? '').slice(0, 1000));
@@ -396,12 +459,12 @@ export async function sendMessage(user, conversationId, { text, template, file }
 
 /** Envio de modelo aprovado feito por automação (somente para quem deu consentimento). */
 export async function sendTemplateAuto(business, contactId, templateName) {
-  const acc = accountRow(business);
+  const acc = numberOf(business);
   if (acc.status !== 'conectado' || !acc.enabled) return { skipped: 'WhatsApp não conectado' };
   const c = db.prepare('SELECT * FROM crm_contacts WHERE id = ?').get(contactId);
   if (!c?.whatsapp) return { skipped: 'sem WhatsApp' };
   if (!c.consent_whatsapp) return { skipped: 'sem consentimento' };
-  const t = db.prepare("SELECT * FROM crm_wa_templates WHERE business = ? AND name = ? AND status = 'APPROVED'").get(business, templateName);
+  const t = db.prepare("SELECT * FROM crm_wa_templates WHERE business = ? AND name = ? AND status = 'APPROVED'").get(ownerOf(business), templateName);
   if (!t) return { skipped: 'modelo não aprovado' };
   const needed = ((parseJson(t.components, []).find((x) => x.type === 'BODY')?.text || '').match(/\{\{\d+\}\}/g) || []).length;
   if (needed > 1) return { skipped: 'modelo com mais de uma variável' };
@@ -423,7 +486,7 @@ export async function getMedia(user, messageId) {
   if (!m || !scopeOf(user).includes(m.business)) throw new HttpError(404, 'Arquivo não encontrado.');
   if (m.media_file && fs.existsSync(path.join(MEDIA_DIR(), m.media_file))) return { file: path.join(MEDIA_DIR(), m.media_file), mime: m.media_mime, name: m.media_name };
   if (!m.media_id) throw new HttpError(404, 'Arquivo não disponível.');
-  const acc = accountRow(m.business);
+  const acc = numberOf(m.business);
   const meta = await graph(acc, m.media_id);
   if (!meta?.url) throw new HttpError(404, 'A Meta não devolveu o arquivo (mídias ficam disponíveis por até 30 dias).');
   const res = await graph(acc, meta.url, { raw: true });
@@ -486,14 +549,15 @@ export function processWebhook(payload) {
       const v = ch.value || {};
       const phoneId = String(v.metadata?.phone_number_id || '');
       const acc = phoneId && db.prepare('SELECT * FROM crm_wa_accounts WHERE phone_number_id = ?').get(phoneId);
-      if (!acc || !acc.enabled) continue; // número desconectado: o sistema não aceita mensagens dele
+      if (!acc || !acc.enabled || acc.shares_with) continue; // número desconectado: o sistema não aceita mensagens dele
       db.prepare(`UPDATE crm_wa_accounts SET last_webhook_at = datetime('now') WHERE business = ?`).run(acc.business);
+      const group = groupOf(acc.business);
       const names = Object.fromEntries((v.contacts || []).map((c) => [c.wa_id, c.profile?.name]));
       for (const m of v.messages || []) {
         if (m.id && db.prepare('SELECT 1 FROM crm_wa_messages WHERE wa_message_id = ?').get(m.id)) continue;
         const wa = normalizeWa(m.from) || String(m.from || '').replace(/\D/g, '');
         if (!wa) continue;
-        const r = db.transaction(() => inbound(acc, wa, names[m.from] || null, m))();
+        const r = db.transaction(() => inbound({ ...acc, business: routeInbound(group, wa) }, wa, names[m.from] || null, m))();
         if (r) { received++; if (r.newLead) pending.push(r); }
       }
       for (const s of v.statuses || []) {
@@ -508,6 +572,18 @@ export function processWebhook(payload) {
   }
   for (const r of pending) crmEvents.emit('lead', r);
   return received;
+}
+
+/**
+ * Número compartilhado: a mensagem vai para a empresa que já conversa com o cliente (a conversa mais recente);
+ * senão para a empresa em que ele já é cliente/lead; senão para a dona do número (quem atende pode transferir).
+ */
+function routeInbound(group, wa) {
+  if (group.length === 1) return group[0];
+  const conv = db.prepare(`SELECT business FROM crm_wa_conversations WHERE wa_id = ? AND business IN ${inList(group)} ORDER BY last_message_at DESC LIMIT 1`).get(wa, ...group);
+  if (conv) return conv.business;
+  const link = db.prepare(`SELECT l.business FROM crm_contact_links l JOIN crm_contacts c ON c.id = l.contact_id WHERE c.whatsapp = ? AND l.business IN ${inList(group)} ORDER BY l.last_interaction_at DESC, l.id DESC LIMIT 1`).get(wa, ...group);
+  return link ? link.business : group[0];
 }
 
 function inbound(acc, wa, profileName, m) {
