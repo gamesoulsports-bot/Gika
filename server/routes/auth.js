@@ -10,7 +10,9 @@ const r = express.Router();
 const userCount = () => db.prepare('SELECT COUNT(*) c FROM users').get().c;
 
 // Estado inicial: indica se é preciso criar o primeiro administrador.
-r.get('/status', (req, res) => res.json({ needsSetup: userCount() === 0, businessName: getSettings().business_name }));
+// APP_MODE=crm: o site mostra só o CRM Grupo G3 (ex.: treinadoragika.online).
+const APP_MODE = process.env.APP_MODE === 'crm' ? 'crm' : 'full';
+r.get('/status', (req, res) => res.json({ needsSetup: userCount() === 0, businessName: getSettings().business_name, app_mode: APP_MODE }));
 
 // Criação do primeiro administrador (só funciona com o banco vazio).
 r.post('/setup', (req, res) => {
@@ -25,7 +27,7 @@ r.post('/setup', (req, res) => {
   const user = db.prepare('SELECT * FROM users WHERE id = ?').get(info.lastInsertRowid);
   audit({ user: publicUser(user), entity: 'users', entityId: user.id, action: 'create', summary: 'Administrador inicial criado' });
   setSession(res, user, req);
-  res.status(201).json({ ...publicUser(user), idle_minutes: idleMinutes() });
+  res.status(201).json({ ...publicUser(user), idle_minutes: idleMinutes(), app_mode: APP_MODE });
 });
 
 r.post('/login', loginRateLimit, (req, res) => {
@@ -52,7 +54,7 @@ r.post('/login', loginRateLimit, (req, res) => {
   req.loginAttempt.ok();
   db.prepare(`UPDATE users SET last_login_at = datetime('now') WHERE id = ?`).run(user.id);
   setSession(res, user, req);
-  res.json({ ...publicUser(user), idle_minutes: idleMinutes() });
+  res.json({ ...publicUser(user), idle_minutes: idleMinutes(), app_mode: APP_MODE });
 });
 
 // Convite / nova senha: a pessoa abre o link, vê o nome e o e-mail e cria a senha.
@@ -65,7 +67,7 @@ r.post('/link/:token', loginRateLimit, (req, res) => {
   req.loginAttempt.ok();
   db.prepare(`UPDATE users SET last_login_at = datetime('now') WHERE id = ?`).run(user.id);
   setSession(res, user, req);
-  res.json({ ...publicUser(user), idle_minutes: idleMinutes() });
+  res.json({ ...publicUser(user), idle_minutes: idleMinutes(), app_mode: APP_MODE });
 });
 
 r.post('/logout', (req, res) => {
@@ -74,7 +76,7 @@ r.post('/logout', (req, res) => {
   res.status(204).end();
 });
 
-r.get('/me', authenticate, (req, res) => res.json({ ...req.user, idle_minutes: idleMinutes() }));
+r.get('/me', authenticate, (req, res) => res.json({ ...req.user, idle_minutes: idleMinutes(), app_mode: APP_MODE }));
 
 r.post('/password', authenticate, (req, res) => {
   const { current, next } = req.body || {};

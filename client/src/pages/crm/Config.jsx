@@ -15,7 +15,7 @@ function Config() {
   const isAdmin = user?.role === 'admin';
   const tabs = [
     ['empresas', 'Empresas'], ['whatsapp', 'WhatsApp'], ['etapas', 'Etapas do funil'], ['respostas', 'Respostas rápidas e modelos'],
-    ['automacoes', 'Automações'], ['equipe', 'Equipe e permissões'], ...(isAdmin ? [['importar', 'Importar dados existentes']] : []),
+    ['automacoes', 'Automações'], ['equipe', 'Equipe e permissões'], ...(isAdmin && user?.app_mode !== 'crm' ? [['importar', 'Importar dados existentes']] : []),
   ];
   const tab = tabs.some(([k]) => k === sp.get('tab')) ? sp.get('tab') : 'empresas';
   const setTab = (t) => { const n = new URLSearchParams(sp); n.set('tab', t); setSp(n, { replace: true }); };
@@ -30,7 +30,7 @@ function Config() {
       {tab === 'respostas' && <Respostas key={co} co={co} />}
       {tab === 'automacoes' && <Automacoes key={co} co={co} />}
       {tab === 'equipe' && <Equipe />}
-      {tab === 'importar' && isAdmin && <Importar />}
+      {tab === 'importar' && isAdmin && user?.app_mode !== 'crm' && <Importar />}
       {!can(user, 'crm_config', 'editar') && <p className="small muted">Você tem acesso de leitura às configurações.</p>}
     </div>
   );

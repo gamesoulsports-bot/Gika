@@ -33,7 +33,7 @@ export default function Login({ onLogin, notice }) {
       <form className="auth-card stack" onSubmit={submit}>
         <div>
           <img className="auth-logo" src={gikaLogo} alt="Gika Personal Trainer" />
-          <div className="muted small" style={{ textAlign: 'center' }}>Ecossistema Gika 360 · Sistema operacional</div>
+          <div className="muted small" style={{ textAlign: 'center' }}>{status?.app_mode === 'crm' ? 'CRM Grupo G3 · Gika · GFIT · Game Soul' : 'Ecossistema Gika 360 · Sistema operacional'}</div>
         </div>
         {notice && !error && <div className="alert">{notice}</div>}
         {setup && <div className="alert">Primeiro acesso: crie a conta de administrador.</div>}

@@ -80,7 +80,10 @@ function Shell({ user, logout }) {
     localStorage.setItem('gika_dark', dark ? '1' : '0');
   }, [dark]);
   const toggleDark = () => setDark((d) => !d);
-  const allowed = MODULES.filter((m) => can(user, m.key));
+  // Modo CRM (APP_MODE=crm no servidor): só o CRM Grupo G3 e a tela de Segurança e LGPD.
+  const crmOnly = user.app_mode === 'crm';
+  useEffect(() => { if (crmOnly) document.title = 'CRM Grupo G3'; }, [crmOnly]);
+  const allowed = MODULES.filter((m) => can(user, m.key) && (!crmOnly || m.group === 'crm_g3' || m.key === 'seguranca'));
   const shortcutGroup = Object.entries(MENU_SHORTCUTS).find(([, list]) => list.some(([, , to]) => to === loc.pathname + loc.search))?.[0];
   const routeGroup = MODULES.find((m) => (m.path === '/' ? loc.pathname === '/' : loc.pathname === m.path || loc.pathname.startsWith(m.path + '/')))?.group;
   const currentGroup = shortcutGroup || routeGroup;
@@ -109,14 +112,14 @@ function Shell({ user, logout }) {
       <aside className={`sidebar ${open ? 'open' : ''}`}>
         <div className="side-top">
           <button className="side-toggle" onClick={toggleCollapsed} title={collapsed ? 'Mostrar o menu' : 'Esconder o menu'} aria-label={collapsed ? 'Mostrar o menu' : 'Esconder o menu'}>☰</button>
-          <div className="logo">ECOSSISTEMA GIKA 360<span>Gika Treinadora · GFIT Trainer · Game Soul Sports</span></div>
+          <div className="logo">{crmOnly ? 'CRM GRUPO G3' : 'ECOSSISTEMA GIKA 360'}<span>Gika Treinadora · GFIT Trainer · Game Soul Sports</span></div>
         </div>
         <nav aria-label="Módulos">
           {MODULE_GROUPS.map(([g, glabel]) => {
             const items = allowed.filter((m) => m.group === g && m.menu !== false);
-            const shortcuts = (MENU_SHORTCUTS[g] || []).filter(([mod]) => can(user, mod));
+            const shortcuts = crmOnly ? [] : (MENU_SHORTCUTS[g] || []).filter(([mod]) => can(user, mod));
             if (!items.length && !shortcuts.length) return null;
-            const isOpen = g === tourGroup || (openGroups[g] ?? g === currentGroup);
+            const isOpen = (crmOnly && g === 'crm_g3') || g === tourGroup || (openGroups[g] ?? g === currentGroup);
             return (
               <div key={g} className={`menu-group ${isOpen ? 'open' : ''}`}>
                 <button className="group-btn" title={glabel} onClick={() => { if (collapsed) { toggleCollapsed(); toggleGroup(g, true); } else toggleGroup(g, !isOpen); }} aria-expanded={isOpen}>
@@ -158,14 +161,14 @@ function Shell({ user, logout }) {
                 const P = pages[m.key];
                 return <Route key={m.key} path={m.path === '/' ? '/' : `${m.path}/*`} element={<P />} />;
               })}
-              {can(user, 'alunos') && <Route path="/alunos/:id" element={<StudentProfile />} />}
+              {!crmOnly && can(user, 'alunos') && <Route path="/alunos/:id" element={<StudentProfile />} />}
               <Route path="/conta" element={<Account />} />
               <Route path="*" element={allowed.length ? <Navigate to={allowed[0].path} replace /> : <div className="empty">Nenhum módulo liberado para o seu usuário. Fale com o administrador.</div>} />
             </Routes>
           </Suspense>
         </div>
       </div>
-      <Suspense fallback={null}><SecretaryBubble user={user} /></Suspense>
+      {!crmOnly && <Suspense fallback={null}><SecretaryBubble user={user} /></Suspense>}
     </div>
   );
 }
