@@ -43,7 +43,7 @@ export default function Onboarding() {
     n.set('trilha', id);
     setParams(n, { replace: true });
   };
-  const view = ['equipe', 'minhas', 'app'].includes(params.get('aba')) && (params.get('aba') !== 'app' || biz === 'gfit') ? params.get('aba') : 'tarefas';
+  const view = (only ? ['equipe', 'app'] : ['equipe', 'minhas', 'app']).includes(params.get('aba')) && (params.get('aba') !== 'app' || biz === 'gfit') ? params.get('aba') : 'tarefas';
   const setView = (v) => {
     const n = new URLSearchParams(params);
     if (v === 'tarefas') n.delete('aba');
@@ -55,7 +55,7 @@ export default function Onboarding() {
   return (
     <div className="stack">
       <PageHead title={only ? `Onboarding — ${bizName(biz)}` : 'Onboarding Equipe'} sub="Cada colaborador entende a função, as responsabilidades e exatamente o que fazer, como fazer e quando entregar." />
-      <Tabs tabs={[['tarefas', '📋 Trilhas e tarefas'], ['equipe', '👥 Equipe'], ['minhas', '✅ Minhas tarefas'], ...(biz === 'gfit' ? [['app', '📱 Onboarding do app']] : [])]} value={view} onChange={setView} />
+      <Tabs tabs={[['tarefas', '📋 Trilhas e tarefas'], ['equipe', '👥 Equipe'], ...(only ? [] : [['minhas', '✅ Minhas tarefas']]), ...(biz === 'gfit' ? [['app', '📱 Onboarding do app']] : [])]} value={view} onChange={setView} />
       {!only && <BusinessTabs value={biz} onChange={(v) => { setBusiness(v); const n = new URLSearchParams(params); n.delete('trilha'); n.set('empresa', v); setParams(n, { replace: true }); }} include={COMPANIES} />}
 
       {view === 'app' && <AppOnboarding />}
