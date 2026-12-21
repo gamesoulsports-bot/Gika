@@ -6,6 +6,7 @@ import { create, syncAllConsulting } from './crud.js';
 import { syncAllCharges } from './student-billing.js';
 import { seedGroupProcesses, seedPlan2027 } from './plan-2027.js';
 import { seedPlan2026, seedGroupMap } from './plan-2026.js';
+import { syncSubscriptions } from './subscriptions.js';
 import { importStudentsFile } from './importers/alunos.js';
 import { seedOnboarding } from './onboarding-seed.js';
 import { seedOwnerWeekly } from './weekly.js';
@@ -222,6 +223,12 @@ function upgrades() {
       // Leads antigos sem empresa ficam na Gika (o CRM agora separa por empresa).
       db.prepare("UPDATE leads SET business = 'gika' WHERE business IS NULL OR business = ''").run();
       setSetting('seed_version', 29);
+    })();
+  }
+  if (version < 30) {
+    db.transaction(() => {
+      syncSubscriptions(); // assinaturas pagas a partir das despesas "Ferramentas / assinaturas"
+      setSetting('seed_version', 30);
     })();
   }
 }

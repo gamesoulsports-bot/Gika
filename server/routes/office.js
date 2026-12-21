@@ -1,9 +1,10 @@
 import express from 'express';
 import { db, audit } from '../db.js';
 import { HttpError, today, create, update } from '../crud.js';
-import { requireModule, canAccess } from '../auth.js';
+import { requireModule, canAccess, canSeeBusiness } from '../auth.js';
 import { BUSINESSES } from '../../shared/schema.js';
 import { copyRecurring } from '../finance-roll.js';
+import { paySubscription, subscriptionStatus, syncSubscriptions } from '../subscriptions.js';
 
 const r = express.Router();
 // Quem só pode ver algumas empresas: cada painel exige uma empresa permitida; visões consolidadas só para quem vê todas.
@@ -172,6 +173,26 @@ r.get('/finance/year', requireModule('financeiro'), (req, res) => {
 r.post('/finance/recurring', requireModule('financeiro'), (req, res) => {
   const month = validMonth(monthOf(req.body?.month));
   res.json({ created: copyRecurring(month, req.user) });
+});
+
+// Assinaturas pagas ligadas às despesas "Ferramentas / assinaturas".
+const subBiz = (req) => {
+  const b = String(req.query.business || req.body?.business || '');
+  if (!BUSINESSES.some(([k]) => k === b)) throw new HttpError(400, 'Empresa inválida.');
+  if (!canSeeBusiness(req.user, b)) throw new HttpError(403, 'Sem acesso a esta empresa.');
+  return b;
+};
+r.get('/subscriptions/status', requireModule('financeiro'), (req, res) => {
+  const b = subBiz(req);
+  res.json(subscriptionStatus(db.prepare('SELECT * FROM subscriptions WHERE business = ?').all(b)));
+});
+r.post('/subscriptions/sync', requireModule('financeiro', 'cadastrar'), (req, res) => {
+  res.json({ created: syncSubscriptions(subBiz(req), req.user) });
+});
+r.post('/subscriptions/:id/pay', requireModule('financeiro', 'cadastrar'), (req, res) => {
+  const s = db.prepare('SELECT business FROM subscriptions WHERE id = ?').get(Number(req.params.id));
+  if (!s || !canSeeBusiness(req.user, s.business)) throw new HttpError(404, 'Assinatura não encontrada.');
+  res.json(paySubscription(Number(req.params.id), req.user));
 });
 
 // Painel CEO 360: por empresa (?business=gika|gfit|gamesoul|grupo) ou consolidado (sem parâmetro).

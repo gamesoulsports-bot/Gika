@@ -1410,3 +1410,25 @@ test('Financeiro: ticket médio do mês e do ano e % de entradas e saídas', asy
   assert.equal(Math.round(g.ticket.mes * 100) / 100, 466.67);
   assert.equal(g.byBusiness.find((b) => b.business === 'gika').ticket.mes, 1000);
 });
+
+test('Assinaturas pagas: trazidas das despesas e Paguei dá baixa na despesa do mês', async () => {
+  await admin('POST', '/data/finance_entries', { business: 'gamesoul', kind: 'despesa', description: 'Ferramenta Teste X', category: 'ferramentas', amount: 59, due_date: '2032-05-20', recurring: true });
+  const sync = await admin('POST', '/office/subscriptions/sync', { business: 'gamesoul' });
+  assert.equal(sync.status, 200);
+  assert.ok(sync.body.created >= 1);
+  const again = await admin('POST', '/office/subscriptions/sync', { business: 'gamesoul' });
+  assert.equal(again.body.created, 0);
+  const subs = (await admin('GET', '/data/subscriptions?business=gamesoul')).body;
+  const s = (subs.rows || subs).find((x) => x.name === 'Ferramenta Teste X');
+  assert.equal(s.amount, 59);
+  assert.equal(s.next_charge, '2032-05-20');
+  const pay = await admin('POST', `/office/subscriptions/${s.id}/pay`);
+  assert.equal(pay.status, 200);
+  assert.equal(pay.body.used_existing, true);
+  const ents = (await admin('GET', '/data/finance_entries?business=gamesoul&limit=5000')).body;
+  const mine = (ents.rows || ents).filter((x) => x.description === 'Ferramenta Teste X');
+  assert.equal(mine.length, 1);
+  assert.ok(mine[0].paid);
+  const s2 = (await admin('GET', `/data/subscriptions/${s.id}`)).body;
+  assert.equal(s2.next_charge, '2032-06-20');
+});
