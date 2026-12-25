@@ -169,7 +169,7 @@ export function MetricsEditor({ value, onChange }) {
 /** Aluno + segundo cadastro (dupla): a dupla aparece na lista como uma opção própria. */
 function StudentPersonSelect({ value, person, onPick }) {
   const opts = useRefOptions('students', { exclude_status: 'arquivado' });
-  const list = opts.flatMap(([id, label, r]) => [[`${id}`, label], ...(r?.partner_name ? [[`${id}|dupla`, `${r.partner_name} (dupla de ${label})`]] : [])])
+  const list = opts.flatMap(([id, label, r]) => [[`${id}`, label], ...(r?.partner_name ? [[`${id}|dupla`, r.partner_name]] : [])])
     .sort((a, b) => a[1].localeCompare(b[1], 'pt-BR'));
   const cur = value ? `${value}${person === 'dupla' ? '|dupla' : ''}` : '';
   return (
