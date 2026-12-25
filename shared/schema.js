@@ -395,7 +395,8 @@ export const ENTITIES = {
   training_plans: {
     label: 'Programa de treino', plural: 'Programas de treino', module: 'treinamentos', parent: 'student_id', title: 'name', order: 'start_date DESC, id DESC',
     fields: [
-      { name: 'student_id', label: 'Aluno', type: 'ref', ref: 'students', required: true, list: true, filter: true },
+      { name: 'student_id', label: 'Aluno', type: 'ref', ref: 'students', required: true, list: true, filter: true, withPartner: true },
+      { name: 'person', label: 'Pessoa', type: 'select', options: [['titular', 'Titular'], ['dupla', 'Segundo cadastro']], hidden: true },
       { name: 'name', label: 'Nome', type: 'text', required: true, list: true },
       { name: 'phase', label: 'Fase', type: 'text', list: true },
       { name: 'objective', label: 'Objetivo', type: 'text' },

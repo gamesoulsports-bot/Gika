@@ -155,6 +155,10 @@ export function selectSql(entityName) {
     .filter((f) => f.type === 'ref')
     .map((f) => {
       const title = ENTITIES[f.ref]?.title || 'id';
+      // Registro do segundo cadastro (dupla): o rótulo mostra o nome da dupla.
+      if (f.ref === 'students' && ent.fields.some((x) => x.name === 'person')) {
+        return `(SELECT CASE WHEN t.person = 'dupla' AND r.partner_name IS NOT NULL AND r.partner_name != '' THEN r.partner_name || ' (dupla de ' || r.full_name || ')' ELSE r.full_name END FROM students r WHERE r.id = t."${f.name}") AS "${f.name}_label"`;
+      }
       return `(SELECT r."${title}" FROM ${f.ref} r WHERE r.id = t."${f.name}") AS "${f.name}_label"`;
     });
   return `SELECT t.*${extra.length ? ', ' + extra.join(', ') : ''} FROM ${entityName} t`;

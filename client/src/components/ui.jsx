@@ -166,7 +166,21 @@ export function MetricsEditor({ value, onChange }) {
   );
 }
 
-export function FieldInput({ field: f, value, onChange }) {
+/** Aluno + segundo cadastro (dupla): a dupla aparece na lista como uma opção própria. */
+function StudentPersonSelect({ value, person, onPick }) {
+  const opts = useRefOptions('students', { exclude_status: 'arquivado' });
+  const list = opts.flatMap(([id, label, r]) => [[`${id}`, label], ...(r?.partner_name ? [[`${id}|dupla`, `${r.partner_name} (dupla de ${label})`]] : [])])
+    .sort((a, b) => a[1].localeCompare(b[1], 'pt-BR'));
+  const cur = value ? `${value}${person === 'dupla' ? '|dupla' : ''}` : '';
+  return (
+    <select value={cur} onChange={(e) => { const [id, p] = e.target.value.split('|'); onPick(id ? Number(id) : null, p === 'dupla' ? 'dupla' : null); }}>
+      <option value="">Selecione…</option>
+      {list.map(([k, l]) => <option key={k} value={k}>{l}</option>)}
+    </select>
+  );
+}
+
+export function FieldInput({ field: f, value, onChange, values, onChangeMany }) {
   switch (f.type) {
     case 'textarea':
       return <textarea value={value ?? ''} onChange={(e) => onChange(e.target.value)} />;
@@ -184,6 +198,7 @@ export function FieldInput({ field: f, value, onChange }) {
         </label>
       );
     case 'ref':
+      if (f.withPartner && onChangeMany) return <StudentPersonSelect value={value} person={values?.person} onPick={(id, p) => onChangeMany({ [f.name]: id, person: p })} />;
       return <RefSelect entity={f.ref} value={value} onChange={onChange} params={f.ref === 'students' ? { exclude_status: 'arquivado' } : undefined} />;
     case 'json':
       return <textarea value={Array.isArray(value) ? value.join('\n') : value ?? ''} onChange={(e) => onChange(e.target.value.split('\n'))} />;
@@ -305,7 +320,7 @@ export function EntityForm({ entity, initial, fixed = {}, hide = [], onSaved, on
         {fields.map((f) => (
           <label key={f.name} className={`field ${wideTypes.includes(f.type) ? 'full' : ''} ${errors[f.name] ? 'has-error' : ''}`}>
             <span>{f.label}{f.required ? ' *' : ''}</span>
-            <FieldInput field={f} value={values[f.name]} onChange={(v) => setValues((s) => ({ ...s, [f.name]: v }))} />
+            <FieldInput field={f} value={values[f.name]} values={values} onChange={(v) => setValues((s) => ({ ...s, [f.name]: v }))} onChangeMany={(o) => setValues((s) => ({ ...s, ...o }))} />
             {errors[f.name] && <span className="field-error">{errors[f.name]}</span>}
           </label>
         ))}
