@@ -1283,3 +1283,13 @@ input, select, textarea { border-radius: 5px; }
 .map-arrow { color: var(--muted); font-size: 18px; line-height: 1; padding: 4px 0; }
 .map-split { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; width: min(740px, 100%); justify-items: center; }
 @media (max-width: 640px) { .map-split { grid-template-columns: 1fr; } }
+
+/* Menu por seções (Visão geral, Comercial, Operação, Gestão) */
+.sidebar nav .group-items.sectioned { border-left: 0; margin-left: 4px; padding: 0 0 8px 6px; }
+.sidebar nav .menu-sec-title { font-size: 10.5px; letter-spacing: 0.08em; text-transform: uppercase; color: #8a8a8a; margin: 10px 8px 4px; }
+.sidebar nav .menu-sec:first-child .menu-sec-title { margin-top: 4px; }
+.sidebar nav a.mi { display: flex; align-items: center; gap: 10px; padding: 7px 10px; font-size: 13px; color: #e8e8e8; border-radius: 8px; border-left: 0; }
+.sidebar nav a.mi .mi-ic { color: var(--accent, #f3dc8a); display: inline-flex; flex: none; }
+.sidebar nav a.mi.active, :root.dark .sidebar nav a.mi.active { background: rgba(255, 255, 255, 0.12); color: #fff; font-weight: 600; box-shadow: none; }
+.sidebar nav a.mi:hover { background: rgba(255, 255, 255, 0.07); }
+.sidebar nav .menu-foot { border-top: 1px solid rgba(255, 255, 255, 0.12); margin: 10px 4px 0; padding-top: 8px; }

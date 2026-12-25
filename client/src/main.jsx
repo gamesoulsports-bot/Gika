@@ -61,6 +61,38 @@ const Account = lazy(() => import('./pages/Account.jsx'));
 
 const GROUP_ICON = { escritorio: <Icon d={ICONS.building} />, gika: <BizMark value="gika" size={18} />, gfit: <BizMark value="gfit" size={18} />, gamesoul: <BizMark value="gamesoul" size={18} />, sistema: <Icon d={ICONS.gear} /> };
 
+// Menu organizado por seções dentro de cada empresa. [permissão, rótulo, link, ícone]
+const MENU = {
+  escritorio: [
+    ['Visão geral', [['ceo', 'CEO 360', '/', 'grid'], ['agentes', 'Agentes de IA', '/agentes', 'bot'], ['automacoes', 'Automações', '/automacoes', 'zap']]],
+    ['Gestão', [['estrategia', 'Estratégia', '/estrategia', 'target'], ['financeiro', 'Financeiro', '/financeiro', 'wallet'], ['marketing', 'Marketing', '/marketing', 'megaphone'], ['reunioes', 'Reuniões', '/reunioes', 'meeting'], ['agenda', 'Agenda', '/agenda', 'calendar'], ['tarefas', 'Checklists', '/tarefas', 'check']]],
+    ['Pessoas', [['cultura', 'Cultura & Pessoas', '/cultura', 'heart'], ['onboarding', 'Onboarding Equipe', '/onboarding', 'userplus']]],
+    ['Operação', [['processos', 'Processos, Operacional & Comercial', '/processos', 'clipboard'], ['comunicacao', 'WhatsApp e e-mail', '/comunicacao', 'chat'], ['documentacao', 'Documentação e Links', '/documentacao', 'file'], ['acessos', 'Acessos (cofre)', '/acessos', 'lock']]],
+  ],
+  gika: [
+    ['Visão geral', [['dashboard', 'Dashboard Geral', '/gika', 'grid']]],
+    ['Comercial', [['crm', 'CRM e Vendas', '/crm', 'users'], ['alunos', 'Gestão de Alunos', '/alunos', 'idcard'], ['programas', 'Programas e Serviços', '/programas', 'box']]],
+    ['Operação', [['consultoria', 'Consultoria Online', '/consultoria', 'laptop'], ['treinamentos', 'Treinos e Avaliações', '/treinamentos', 'dumbbell'], ['agenda', 'Agenda e Atendimentos', '/agenda?empresa=gika', 'calendar']]],
+    ['Gestão', [['financeiro', 'Financeiro', '/financeiro?empresa=gika', 'wallet'], ['indicadores', 'Indicadores e Relatórios', '/indicadores', 'chart'], ['processos', 'Processos e Operação', '/processos?empresa=gika&so=1', 'clipboard'], ['onboarding', 'Onboarding e Integração', '/onboarding?empresa=gika&so=1', 'userplus']]],
+  ],
+  gfit: [
+    ['Visão geral', [['gfit', 'Dashboard Geral', '/gfit', 'grid']]],
+    ['Comercial', [['crm', 'CRM e Vendas', '/crm?empresa=gfit&so=1', 'users'], ['gfit_comercial', 'Funil Comercial', '/gfit-comercial', 'funnel'], ['gfit_clientes', 'Gestão de Assinantes', '/gfit-assinantes', 'idcard']]],
+    ['Operação', [['gfit_produto', 'Produto e Roadmap', '/gfit-produto', 'rocket']]],
+    ['Gestão', [['financeiro', 'Financeiro', '/financeiro?empresa=gfit', 'wallet'], ['processos', 'Processos e Operação', '/processos?empresa=gfit&so=1', 'clipboard'], ['onboarding', 'Onboarding e Integração', '/onboarding?empresa=gfit&so=1', 'userplus']]],
+  ],
+  gamesoul: [
+    ['Visão geral', [['gamesoul', 'Dashboard Geral', '/gamesoul', 'grid']]],
+    ['Comercial', [['crm', 'CRM e Vendas', '/crm?empresa=gamesoul&so=1', 'users'], ['gs_pedidos', 'Pedidos', '/gamesoul-pedidos', 'cart']]],
+    ['Operação', [['gs_produtos', 'Produtos e Estoque', '/gamesoul-produtos', 'box']]],
+    ['Gestão', [['financeiro', 'Financeiro', '/financeiro?empresa=gamesoul', 'wallet'], ['processos', 'Processos e Operação', '/processos?empresa=gamesoul&so=1', 'clipboard'], ['onboarding', 'Onboarding e Integração', '/onboarding?empresa=gamesoul&so=1', 'userplus']]],
+  ],
+  sistema: [
+    ['Administração', [['usuarios', 'Painel administrativo', '/admin', 'admin'], ['seguranca', 'Segurança e LGPD', '/seguranca', 'shield']]],
+  ],
+};
+const MENU_FOOT = { gika: true, gfit: true, gamesoul: true, sistema: true }; // Configurações no fim do grupo
+
 function Shell({ user, logout }) {
   const [open, setOpen] = useState(false);
   const [collapsed, setCollapsed] = useState(() => localStorage.getItem('menu_collapsed') === '1');
@@ -79,9 +111,29 @@ function Shell({ user, logout }) {
     const u = new URL(to, 'http://x'); const q = new URLSearchParams(loc.search);
     return u.pathname === loc.pathname && q.get('so') === '1' && q.get('empresa') === u.searchParams.get('empresa');
   };
+  // Item ativo do menu: mesma página e todos os parâmetros do link iguais (o mais específico vence).
+  const activeItem = (() => {
+    const q = new URLSearchParams(loc.search);
+    const so = q.get('so') === '1';
+    let best = null;
+    for (const [g, secs] of Object.entries(MENU)) {
+      const all = secs.flatMap(([, list]) => list).concat(MENU_FOOT[g] ? [['configuracoes', 'Configurações', '/configuracoes', 'gear']] : []);
+      for (const it of all) {
+        const u = new URL(it[2], 'http://x');
+        const pathOk = u.pathname === '/' ? loc.pathname === '/' : loc.pathname === u.pathname || loc.pathname.startsWith(u.pathname + '/');
+        if (!pathOk) continue;
+        const ps = [...u.searchParams.entries()];
+        if (!ps.every(([k, v]) => q.get(k) === v)) continue;
+        if (so && !u.searchParams.has('so')) continue;
+        const score = ps.length * 10 + (g === 'sistema' && it[0] === 'configuracoes' ? 1 : 0);
+        if (!best || score > best.score) best = { g, to: it[2], label: it[1], score };
+      }
+    }
+    return best;
+  })();
   const shortcutGroup = Object.entries(MENU_SHORTCUTS).find(([, list]) => list.some(([, , to]) => isShortcut(to)))?.[0];
   const routeGroup = MODULES.find((m) => (m.path === '/' ? loc.pathname === '/' : loc.pathname === m.path || loc.pathname.startsWith(m.path + '/')))?.group;
-  const currentGroup = shortcutGroup || routeGroup;
+  const currentGroup = activeItem?.g || shortcutGroup || routeGroup;
   const [openGroups, setOpenGroups] = useState(() => {
     try { return JSON.parse(localStorage.getItem('gika_menu') || '{}'); } catch { return {}; }
   });
@@ -111,23 +163,29 @@ function Shell({ user, logout }) {
         </div>
         <nav aria-label="Módulos">
           {MODULE_GROUPS.map(([g, glabel]) => {
-            const items = allowed.filter((m) => m.group === g && m.menu !== false);
-            const shortcuts = (MENU_SHORTCUTS[g] || []).filter(([mod]) => can(user, mod));
-            if (!items.length && !shortcuts.length) return null;
+            const secs = (MENU[g] || []).map(([t, list]) => [t, list.filter(([mod]) => can(user, mod))]).filter(([, list]) => list.length);
+            const foot = MENU_FOOT[g] && can(user, 'configuracoes');
+            if (!secs.length && !foot) return null;
             const isOpen = g === tourGroup || (openGroups[g] ?? g === currentGroup);
+            const link = ([mod, label, to, ic]) => (
+              <Link key={to} to={to} className={`mi ${activeItem?.g === g && activeItem?.to === to ? 'active' : ''}`}>
+                <span className="mi-ic"><Icon d={ICONS[ic]} size={17} /></span>{label}
+              </Link>
+            );
             return (
               <div key={g} className={`menu-group ${isOpen ? 'open' : ''}`}>
                 <button className="group-btn" title={glabel} onClick={() => { if (collapsed) { toggleCollapsed(); toggleGroup(g, true); } else toggleGroup(g, !isOpen); }} aria-expanded={isOpen}>
                   <span className="gi">{GROUP_ICON[g]}</span><span className="grow">{glabel}</span><span className="chev">▸</span>
                 </button>
                 {isOpen && (
-                  <div className="group-items">
-                    {items.map((m) => (
-                      <NavLink key={m.key} to={m.path} end={m.path === '/'} className={({ isActive }) => (isActive && !shortcutGroup ? 'active' : '')}>{m.label}</NavLink>
+                  <div className="group-items sectioned">
+                    {secs.map(([t, list]) => (
+                      <div key={t} className="menu-sec">
+                        <div className="menu-sec-title">{t}</div>
+                        {list.map(link)}
+                      </div>
                     ))}
-                    {shortcuts.map(([mod, label, to]) => (
-                      <Link key={to} to={to} className={`shortcut ${isShortcut(to) ? 'active' : ''}`}>{label}</Link>
-                    ))}
+                    {foot && <div className="menu-foot">{link(['configuracoes', 'Configurações', '/configuracoes', 'gear'])}</div>}
                   </div>
                 )}
               </div>
@@ -146,7 +204,7 @@ function Shell({ user, logout }) {
       <div className="main">
         <div className="topbar">
           <button className="btn sm burger" onClick={() => setOpen(true)} aria-label="Abrir menu">☰</button>
-          <strong>{current?.label || ''}</strong>
+          <strong>{activeItem?.label || current?.label || ''}</strong>
           <NoticeBell />
         </div>
         <div className="content">
