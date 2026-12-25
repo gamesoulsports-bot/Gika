@@ -64,10 +64,10 @@ const GROUP_ICON = { escritorio: <Icon d={ICONS.building} />, gika: <BizMark val
 // Menu organizado por seções dentro de cada empresa. [permissão, rótulo, link, ícone]
 const MENU = {
   escritorio: [
-    ['Visão geral', [['ceo', 'CEO 360', '/', 'grid'], ['agentes', 'Agentes de IA', '/agentes', 'bot'], ['automacoes', 'Automações', '/automacoes', 'zap']]],
-    ['Gestão', [['estrategia', 'Estratégia', '/estrategia', 'target'], ['financeiro', 'Financeiro', '/financeiro', 'wallet'], ['marketing', 'Marketing', '/marketing', 'megaphone'], ['reunioes', 'Reuniões', '/reunioes', 'meeting'], ['agenda', 'Agenda', '/agenda', 'calendar'], ['tarefas', 'Checklists', '/tarefas', 'check']]],
+    ['Visão geral', [['ceo', 'CEO 360', '/', 'grid'], ['agentes', 'Agentes de IA', '/agentes', 'bot']]],
+    ['Gestão', [['estrategia', 'Estratégia', '/estrategia', 'target'], ['financeiro', 'Financeiro', '/financeiro', 'wallet'], ['marketing', 'Marketing', '/marketing', 'megaphone'], ['processos', 'Processos', '/processos', 'clipboard']]],
+    ['Rotina', [['agenda', 'Agenda', '/agenda', 'calendar'], ['reunioes', 'Reuniões', '/reunioes', 'meeting'], ['tarefas', 'Checklists', '/tarefas', 'check']]],
     ['Pessoas', [['cultura', 'Cultura & Pessoas', '/cultura', 'heart'], ['onboarding', 'Onboarding Equipe', '/onboarding', 'userplus']]],
-    ['Operação', [['processos', 'Processos, Operacional & Comercial', '/processos', 'clipboard'], ['comunicacao', 'WhatsApp e e-mail', '/comunicacao', 'chat'], ['documentacao', 'Documentação e Links', '/documentacao', 'file'], ['acessos', 'Acessos (cofre)', '/acessos', 'lock']]],
   ],
   gika: [
     ['Visão geral', [['dashboard', 'Dashboard Geral', '/gika', 'grid']]],
@@ -88,7 +88,8 @@ const MENU = {
     ['Gestão', [['financeiro', 'Financeiro', '/financeiro?empresa=gamesoul', 'wallet'], ['processos', 'Processos e Operação', '/processos?empresa=gamesoul&so=1', 'clipboard'], ['onboarding', 'Onboarding e Integração', '/onboarding?empresa=gamesoul&so=1', 'userplus']]],
   ],
   sistema: [
-    ['Administração', [['usuarios', 'Painel administrativo', '/admin', 'admin'], ['seguranca', 'Segurança e LGPD', '/seguranca', 'shield']]],
+    ['Administração', [['usuarios', 'Painel administrativo', '/admin', 'admin'], ['automacoes', 'Automações', '/automacoes', 'zap'], ['seguranca', 'Segurança e LGPD', '/seguranca', 'shield']]],
+    ['Arquivos', [['documentacao', 'Documentação e Links', '/documentacao', 'file'], ['acessos', 'Acessos (cofre)', '/acessos', 'lock']]],
   ],
 };
 const MENU_FOOT = { gika: true, gfit: true, gamesoul: true, sistema: true }; // Configurações no fim do grupo
