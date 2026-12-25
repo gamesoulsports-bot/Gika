@@ -1,3 +1,4 @@
+import { useSearchParams } from 'react-router-dom';
 import { useState } from 'react';
 import { can, useAuth } from '../../auth.js';
 import { api, br, data, todayStr } from '../../api.js';
@@ -886,9 +887,12 @@ export default function Finance() {
   const tab = tab0 === 'despesas_grupo' && business !== 'grupo' ? 'resumo' : tab0;
   const [year, setYear] = useState(Number(todayStr().slice(0, 4)));
   const [rk] = useState(0);
+  // Aberto pelo menu de uma empresa (?empresa=…&so=1): só aquela empresa, sem trocar para as outras.
+  const [sp] = useSearchParams();
+  const only = sp.get('so') === '1' && ['gika', 'gfit', 'gamesoul'].includes(business);
   return (
     <div>
-      <PageHead title="Financeiro" sub="Receitas, despesas e resultado de cada empresa e do pessoal.">
+      <PageHead title={only ? `Financeiro — ${BUSINESSES.find((b) => b[0] === business)?.[1] || ''}` : 'Financeiro'} sub={only ? 'Receitas, despesas e resultado desta empresa.' : 'Receitas, despesas e resultado de cada empresa e do pessoal.'}>
         {tab === 'anual' ? (
           <div className="row month-nav">
             <button className="btn sm" onClick={() => setYear((y) => y - 1)} aria-label="Ano anterior">‹</button>
@@ -904,7 +908,7 @@ export default function Finance() {
           </div>
         )}
       </PageHead>
-      <BusinessTabs value={business} onChange={setBusiness} />
+      {!only && <BusinessTabs value={business} onChange={setBusiness} />}
       <Tabs tabs={[['resumo', 'Resumo do mês'], ['lancamentos', 'Lançamentos'], ...(business === 'grupo' ? [['despesas_grupo', 'Despesas / Grupo']] : []), ['anual', 'Visão do ano'], ...(can(user, 'programas') && business === 'gika' ? [['planos', 'Planos e preços']] : []), ...(business === 'pessoal' ? [['dividas', 'Dívidas e empréstimos']] : []), ['assinaturas', 'Assinaturas pagas'], ['anotacoes', 'Anotações']]} value={tab} onChange={setTab} />
       {tab === 'planos' && business === 'gika' && <Plans />}
       {tab === 'resumo' && <Summary month={month} business={business} rk={rk} />}

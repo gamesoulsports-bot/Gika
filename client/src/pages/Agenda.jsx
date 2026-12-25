@@ -198,13 +198,14 @@ export default function Agenda() {
     derived: all.derived.filter((x) => x.date === d),
   });
 
+  const onlyBiz = new URLSearchParams(window.location.search).get('so') === '1' && ['gika', 'gfit', 'gamesoul'].includes(business);
   return (
     <div className="stack">
-      <PageHead title="Agenda e rotina" sub="Compromissos cadastrados e itens gerados automaticamente pelos demais módulos (retornos comerciais, renovações, reavaliações, revisões de treino e tarefas).">
+      <PageHead title={onlyBiz ? `Agenda — ${BUSINESSES.find((x) => x[0] === business)?.[1] || ''}` : 'Agenda e rotina'} sub="Compromissos cadastrados e itens gerados automaticamente pelos demais módulos (retornos comerciais, renovações, reavaliações, revisões de treino e tarefas).">
         <button className="btn" onClick={() => setGoogle(true)}>Google Agenda</button>
         <button className="btn primary" onClick={() => setCreating({ start_at: `${cursor}T08:00`, business })}>+ Novo compromisso</button>
       </PageHead>
-      <BusinessTabs value={business} onChange={setBusiness} />
+      {!onlyBiz && <BusinessTabs value={business} onChange={setBusiness} />}
       <div className="spread">
         <div className="row">
           <button className="btn sm" onClick={() => step(-1)} aria-label="Anterior">‹</button>

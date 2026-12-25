@@ -72,27 +72,27 @@ const MENU = {
   gika: [
     ['Visão geral', [['dashboard', 'Dashboard Geral', '/gika', 'grid']]],
     ['Comercial', [['crm', 'CRM e Vendas', '/crm', 'users'], ['alunos', 'Gestão de Alunos', '/alunos', 'idcard'], ['programas', 'Programas e Serviços', '/programas', 'box']]],
-    ['Operação', [['consultoria', 'Consultoria Online', '/consultoria', 'laptop'], ['treinamentos', 'Treinos e Avaliações', '/treinamentos', 'dumbbell'], ['agenda', 'Agenda e Atendimentos', '/agenda?empresa=gika', 'calendar']]],
-    ['Gestão', [['financeiro', 'Financeiro', '/financeiro?empresa=gika', 'wallet'], ['indicadores', 'Indicadores e Relatórios', '/indicadores', 'chart'], ['processos', 'Processos e Operação', '/processos?empresa=gika&so=1', 'clipboard'], ['onboarding', 'Onboarding e Integração', '/onboarding?empresa=gika&so=1', 'userplus']]],
+    ['Operação', [['consultoria', 'Consultoria Online', '/consultoria', 'laptop'], ['treinamentos', 'Treinos e Avaliações', '/treinamentos', 'dumbbell'], ['agenda', 'Agenda e Atendimentos', '/agenda?empresa=gika&so=1', 'calendar']]],
+    ['Gestão', [['financeiro', 'Financeiro', '/financeiro?empresa=gika&so=1', 'wallet'], ['indicadores', 'Indicadores e Relatórios', '/indicadores', 'chart'], ['processos', 'Processos e Operação', '/processos?empresa=gika&so=1', 'clipboard'], ['onboarding', 'Onboarding e Integração', '/onboarding?empresa=gika&so=1', 'userplus']]],
   ],
   gfit: [
     ['Visão geral', [['gfit', 'Dashboard Geral', '/gfit', 'grid']]],
     ['Comercial', [['crm', 'CRM e Vendas', '/crm?empresa=gfit&so=1', 'users'], ['gfit_comercial', 'Funil Comercial', '/gfit-comercial', 'funnel'], ['gfit_clientes', 'Gestão de Assinantes', '/gfit-assinantes', 'idcard']]],
     ['Operação', [['gfit_produto', 'Produto e Roadmap', '/gfit-produto', 'rocket']]],
-    ['Gestão', [['financeiro', 'Financeiro', '/financeiro?empresa=gfit', 'wallet'], ['processos', 'Processos e Operação', '/processos?empresa=gfit&so=1', 'clipboard'], ['onboarding', 'Onboarding e Integração', '/onboarding?empresa=gfit&so=1', 'userplus']]],
+    ['Gestão', [['financeiro', 'Financeiro', '/financeiro?empresa=gfit&so=1', 'wallet'], ['processos', 'Processos e Operação', '/processos?empresa=gfit&so=1', 'clipboard'], ['onboarding', 'Onboarding e Integração', '/onboarding?empresa=gfit&so=1', 'userplus']]],
   ],
   gamesoul: [
     ['Visão geral', [['gamesoul', 'Dashboard Geral', '/gamesoul', 'grid']]],
     ['Comercial', [['crm', 'CRM e Vendas', '/crm?empresa=gamesoul&so=1', 'users'], ['gs_pedidos', 'Pedidos', '/gamesoul-pedidos', 'cart']]],
     ['Operação', [['gs_produtos', 'Produtos e Estoque', '/gamesoul-produtos', 'box']]],
-    ['Gestão', [['financeiro', 'Financeiro', '/financeiro?empresa=gamesoul', 'wallet'], ['processos', 'Processos e Operação', '/processos?empresa=gamesoul&so=1', 'clipboard'], ['onboarding', 'Onboarding e Integração', '/onboarding?empresa=gamesoul&so=1', 'userplus']]],
+    ['Gestão', [['financeiro', 'Financeiro', '/financeiro?empresa=gamesoul&so=1', 'wallet'], ['processos', 'Processos e Operação', '/processos?empresa=gamesoul&so=1', 'clipboard'], ['onboarding', 'Onboarding e Integração', '/onboarding?empresa=gamesoul&so=1', 'userplus']]],
   ],
   sistema: [
     ['Administração', [['usuarios', 'Painel administrativo', '/admin', 'admin'], ['automacoes', 'Automações', '/automacoes', 'zap'], ['seguranca', 'Segurança e LGPD', '/seguranca', 'shield']]],
     ['Arquivos', [['documentacao', 'Documentação e Links', '/documentacao', 'file'], ['acessos', 'Acessos (cofre)', '/acessos', 'lock']]],
   ],
 };
-const MENU_FOOT = { gika: true, gfit: true, gamesoul: true, sistema: true }; // Configurações no fim do grupo
+const MENU_FOOT = { sistema: true }; // Configurações no fim do grupo
 
 function Shell({ user, logout }) {
   const [open, setOpen] = useState(false);
