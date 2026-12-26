@@ -8,6 +8,7 @@ import { assessmentPdf, monthlyPdf, exportStudentData } from '../reports.js';
 import { evolutionPdf, evolutionData, evolutionOpts } from '../evolution-report.js';
 import { CONSULTING_STEPS } from '../../shared/schema.js';
 import { billingBoard } from '../student-billing.js';
+import { listWeekly } from '../weekly.js';
 
 const r = express.Router();
 const brd = (s) => (s ? String(s).slice(0, 10).split('-').reverse().join('/') : 'nenhum');
@@ -444,41 +445,19 @@ const focusOf = (userId, date) => db.prepare('SELECT id, text, business, link, s
 
 r.get('/para-fechar', (req, res) => {
   migrateFocus();
-  const { agents, t } = buildAgents(req.user);
-  const week = addDays(t, 7);
-  const items = [];
-  const ACTION = { comercial: 'Responder', relacionamento: 'Renovar', financeiro: 'Cobrar', avaliacoes: 'Avaliar', treinos: 'Abrir treino', consultoria: 'Analisar', agenda: 'Ver agenda', ceo: 'Ver meta', marketing: 'Abrir', financeiro_grupo: 'fin', gfit: 'Abrir', gamesoul: 'Abrir' };
-  for (const a of agents) {
-    for (const it of a.items) {
-      const when = it.due && it.due < t ? 'atrasado' : it.due === t ? 'hoje' : !it.due && it.urgent ? 'atrasado' : !it.due ? 'hoje' : it.due <= week ? 'semana' : null;
-      if (!when) continue;
-      const action = ACTION[a.key] === 'fin' ? (it.text.startsWith('Receber') ? 'Receber' : 'Pagar') : ACTION[a.key] || 'Abrir';
-      items.push({ key: `${a.key}:${it.link}:${it.text}`, text: it.text, detail: it.detail, link: it.link, business: it.biz, when, source: 'auto', area: a.role, action });
-    }
-  }
-  // Assinaturas que cobram nos próximos 7 dias.
-  if (canAccess(req.user, 'financeiro')) {
-    try {
-      for (const s of db.prepare(`SELECT id, business, name, amount, next_charge FROM subscriptions WHERE status = 'ativa' AND next_charge IS NOT NULL AND next_charge <= ? ORDER BY next_charge`).all(week)) {
-        items.push({ key: `sub:${s.id}`, text: `Assinatura ${s.name} cobra R$ ${Number(s.amount || 0).toFixed(2).replace('.', ',')}`, detail: `${s.next_charge < t ? 'venceu' : 'cobra'} ${brd(s.next_charge)}`, link: `/financeiro?empresa=${s.business}&aba=assinaturas`, business: s.business, when: s.next_charge < t ? 'atrasado' : s.next_charge === t ? 'hoje' : 'semana', source: 'auto', area: 'Assinaturas', action: 'Ver assinatura' });
-      }
-    } catch { /* tabela ainda não existe */ }
-  }
-  // Os afazeres anotados com a Sol (lista pessoal da semana).
+  const t = today();
+  // Só as tarefas da semana anotadas pela própria pessoa (lista com a Sol): o que falta e o que já foi feito.
   const DAYIDX = { seg: 1, ter: 2, qua: 3, qui: 4, sex: 5, sab: 6, dom: 0 };
   const todayIdx = new Date(`${t}T12:00:00Z`).getUTCDay();
-  for (const w of db.prepare(`SELECT id, text, day, priority, amount, week FROM weekly_todos WHERE user_id = ? AND done = 0 ORDER BY id`).all(req.user.id)) {
-    const urgent = w.priority === 'urgente';
-    const when = urgent || (w.day && DAYIDX[w.day] === todayIdx) ? 'hoje' : 'semana';
-    items.push({ key: `todo:${w.id}`, todo_id: w.id, text: w.text, detail: w.amount ? `R$ ${Number(w.amount).toFixed(2).replace('.', ',')}` : (w.priority === 'contas' ? 'conta' : null), link: null, business: w.priority === 'contas' ? 'pessoal' : null, when, source: 'sol', area: 'Anotado com a Sol' });
-  }
-  const hidden = new Set(db.prepare('SELECT key FROM hidden_pending WHERE user_id = ?').all(req.user.id).map((h) => h.key));
-  for (let i = items.length - 1; i >= 0; i--) if (items[i].source === 'auto' && hidden.has(items[i].key)) items.splice(i, 1);
+  const { week, items: todos } = listWeekly(req.user.id);
+  const items = todos.map((w) => {
+    const when = w.done ? 'feito' : (w.priority === 'urgente' || (w.day && DAYIDX[w.day] === todayIdx) ? 'hoje' : 'semana');
+    const detail = [w.carried ? 'ficou da semana passada' : null, w.day ? `para ${w.day}` : null, w.amount ? `R$ ${Number(w.amount).toFixed(2).replace('.', ',')}` : null, w.done && w.done_at ? `feito em ${brd(w.done_at)}` : null].filter(Boolean).join(' · ');
+    return { key: `todo:${w.id}`, todo_id: w.id, text: w.text, detail, link: null, business: null, when, done: w.done, source: 'sol', area: w.priority === 'contas' ? 'Conta' : null };
+  });
   const focus = focusOf(req.user.id, t);
-  const counts = { hoje: 0, semana: 0, atrasado: 0 };
-  for (const it of items) counts[it.when] += 1;
-  counts.semana += counts.hoje; // "Esta semana" inclui o de hoje
-  res.json({ today: t, focus, items, counts });
+  const counts = { hoje: items.filter((i) => i.when === 'hoje').length, semana: items.filter((i) => !i.done).length, feito: items.filter((i) => i.done).length };
+  res.json({ today: t, week, focus, items, counts });
 });
 
 r.post('/foco', (req, res) => {

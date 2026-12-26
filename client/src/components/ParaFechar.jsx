@@ -23,7 +23,7 @@ export function Greeting() {
   return <>{WEEKDAYS[now.getDay()]}, {now.getDate()} de {MONTHS[now.getMonth()]} · {hi}{nm ? `, ${nm}` : ''}</>;
 }
 
-const TABS = [['hoje', 'Hoje'], ['semana', 'Esta semana'], ['atrasado', 'Atrasados']];
+const TABS = [['hoje', 'Hoje'], ['semana', 'Esta semana'], ['feito', 'Feitas']];
 
 /** Foco do dia (3 prioridades) + "Para fechar": pendências que o sistema acha sozinho e o que foi anotado com a Sol. */
 export default function ParaFechar() {
@@ -50,7 +50,7 @@ export default function ParaFechar() {
   };
   const delTodo = (it) => { if (confirm(`Apagar "${it.text}" da sua lista?`)) run(() => api(`/agentes/afazeres/${it.todo_id}`, { method: 'DELETE' }), 'Apagado.'); };
   const hideAuto = (it) => { if (confirm(`Tirar "${it.text}" da lista? Ele volta se a situação mudar.`)) run(() => api('/para-fechar/ocultar', { method: 'POST', body: { key: it.key } }), 'Tirado da lista.'); };
-  const doneTodo = (it) => run(() => api(`/agentes/afazeres/${it.todo_id}`, { method: 'PATCH', body: { done: true } }), 'Feito ✓');
+  const doneTodo = (it) => run(() => api(`/agentes/afazeres/${it.todo_id}`, { method: 'PATCH', body: { done: !it.done } }), it.done ? 'Voltou para a lista.' : 'Feito ✓');
   const anotar = async (e) => {
     e.preventDefault();
     if (!text.trim()) return;
@@ -63,7 +63,9 @@ export default function ParaFechar() {
       {(d) => {
         const done = d.focus.filter((f) => f.done).length;
         const inFocus = new Set(d.focus.map((f) => f.source));
-        const list = d.items.filter((it) => (tab === 'semana' ? it.when === 'hoje' || it.when === 'semana' : it.when === tab));
+        const list = d.items.filter((it) => (tab === 'semana' ? !it.done : it.when === tab));
+        const total = d.items.length;
+        const feitas = d.counts.feito;
         return (
           <div className="stack" style={{ gap: 18, marginBottom: 18 }}>
             <div className="card pf-card">
@@ -101,24 +103,22 @@ export default function ParaFechar() {
 
             <div className="card pf-card">
               <div className="spread">
-                <div><h3 style={{ margin: 0 }}>✅ Para fechar</h3><div className="small muted">O que o sistema achou sozinho + o que você anotou com a Sol.</div></div>
+                <div><h3 style={{ margin: 0 }}>✅ Tarefas da semana</h3><div className="small muted">Anote o que precisa fazer e acompanhe o que já foi feito. {total ? `${feitas} de ${total} feitas.` : ''}</div></div>
                 <button className="btn primary" onClick={() => setAdding((v) => !v)}>+ Anotar</button>
               </div>
               {adding && (
                 <form className="row" onSubmit={anotar} style={{ marginTop: 10 }}>
-                  <input autoFocus value={text} onChange={(e) => setText(e.target.value)} placeholder="O que precisa fechar hoje?" style={{ flex: 1 }} />
+                  <input autoFocus value={text} onChange={(e) => setText(e.target.value)} placeholder="O que precisa fazer?" style={{ flex: 1 }} />
                   <button className="btn primary">Anotar</button>
                 </form>
               )}
               <div className="tabs" style={{ marginTop: 10 }}>
-                {TABS.map(([k, l]) => <button key={k} className={tab === k ? 'active' : ''} onClick={() => setTab(k)}>{l} ({d.counts[k]})</button>)}
+                {TABS.map(([k, l]) => <button key={k} className={tab === k ? 'active' : ''} onClick={() => setTab(k)}>{l} ({d.counts[k] || 0})</button>)}
               </div>
-              {!list.length && <div className="empty">{tab === 'atrasado' ? 'Nada atrasado. ✓' : 'Nada para fechar aqui. ✓'}</div>}
+              {!list.length && <div className="empty">{tab === 'feito' ? 'Nada concluído ainda nesta semana.' : 'Nenhuma tarefa aqui. Clique em + Anotar.'}</div>}
               {list.map((it) => (
-                <div key={it.key} className="pf-li">
-                  {it.source === 'sol'
-                    ? <button className="pf-cb" onClick={() => doneTodo(it)} title="Marcar como feito" aria-label="Marcar como feito" />
-                    : <span className="pf-dot" />}
+                <div key={it.key} className={`pf-li ${it.done ? 'done' : ''}`}>
+                  <button className={`pf-cb ${it.done ? 'on' : ''}`} onClick={() => doneTodo(it)} title={it.done ? 'Desfazer' : 'Marcar como feito'} aria-label={it.done ? 'Desfazer' : 'Marcar como feito'}>{it.done ? '✓' : ''}</button>
                   <div className="grow">
                     {editing?.kind === 'todo' && editing.id === it.todo_id ? (
                       <form onSubmit={saveEdit} className="row"><input autoFocus value={editing.text} onChange={(e) => setEditing({ ...editing, text: e.target.value })} style={{ flex: 1 }} /><button className="btn sm primary">Salvar</button><button type="button" className="btn sm" onClick={() => setEditing(null)}>Cancelar</button></form>
@@ -131,7 +131,7 @@ export default function ParaFechar() {
                   {it.link && <Link className="btn sm" to={it.link}>{it.action || 'Abrir'}</Link>}
                   {it.source === 'sol' && <button className="btn sm ghost" onClick={() => setEditing({ kind: 'todo', id: it.todo_id, text: it.text })} title="Editar" aria-label="Editar">✎</button>}
                   <button className="btn sm ghost danger" onClick={() => (it.source === 'sol' ? delTodo(it) : hideAuto(it))} title={it.source === 'sol' ? 'Apagar' : 'Tirar da lista'} aria-label="Apagar">🗑</button>
-                  {inFocus.has(it.key)
+                  {it.done ? null : inFocus.has(it.key)
                     ? <span className="small muted">★ no foco</span>
                     : <button className="btn sm ghost pf-pin" onClick={() => addFocus(it)} disabled={d.focus.length >= 3} title={d.focus.length >= 3 ? 'O foco já tem 3 prioridades' : 'Levar para o foco do dia'}>☆ focar</button>}
                 </div>
