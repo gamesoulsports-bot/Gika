@@ -319,18 +319,19 @@ r.get('/agenda', requireModule('agenda'), (req, res) => {
 });
 
 // ---------- Escritório virtual: cada setor da Gika é um agente com a sua fila de trabalho ----------
-r.get('/escritorio-virtual', (req, res, next) => (canAccess(req.user, 'agentes') || canAccess(req.user, 'escritorio_virtual') ? next() : requireModule('agentes')(req, res, next)), (req, res) => {
+/** Filas de pendências por agente (usadas no Escritório virtual e no "Para fechar" do CEO 360). */
+function buildAgents(user) {
   const p = pendencies();
   const t = today();
   const todayEvents = db
     .prepare(
-      `SELECT e.id, e.title, e.start_at, s.full_name student_name FROM events e LEFT JOIN students s ON s.id = e.student_id
+      `SELECT e.id, e.title, e.start_at, e.business, s.full_name student_name FROM events e LEFT JOIN students s ON s.id = e.student_id
        WHERE e.status = 'pendente' AND substr(e.start_at,1,10) = ? ORDER BY e.start_at`
     )
     .all(t);
   const hm = (s) => String(s).slice(11, 16);
   const money = (v) => 'R$ ' + Number(v || 0).toFixed(2).replace('.', ',');
-  const item = (text, detail, link, urgent = false) => ({ text, detail, link, urgent });
+  const item = (text, detail, link, urgent = false, due = null, biz = null) => ({ text, detail, link, urgent, due: due ? String(due).slice(0, 10) : null, biz });
   const BIZ = { grupo: 'Grupo', gika: 'Gika', gfit: 'GFIT', gamesoul: 'Game Soul', pessoal: 'Pessoal' };
   const billing = billingBoard(t, 7).filter((b) => b.situation === 'vencido' || b.situation === 'vencendo');
   const agents = [
@@ -343,25 +344,25 @@ r.get('/escritorio-virtual', (req, res, next) => (canAccess(req.user, 'agentes')
     },
     {
       key: 'relacionamento', module: 'alunos', name: 'Rafa', role: 'Relacionamento', link: '/alunos',
-      items: p.renewals.map((s) => item(`Renovação de ${s.full_name}`, `contrato até ${brd(s.contract_end_date)}`, `/alunos/${s.id}`, s.contract_end_date < t)),
+      items: p.renewals.map((s) => item(`Renovação de ${s.full_name}`, `contrato até ${brd(s.contract_end_date)}`, `/alunos/${s.id}`, s.contract_end_date < t, s.contract_end_date)),
     },
     {
       key: 'financeiro', module: 'financeiro', name: 'Léo', role: 'Mensalidades Gika', link: '/gika',
-      items: billing.map((b) => item(`${b.situation === 'vencido' ? 'Cobrar' : 'Lembrar'} ${b.full_name}`, `${money(b.amount)} · vence ${brd(b.due_date)}`, `/alunos/${b.student_id}`, b.situation === 'vencido')),
+      items: billing.map((b) => item(`${b.situation === 'vencido' ? 'Cobrar' : 'Lembrar'} ${b.full_name}`, `${money(b.amount)} · vence ${brd(b.due_date)}`, `/alunos/${b.student_id}`, b.situation === 'vencido', b.due_date)),
     },
     {
       key: 'avaliacoes', module: 'alunos', name: 'Ana', role: 'Avaliações', link: '/alunos',
       items: [
         // Só avaliações com data marcada (os alunos sem avaliação cadastrada não entram na fila).
-        ...p.pendingAssessments.filter((s) => s.scheduled).map((s) => item(`Avaliar ${s.full_name}`, `agendada ${brd(s.scheduled)}`, `/alunos/${s.id}?tab=avaliacoes`, s.scheduled < t)),
-        ...p.reassessments.map((s) => item(`Reavaliar ${s.full_name}`, `prevista ${brd(s.due)}`, `/alunos/${s.id}?tab=avaliacoes`, s.due < t)),
+        ...p.pendingAssessments.filter((s) => s.scheduled).map((s) => item(`Avaliar ${s.full_name}`, `agendada ${brd(s.scheduled)}`, `/alunos/${s.id}?tab=avaliacoes`, s.scheduled < t, s.scheduled)),
+        ...p.reassessments.map((s) => item(`Reavaliar ${s.full_name}`, `prevista ${brd(s.due)}`, `/alunos/${s.id}?tab=avaliacoes`, s.due < t, s.due)),
       ],
     },
     {
       key: 'treinos', module: 'treinamentos', name: 'Téo', role: 'Treinos', link: '/treinamentos',
       // Só o que está no Kanban de treinos: em montagem, em revisão, vencidos ou perto de vencer.
       items: [
-        ...p.plansToUpdate.map((x) => item(`${['entregue', 'vencido'].includes(x.status) ? 'Atualizar' : 'Finalizar'} treino de ${x.full_name}`, x.due ? `vence ${brd(x.due)}` : 'em montagem', `/treinamentos?plan=${x.id}`, x.expired)),
+        ...p.plansToUpdate.map((x) => item(`${['entregue', 'vencido'].includes(x.status) ? 'Atualizar' : 'Finalizar'} treino de ${x.full_name}`, x.due ? `vence ${brd(x.due)}` : 'em montagem', `/treinamentos?plan=${x.id}`, x.expired, x.due)),
       ],
     },
     {
@@ -371,32 +372,32 @@ r.get('/escritorio-virtual', (req, res, next) => (canAccess(req.user, 'agentes')
     {
       key: 'agenda', module: 'agenda', name: 'Sol', role: 'Secretaria', link: '/agenda',
       items: [
-        ...p.overdueEvents.map((e) => item(`Atrasado: ${e.title}`, brd(e.start_at), '/agenda', true)),
-        ...todayEvents.map((e) => item(`${hm(e.start_at)} ${e.title}`, e.student_name || 'hoje', '/agenda')),
+        ...p.overdueEvents.map((e) => item(`Atrasado: ${e.title}`, brd(e.start_at), '/agenda', true, e.start_at)),
+        ...todayEvents.map((e) => item(`${hm(e.start_at)} ${e.title}`, e.student_name || 'hoje', '/agenda', false, e.start_at, e.business)),
       ],
     },
     // ---- Agentes do grupo inteiro ----
     {
       key: 'ceo', module: 'estrategia', name: 'Cora', role: 'CEO 360', link: '/estrategia',
       items: db.prepare(`SELECT id, business, title, progress, due_date, status FROM goals WHERE status IN ('aberta','atrasada') AND due_date IS NOT NULL AND due_date <= ? ORDER BY due_date LIMIT 40`).all(addDays(t, 30))
-        .map((g) => item(`Meta: ${g.title}`, `${BIZ[g.business] || g.business || ''} · ${g.progress || 0}% · prazo ${brd(g.due_date)}`, `/estrategia?empresa=${g.business}`, g.status === 'atrasada' || g.due_date < t)),
+        .map((g) => item(`Meta: ${g.title}`, `${BIZ[g.business] || g.business || ''} · ${g.progress || 0}% · prazo ${brd(g.due_date)}`, `/estrategia?empresa=${g.business}`, g.status === 'atrasada' || g.due_date < t, g.due_date, g.business)),
     },
     {
       key: 'marketing', module: 'marketing', name: 'Mel', role: 'Marketing', link: '/marketing',
       items: db.prepare(`SELECT id, business, title, date, status FROM marketing_items WHERE status <> 'publicado' AND date IS NOT NULL AND date <= ? ORDER BY date LIMIT 40`).all(addDays(t, 7))
-        .map((m) => item(`${m.status === 'ideia' ? 'Produzir' : m.status === 'agendado' ? 'Conferir publicação' : 'Finalizar'}: ${m.title}`, `${BIZ[m.business] || m.business || ''} · ${brd(m.date)}`, `/marketing?empresa=${m.business}`, m.date < t)),
+        .map((m) => item(`${m.status === 'ideia' ? 'Produzir' : m.status === 'agendado' ? 'Conferir publicação' : 'Finalizar'}: ${m.title}`, `${BIZ[m.business] || m.business || ''} · ${brd(m.date)}`, `/marketing?empresa=${m.business}`, m.date < t, m.date, m.business)),
     },
     {
       key: 'financeiro_grupo', module: 'financeiro', name: 'Nina', role: 'Financeiro do grupo', link: '/financeiro?empresa=grupo',
       items: db.prepare(`SELECT id, business, kind, description, amount, due_date FROM finance_entries WHERE (paid IS NULL OR paid = 0) AND student_id IS NULL AND due_date <= ? ORDER BY due_date LIMIT 60`).all(addDays(t, 7))
-        .map((f) => item(`${f.kind === 'receita' ? 'Receber' : 'Pagar'}: ${f.description}`, `${BIZ[f.business] || f.business} · ${money(f.amount)} · ${f.due_date < t ? 'venceu' : 'vence'} ${brd(f.due_date)}`, `/financeiro?empresa=${f.business}`, f.due_date < t)),
+        .map((f) => item(`${f.kind === 'receita' ? 'Receber' : 'Pagar'}: ${f.description}`, `${BIZ[f.business] || f.business} · ${money(f.amount)} · ${f.due_date < t ? 'venceu' : 'vence'} ${brd(f.due_date)}`, `/financeiro?empresa=${f.business}`, f.due_date < t, f.due_date, f.business)),
     },
     {
       key: 'gfit', module: 'gfit_clientes', name: 'Gui', role: 'GFIT Trainer', link: '/gfit-assinantes',
       items: [
         ...db.prepare(`SELECT id, name FROM gfit_customers WHERE status = 'inadimplente' ORDER BY name`).all().map((c) => item(`Cobrar ${c.name}`, 'assinatura inadimplente', '/gfit-assinantes', true)),
         ...db.prepare(`SELECT id, name, start_date FROM gfit_customers WHERE status = 'trial' ORDER BY start_date`).all().map((c) => item(`Converter teste: ${c.name}`, c.start_date ? `em teste desde ${brd(c.start_date)}` : 'em teste', '/gfit-assinantes')),
-        ...db.prepare(`SELECT id, name, renewal_date FROM gfit_customers WHERE status = 'ativo' AND renewal_date IS NOT NULL AND renewal_date <= ? ORDER BY renewal_date`).all(addDays(t, 7)).map((c) => item(`Renovação de ${c.name}`, `${brd(c.renewal_date)}`, '/gfit-assinantes', c.renewal_date < t)),
+        ...db.prepare(`SELECT id, name, renewal_date FROM gfit_customers WHERE status = 'ativo' AND renewal_date IS NOT NULL AND renewal_date <= ? ORDER BY renewal_date`).all(addDays(t, 7)).map((c) => item(`Renovação de ${c.name}`, `${brd(c.renewal_date)}`, '/gfit-assinantes', c.renewal_date < t, c.renewal_date)),
       ],
     },
     {
@@ -408,12 +409,99 @@ r.get('/escritorio-virtual', (req, res, next) => (canAccess(req.user, 'agentes')
           .map((g) => item(`Repor estoque: ${g.name}`, `${g.stock} em estoque (mínimo ${g.min_stock})`, '/gamesoul-produtos', g.stock <= 0)),
       ],
     },
-  ].filter((a) => canAccess(req.user, a.module));
+  ].filter((a) => canAccess(user, a.module));
+  const AGENT_BIZ = { comercial: 'gika', relacionamento: 'gika', financeiro: 'gika', avaliacoes: 'gika', treinos: 'gika', consultoria: 'gika', agenda: 'grupo', gfit: 'gfit', gamesoul: 'gamesoul' };
+  for (const a of agents) for (const it of a.items) if (!it.biz) it.biz = AGENT_BIZ[a.key] || 'grupo';
+  return { agents, t };
+}
+
+r.get('/escritorio-virtual', (req, res, next) => (canAccess(req.user, 'agentes') || canAccess(req.user, 'escritorio_virtual') ? next() : requireModule('agentes')(req, res, next)), (req, res) => {
+  const { agents, t } = buildAgents(req.user);
 
   const feed = req.user.role === 'admin'
     ? db.prepare(`SELECT id, at, user_name, entity, action, summary FROM audit_log WHERE user_id IS NOT NULL ORDER BY id DESC LIMIT 12`).all()
     : db.prepare(`SELECT id, at, user_name, entity, action, summary FROM audit_log WHERE user_id = ? ORDER BY id DESC LIMIT 12`).all(req.user.id);
   res.json({ agents, feed, today: t });
+});
+
+// ---------- Para fechar + Foco do dia (CEO 360) ----------
+export function migrateFocus() {
+  db.exec(`CREATE TABLE IF NOT EXISTS daily_focus (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER NOT NULL,
+    date TEXT NOT NULL,
+    text TEXT NOT NULL,
+    business TEXT,
+    link TEXT,
+    source TEXT,
+    done INTEGER NOT NULL DEFAULT 0,
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+  )`);
+  db.exec('CREATE INDEX IF NOT EXISTS idx_focus_user ON daily_focus(user_id, date)');
+}
+const focusOf = (userId, date) => db.prepare('SELECT id, text, business, link, source, done FROM daily_focus WHERE user_id = ? AND date = ? ORDER BY id').all(userId, date).map((f) => ({ ...f, done: !!f.done }));
+
+r.get('/para-fechar', (req, res) => {
+  migrateFocus();
+  const { agents, t } = buildAgents(req.user);
+  const week = addDays(t, 7);
+  const items = [];
+  for (const a of agents) {
+    for (const it of a.items) {
+      const when = it.due && it.due < t ? 'atrasado' : it.due === t ? 'hoje' : !it.due && it.urgent ? 'atrasado' : !it.due ? 'hoje' : it.due <= week ? 'semana' : null;
+      if (!when) continue;
+      items.push({ key: `${a.key}:${it.link}:${it.text}`, text: it.text, detail: it.detail, link: it.link, business: it.biz, when, source: 'auto', area: a.role });
+    }
+  }
+  // Assinaturas que cobram nos próximos 7 dias.
+  if (canAccess(req.user, 'financeiro')) {
+    try {
+      for (const s of db.prepare(`SELECT id, business, name, amount, next_charge FROM subscriptions WHERE status = 'ativa' AND next_charge IS NOT NULL AND next_charge <= ? ORDER BY next_charge`).all(week)) {
+        items.push({ key: `sub:${s.id}`, text: `Assinatura ${s.name} cobra R$ ${Number(s.amount || 0).toFixed(2).replace('.', ',')}`, detail: `${s.next_charge < t ? 'venceu' : 'cobra'} ${brd(s.next_charge)}`, link: `/financeiro?empresa=${s.business}&aba=assinaturas`, business: s.business, when: s.next_charge < t ? 'atrasado' : s.next_charge === t ? 'hoje' : 'semana', source: 'auto', area: 'Assinaturas' });
+      }
+    } catch { /* tabela ainda não existe */ }
+  }
+  // Os afazeres anotados com a Sol (lista pessoal da semana).
+  const DAYIDX = { seg: 1, ter: 2, qua: 3, qui: 4, sex: 5, sab: 6, dom: 0 };
+  const todayIdx = new Date(`${t}T12:00:00Z`).getUTCDay();
+  for (const w of db.prepare(`SELECT id, text, day, priority, amount, week FROM weekly_todos WHERE user_id = ? AND done = 0 ORDER BY id`).all(req.user.id)) {
+    const urgent = w.priority === 'urgente';
+    const when = urgent || (w.day && DAYIDX[w.day] === todayIdx) ? 'hoje' : 'semana';
+    items.push({ key: `todo:${w.id}`, todo_id: w.id, text: w.text, detail: w.amount ? `R$ ${Number(w.amount).toFixed(2).replace('.', ',')}` : (w.priority === 'contas' ? 'conta' : null), link: null, business: w.priority === 'contas' ? 'pessoal' : null, when, source: 'sol', area: 'Anotado com a Sol' });
+  }
+  const focus = focusOf(req.user.id, t);
+  const counts = { hoje: 0, semana: 0, atrasado: 0 };
+  for (const it of items) counts[it.when] += 1;
+  counts.semana += counts.hoje; // "Esta semana" inclui o de hoje
+  res.json({ today: t, focus, items, counts });
+});
+
+r.post('/foco', (req, res) => {
+  migrateFocus();
+  const t = today();
+  const text = String(req.body?.text || '').trim().slice(0, 200);
+  if (!text) throw new HttpError(400, 'Escreva a prioridade.');
+  const cur = focusOf(req.user.id, t);
+  if (cur.length >= 3) throw new HttpError(400, 'O foco do dia já tem 3 prioridades. Conclua ou tire uma antes.');
+  if (req.body?.source && cur.some((f) => f.source === req.body.source)) throw new HttpError(400, 'Esse item já está no foco do dia.');
+  db.prepare('INSERT INTO daily_focus (user_id, date, text, business, link, source) VALUES (?,?,?,?,?,?)').run(req.user.id, t, text, req.body?.business || null, req.body?.link || null, req.body?.source || null);
+  res.status(201).json(focusOf(req.user.id, t));
+});
+r.patch('/foco/:id', (req, res) => {
+  migrateFocus();
+  const row = db.prepare('SELECT * FROM daily_focus WHERE id = ? AND user_id = ?').get(id(req), req.user.id);
+  if (!row) throw new HttpError(404, 'Prioridade não encontrada.');
+  const done = !!req.body?.done;
+  db.prepare('UPDATE daily_focus SET done = ? WHERE id = ?').run(done ? 1 : 0, row.id);
+  // Prioridade que veio da lista da Sol: marca lá também.
+  const m = /^todo:(\d+)$/.exec(row.source || '');
+  if (m) db.prepare('UPDATE weekly_todos SET done = ?, done_at = ? WHERE id = ? AND user_id = ?').run(done ? 1 : 0, done ? new Date().toISOString() : null, Number(m[1]), req.user.id);
+  res.json(focusOf(req.user.id, row.date));
+});
+r.delete('/foco/:id', (req, res) => {
+  migrateFocus();
+  db.prepare('DELETE FROM daily_focus WHERE id = ? AND user_id = ?').run(id(req), req.user.id);
+  res.status(204).end();
 });
 
 export default r;

@@ -4,6 +4,7 @@ import { api, br, brDateTime, data } from '../../api.js';
 import { EditButton, Kpi, Loading, PageHead, useLoad } from '../../components/ui.jsx';
 import { BarChart } from '../../components/Charts.jsx';
 import { BizTag, BusinessTabs, Progress, money, useBusiness } from '../../components/office.jsx';
+import ParaFechar from '../../components/ParaFechar.jsx';
 
 const HORIZON = { semana: 'Semana', mes: 'Mês', trimestre: 'Trimestre', semestre: 'Semestre', ano: 'Ano' };
 const MK = [['ideia', 'Ideias'], ['producao', 'Em produção'], ['agendado', 'Agendados'], ['publicado', 'Publicados']];
@@ -29,6 +30,7 @@ export default function Ceo() {
   return (
     <div>
       <PageHead title="CEO 360" sub={biz === 'grupo' ? 'Grupo / Ecossistema: Gika Treinadora, GFIT Trainer e Game Soul Sports somadas, mais as contas do grupo. O Pessoal fica separado.' : 'Visão executiva da empresa selecionada.'} />
+      <ParaFechar />
       <BusinessTabs value={biz} onChange={setBusiness} />
       <Shortcuts />
       <Loading state={state}>
