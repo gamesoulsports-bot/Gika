@@ -32,6 +32,7 @@ export default function ParaFechar() {
   const [tab, setTab] = useState('hoje');
   const [text, setText] = useState('');
   const [adding, setAdding] = useState(false);
+  const [editing, setEditing] = useState(null); // { kind: 'foco'|'todo', id, text }
   const state = useLoad(() => api('/para-fechar'), [rk]);
   const reload = () => setRk((x) => x + 1);
   const run = async (fn, ok) => { try { await fn(); if (ok) toast(ok); reload(); } catch (e) { toast(e.message, 'error'); } };
@@ -39,6 +40,16 @@ export default function ParaFechar() {
   const addFocus = (it) => run(() => api('/foco', { method: 'POST', body: { text: it.text, business: it.business, link: it.link, source: it.key } }), 'Foi para o foco do dia.');
   const toggleFocus = (f) => run(() => api(`/foco/${f.id}`, { method: 'PATCH', body: { done: !f.done } }));
   const removeFocus = (f) => run(() => api(`/foco/${f.id}`, { method: 'DELETE' }));
+  const saveEdit = async (e) => {
+    e.preventDefault();
+    const ed = editing; if (!ed?.text.trim()) return;
+    await run(() => (ed.kind === 'foco'
+      ? api(`/foco/${ed.id}`, { method: 'PATCH', body: { text: ed.text.trim() } })
+      : api(`/agentes/afazeres/${ed.id}`, { method: 'PATCH', body: { text: ed.text.trim() } })), 'Alterado.');
+    setEditing(null);
+  };
+  const delTodo = (it) => { if (confirm(`Apagar "${it.text}" da sua lista?`)) run(() => api(`/agentes/afazeres/${it.todo_id}`, { method: 'DELETE' }), 'Apagado.'); };
+  const hideAuto = (it) => { if (confirm(`Tirar "${it.text}" da lista? Ele volta se a situação mudar.`)) run(() => api('/para-fechar/ocultar', { method: 'POST', body: { key: it.key } }), 'Tirado da lista.'); };
   const doneTodo = (it) => run(() => api(`/agentes/afazeres/${it.todo_id}`, { method: 'PATCH', body: { done: true } }), 'Feito ✓');
   const anotar = async (e) => {
     e.preventDefault();
@@ -69,8 +80,15 @@ export default function ParaFechar() {
                   if (!f) return <div key={i} className="pf-slot empty"><div className="pf-n">{i + 1}</div><div className="small muted">Clique em ☆ focar num item da lista abaixo.</div></div>;
                   return (
                     <div key={f.id} className={`pf-slot ${f.done ? 'done' : ''}`}>
-                      <div className="spread"><div className="pf-n">{i + 1}</div><button className="btn sm ghost" onClick={() => removeFocus(f)} title="Tirar do foco" aria-label="Tirar do foco">✕</button></div>
-                      <div className="pf-t">{f.link ? <Link to={f.link}>{f.text}</Link> : f.text}</div>
+                      <div className="spread"><div className="pf-n">{i + 1}</div>
+                        <div className="row" style={{ gap: 2 }}>
+                          <button className="btn sm ghost" onClick={() => setEditing({ kind: 'foco', id: f.id, text: f.text })} title="Editar" aria-label="Editar">✎</button>
+                          <button className="btn sm ghost danger" onClick={() => removeFocus(f)} title="Apagar do foco" aria-label="Apagar do foco">🗑</button>
+                        </div>
+                      </div>
+                      {editing?.kind === 'foco' && editing.id === f.id
+                        ? <form onSubmit={saveEdit} className="row"><input autoFocus value={editing.text} onChange={(e) => setEditing({ ...editing, text: e.target.value })} style={{ flex: 1 }} /><button className="btn sm primary">Salvar</button><button type="button" className="btn sm" onClick={() => setEditing(null)}>Cancelar</button></form>
+                        : <div className="pf-t">{f.link ? <Link to={f.link}>{f.text}</Link> : f.text}</div>}
                       <div className="row" style={{ justifyContent: 'space-between' }}>
                         {f.business ? <Tag value={f.business} /> : <span />}
                         <button className={`btn sm ${f.done ? '' : 'primary'}`} onClick={() => toggleFocus(f)}>{f.done ? 'Desfazer' : '✓ Feito'}</button>
@@ -102,11 +120,17 @@ export default function ParaFechar() {
                     ? <button className="pf-cb" onClick={() => doneTodo(it)} title="Marcar como feito" aria-label="Marcar como feito" />
                     : <span className="pf-dot" />}
                   <div className="grow">
+                    {editing?.kind === 'todo' && editing.id === it.todo_id ? (
+                      <form onSubmit={saveEdit} className="row"><input autoFocus value={editing.text} onChange={(e) => setEditing({ ...editing, text: e.target.value })} style={{ flex: 1 }} /><button className="btn sm primary">Salvar</button><button type="button" className="btn sm" onClick={() => setEditing(null)}>Cancelar</button></form>
+                    ) : <>
                     <div>{it.source === 'auto' ? <Rich text={it.text} /> : it.text} {it.source === 'auto' && <span className="pf-auto">automático</span>}</div>
                     <div className="small muted">{[it.area, it.detail].filter(Boolean).join(' · ')}</div>
+                    </>}
                   </div>
                   <Tag value={it.business} />
                   {it.link && <Link className="btn sm" to={it.link}>{it.action || 'Abrir'}</Link>}
+                  {it.source === 'sol' && <button className="btn sm ghost" onClick={() => setEditing({ kind: 'todo', id: it.todo_id, text: it.text })} title="Editar" aria-label="Editar">✎</button>}
+                  <button className="btn sm ghost danger" onClick={() => (it.source === 'sol' ? delTodo(it) : hideAuto(it))} title={it.source === 'sol' ? 'Apagar' : 'Tirar da lista'} aria-label="Apagar">🗑</button>
                   {inFocus.has(it.key)
                     ? <span className="small muted">★ no foco</span>
                     : <button className="btn sm ghost pf-pin" onClick={() => addFocus(it)} disabled={d.focus.length >= 3} title={d.focus.length >= 3 ? 'O foco já tem 3 prioridades' : 'Levar para o foco do dia'}>☆ focar</button>}

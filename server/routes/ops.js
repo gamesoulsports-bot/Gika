@@ -438,6 +438,7 @@ export function migrateFocus() {
     created_at TEXT NOT NULL DEFAULT (datetime('now'))
   )`);
   db.exec('CREATE INDEX IF NOT EXISTS idx_focus_user ON daily_focus(user_id, date)');
+  db.exec(`CREATE TABLE IF NOT EXISTS hidden_pending (user_id INTEGER NOT NULL, key TEXT NOT NULL, at TEXT NOT NULL DEFAULT (datetime('now')), PRIMARY KEY (user_id, key))`);
 }
 const focusOf = (userId, date) => db.prepare('SELECT id, text, business, link, source, done FROM daily_focus WHERE user_id = ? AND date = ? ORDER BY id').all(userId, date).map((f) => ({ ...f, done: !!f.done }));
 
@@ -471,6 +472,8 @@ r.get('/para-fechar', (req, res) => {
     const when = urgent || (w.day && DAYIDX[w.day] === todayIdx) ? 'hoje' : 'semana';
     items.push({ key: `todo:${w.id}`, todo_id: w.id, text: w.text, detail: w.amount ? `R$ ${Number(w.amount).toFixed(2).replace('.', ',')}` : (w.priority === 'contas' ? 'conta' : null), link: null, business: w.priority === 'contas' ? 'pessoal' : null, when, source: 'sol', area: 'Anotado com a Sol' });
   }
+  const hidden = new Set(db.prepare('SELECT key FROM hidden_pending WHERE user_id = ?').all(req.user.id).map((h) => h.key));
+  for (let i = items.length - 1; i >= 0; i--) if (items[i].source === 'auto' && hidden.has(items[i].key)) items.splice(i, 1);
   const focus = focusOf(req.user.id, t);
   const counts = { hoje: 0, semana: 0, atrasado: 0 };
   for (const it of items) counts[it.when] += 1;
@@ -493,12 +496,26 @@ r.patch('/foco/:id', (req, res) => {
   migrateFocus();
   const row = db.prepare('SELECT * FROM daily_focus WHERE id = ? AND user_id = ?').get(id(req), req.user.id);
   if (!row) throw new HttpError(404, 'Prioridade não encontrada.');
+  if (req.body?.text !== undefined) {
+    const text = String(req.body.text || '').trim().slice(0, 200);
+    if (!text) throw new HttpError(400, 'Escreva a prioridade.');
+    db.prepare('UPDATE daily_focus SET text = ? WHERE id = ?').run(text, row.id);
+    if (req.body?.done === undefined) return res.json(focusOf(req.user.id, row.date));
+  }
   const done = !!req.body?.done;
   db.prepare('UPDATE daily_focus SET done = ? WHERE id = ?').run(done ? 1 : 0, row.id);
   // Prioridade que veio da lista da Sol: marca lá também.
   const m = /^todo:(\d+)$/.exec(row.source || '');
   if (m) db.prepare('UPDATE weekly_todos SET done = ?, done_at = ? WHERE id = ? AND user_id = ?').run(done ? 1 : 0, done ? new Date().toISOString() : null, Number(m[1]), req.user.id);
   res.json(focusOf(req.user.id, row.date));
+});
+// Ocultar uma pendência automática do "Para fechar" (volta se a situação mudar).
+r.post('/para-fechar/ocultar', (req, res) => {
+  migrateFocus();
+  const key = String(req.body?.key || '').slice(0, 400);
+  if (!key) throw new HttpError(400, 'Item inválido.');
+  db.prepare('INSERT OR IGNORE INTO hidden_pending (user_id, key) VALUES (?, ?)').run(req.user.id, key);
+  res.status(204).end();
 });
 r.delete('/foco/:id', (req, res) => {
   migrateFocus();
