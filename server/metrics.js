@@ -173,7 +173,7 @@ export function pendencies() {
 
   const plansToUpdate = db
     .prepare(
-      `SELECT tp.id, tp.name, tp.student_id, s.full_name, tp.review_date, tp.end_date, tp.status
+      `SELECT tp.id, tp.name, tp.student_id, CASE WHEN tp.person = 'dupla' AND s.partner_name IS NOT NULL AND s.partner_name != '' THEN s.partner_name ELSE s.full_name END full_name, tp.review_date, tp.end_date, tp.status
        FROM training_plans tp JOIN students s ON s.id = tp.student_id
        WHERE s.status = 'ativo' AND (
          (tp.status = 'entregue' AND ((tp.review_date IS NOT NULL AND tp.review_date <= ?) OR (tp.end_date IS NOT NULL AND tp.end_date <= ?)))

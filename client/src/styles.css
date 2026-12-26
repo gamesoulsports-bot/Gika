@@ -1312,3 +1312,5 @@ input, select, textarea { border-radius: 5px; }
 .pf-dot { width: 8px; height: 8px; border-radius: 50%; background: #e8c547; flex: none; margin: 0 5px; }
 .pf-auto { font-size: 10.5px; color: #888; border: 1px dashed #ccc; border-radius: 5px; padding: 1px 6px; margin-left: 4px; white-space: nowrap; }
 .pf-pin { color: #8a6d00; white-space: nowrap; }
+.pf-tag { font-size: 11px; border-radius: 999px; padding: 2px 9px; font-weight: 600; white-space: nowrap; background: #eee; color: #444; }
+.pf-gika { background: #fff1c7; color: #8a6d00; } .pf-gfit { background: #e8f6d9; color: #3d6b12; } .pf-gamesoul { background: #e6f3ff; color: #1f5f99; } .pf-pessoal { background: #f1e9ff; color: #5b3d99; }

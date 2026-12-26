@@ -446,18 +446,20 @@ r.get('/para-fechar', (req, res) => {
   const { agents, t } = buildAgents(req.user);
   const week = addDays(t, 7);
   const items = [];
+  const ACTION = { comercial: 'Responder', relacionamento: 'Renovar', financeiro: 'Cobrar', avaliacoes: 'Avaliar', treinos: 'Abrir treino', consultoria: 'Analisar', agenda: 'Ver agenda', ceo: 'Ver meta', marketing: 'Abrir', financeiro_grupo: 'fin', gfit: 'Abrir', gamesoul: 'Abrir' };
   for (const a of agents) {
     for (const it of a.items) {
       const when = it.due && it.due < t ? 'atrasado' : it.due === t ? 'hoje' : !it.due && it.urgent ? 'atrasado' : !it.due ? 'hoje' : it.due <= week ? 'semana' : null;
       if (!when) continue;
-      items.push({ key: `${a.key}:${it.link}:${it.text}`, text: it.text, detail: it.detail, link: it.link, business: it.biz, when, source: 'auto', area: a.role });
+      const action = ACTION[a.key] === 'fin' ? (it.text.startsWith('Receber') ? 'Receber' : 'Pagar') : ACTION[a.key] || 'Abrir';
+      items.push({ key: `${a.key}:${it.link}:${it.text}`, text: it.text, detail: it.detail, link: it.link, business: it.biz, when, source: 'auto', area: a.role, action });
     }
   }
   // Assinaturas que cobram nos próximos 7 dias.
   if (canAccess(req.user, 'financeiro')) {
     try {
       for (const s of db.prepare(`SELECT id, business, name, amount, next_charge FROM subscriptions WHERE status = 'ativa' AND next_charge IS NOT NULL AND next_charge <= ? ORDER BY next_charge`).all(week)) {
-        items.push({ key: `sub:${s.id}`, text: `Assinatura ${s.name} cobra R$ ${Number(s.amount || 0).toFixed(2).replace('.', ',')}`, detail: `${s.next_charge < t ? 'venceu' : 'cobra'} ${brd(s.next_charge)}`, link: `/financeiro?empresa=${s.business}&aba=assinaturas`, business: s.business, when: s.next_charge < t ? 'atrasado' : s.next_charge === t ? 'hoje' : 'semana', source: 'auto', area: 'Assinaturas' });
+        items.push({ key: `sub:${s.id}`, text: `Assinatura ${s.name} cobra R$ ${Number(s.amount || 0).toFixed(2).replace('.', ',')}`, detail: `${s.next_charge < t ? 'venceu' : 'cobra'} ${brd(s.next_charge)}`, link: `/financeiro?empresa=${s.business}&aba=assinaturas`, business: s.business, when: s.next_charge < t ? 'atrasado' : s.next_charge === t ? 'hoje' : 'semana', source: 'auto', area: 'Assinaturas', action: 'Ver assinatura' });
       }
     } catch { /* tabela ainda não existe */ }
   }

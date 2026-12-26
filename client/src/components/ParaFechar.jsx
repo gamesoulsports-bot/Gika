@@ -2,7 +2,26 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api } from '../api.js';
 import { Loading, useLoad, useToast } from './ui.jsx';
-import { BizTag } from './office.jsx';
+import { useAuth } from '../auth.js';
+
+const SHORT = { grupo: 'Grupo', gika: 'Gika', gfit: 'GFIT', gamesoul: 'Game Soul', pessoal: 'Pessoal' };
+const Tag = ({ value }) => (value ? <span className={`pf-tag pf-${value}`}>{SHORT[value] || value}</span> : null);
+// Destaca o nome no texto (ex.: "Analisar check-in de **Rochely**").
+function Rich({ text }) {
+  const m = /^(.*?\b(?:de|da|do|:)\s)(.+)$/.exec(text);
+  return m ? <>{m[1]}<b>{m[2]}</b></> : text;
+}
+const WEEKDAYS = ['Domingo', 'Segunda-feira', 'Terça-feira', 'Quarta-feira', 'Quinta-feira', 'Sexta-feira', 'Sábado'];
+const MONTHS = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
+export function Greeting() {
+  const { user } = useAuth() || {};
+  const now = new Date();
+  const h = now.getHours();
+  const hi = h < 12 ? 'bom dia' : h < 18 ? 'boa tarde' : 'boa noite';
+  const first = String(user?.name || '').trim().split(/\s+/)[0];
+  const nm = first ? first[0].toUpperCase() + first.slice(1) : '';
+  return <>{WEEKDAYS[now.getDay()]}, {now.getDate()} de {MONTHS[now.getMonth()]} · {hi}{nm ? `, ${nm}` : ''}</>;
+}
 
 const TABS = [['hoje', 'Hoje'], ['semana', 'Esta semana'], ['atrasado', 'Atrasados']];
 
@@ -38,7 +57,7 @@ export default function ParaFechar() {
           <div className="stack" style={{ gap: 18, marginBottom: 18 }}>
             <div className="card pf-card">
               <div className="spread">
-                <div><h3 style={{ margin: 0 }}>Foco do dia</h3><div className="small muted">Só 3 coisas. Se fizer essas, o dia valeu.</div></div>
+                <div><h3 style={{ margin: 0 }}>⭐ Foco do dia</h3><div className="small muted">Só 3 coisas. Se fizer essas, o dia valeu.</div></div>
                 <div style={{ width: 220 }}>
                   <div className="spread small muted"><span>{done} de {d.focus.length || 3} feitas</span><span>{d.focus.length ? Math.round((done / d.focus.length) * 100) : 0}%</span></div>
                   <div className="pf-bar"><i style={{ width: `${d.focus.length ? (done / d.focus.length) * 100 : 0}%` }} /></div>
@@ -53,7 +72,7 @@ export default function ParaFechar() {
                       <div className="spread"><div className="pf-n">{i + 1}</div><button className="btn sm ghost" onClick={() => removeFocus(f)} title="Tirar do foco" aria-label="Tirar do foco">✕</button></div>
                       <div className="pf-t">{f.link ? <Link to={f.link}>{f.text}</Link> : f.text}</div>
                       <div className="row" style={{ justifyContent: 'space-between' }}>
-                        {f.business ? <BizTag value={f.business} /> : <span />}
+                        {f.business ? <Tag value={f.business} /> : <span />}
                         <button className={`btn sm ${f.done ? '' : 'primary'}`} onClick={() => toggleFocus(f)}>{f.done ? 'Desfazer' : '✓ Feito'}</button>
                       </div>
                     </div>
@@ -64,7 +83,7 @@ export default function ParaFechar() {
 
             <div className="card pf-card">
               <div className="spread">
-                <div><h3 style={{ margin: 0 }}>Para fechar</h3><div className="small muted">O que o sistema achou sozinho + o que você anotou com a Sol.</div></div>
+                <div><h3 style={{ margin: 0 }}>✅ Para fechar</h3><div className="small muted">O que o sistema achou sozinho + o que você anotou com a Sol.</div></div>
                 <button className="btn primary" onClick={() => setAdding((v) => !v)}>+ Anotar</button>
               </div>
               {adding && (
@@ -83,11 +102,11 @@ export default function ParaFechar() {
                     ? <button className="pf-cb" onClick={() => doneTodo(it)} title="Marcar como feito" aria-label="Marcar como feito" />
                     : <span className="pf-dot" />}
                   <div className="grow">
-                    <div>{it.text} {it.source === 'auto' && <span className="pf-auto">automático</span>}</div>
+                    <div>{it.source === 'auto' ? <Rich text={it.text} /> : it.text} {it.source === 'auto' && <span className="pf-auto">automático</span>}</div>
                     <div className="small muted">{[it.area, it.detail].filter(Boolean).join(' · ')}</div>
                   </div>
-                  {it.business && <BizTag value={it.business} />}
-                  {it.link && <Link className="btn sm" to={it.link}>Abrir</Link>}
+                  <Tag value={it.business} />
+                  {it.link && <Link className="btn sm" to={it.link}>{it.action || 'Abrir'}</Link>}
                   {inFocus.has(it.key)
                     ? <span className="small muted">★ no foco</span>
                     : <button className="btn sm ghost pf-pin" onClick={() => addFocus(it)} disabled={d.focus.length >= 3} title={d.focus.length >= 3 ? 'O foco já tem 3 prioridades' : 'Levar para o foco do dia'}>☆ focar</button>}

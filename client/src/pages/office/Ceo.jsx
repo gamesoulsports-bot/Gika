@@ -1,10 +1,11 @@
 import { useNavigate } from 'react-router-dom';
 import { BUSINESSES, optionLabel } from '@shared/schema.js';
 import { api, br, brDateTime, data } from '../../api.js';
-import { EditButton, Kpi, Loading, PageHead, useLoad } from '../../components/ui.jsx';
+import { EditButton, Kpi, Loading, PageHead, Tabs, useLoad } from '../../components/ui.jsx';
 import { BarChart } from '../../components/Charts.jsx';
 import { BizTag, BusinessTabs, Progress, money, useBusiness } from '../../components/office.jsx';
-import ParaFechar from '../../components/ParaFechar.jsx';
+import ParaFechar, { Greeting } from '../../components/ParaFechar.jsx';
+import { useState } from 'react';
 
 const HORIZON = { semana: 'Semana', mes: 'Mês', trimestre: 'Trimestre', semestre: 'Semestre', ano: 'Ano' };
 const MK = [['ideia', 'Ideias'], ['producao', 'Em produção'], ['agendado', 'Agendados'], ['publicado', 'Publicados']];
@@ -27,10 +28,15 @@ export default function Ceo() {
   const [business, setBusiness] = useBusiness();
   const biz = business || 'grupo';
   const state = useLoad(() => api(`/office/overview?business=${biz}`), [biz]);
+  const [view, setView] = useState(() => localStorage.getItem('ceo_view') || 'dia');
+  const pick = (v) => { localStorage.setItem('ceo_view', v); setView(v); };
   return (
     <div>
-      <PageHead title="CEO 360" sub={biz === 'grupo' ? 'Grupo / Ecossistema: Gika Treinadora, GFIT Trainer e Game Soul Sports somadas, mais as contas do grupo. O Pessoal fica separado.' : 'Visão executiva da empresa selecionada.'} />
-      <ParaFechar />
+      <PageHead title="CEO 360" sub={<Greeting />} />
+      <Tabs tabs={[['dia', 'Meu dia'], ['empresa', 'Visão das empresas']]} value={view} onChange={pick} />
+      {view === 'dia' && <ParaFechar />}
+      {view === 'empresa' && <div className="small muted" style={{ marginBottom: 10 }}>{biz === 'grupo' ? 'Grupo / Ecossistema: Gika Treinadora, GFIT Trainer e Game Soul Sports somadas, mais as contas do grupo. O Pessoal fica separado.' : 'Visão executiva da empresa selecionada.'}</div>}
+      {view === 'empresa' && <>
       <BusinessTabs value={biz} onChange={setBusiness} />
       <Shortcuts />
       <Loading state={state}>
@@ -154,6 +160,7 @@ export default function Ceo() {
           </div>
         )}
       </Loading>
+      </>}
     </div>
   );
 }
