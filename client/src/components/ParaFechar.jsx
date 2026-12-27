@@ -23,7 +23,7 @@ export function Greeting() {
   return <>{WEEKDAYS[now.getDay()]}, {now.getDate()} de {MONTHS[now.getMonth()]} · {hi}{nm ? `, ${nm}` : ''}</>;
 }
 
-const TABS = [['hoje', 'Hoje'], ['semana', 'Esta semana'], ['feito', 'Feitas'], ['notas', '📝 Notas']];
+const TABS = [['hoje', 'Hoje'], ['semana', 'Esta semana'], ['feito', 'Feitas']];
 
 /** Foco do dia (3 prioridades) + "Para fechar": pendências que o sistema acha sozinho e o que foi anotado com a Sol. */
 export default function ParaFechar() {
@@ -54,6 +54,12 @@ export default function ParaFechar() {
       ? api(`/foco/${ed.id}`, { method: 'PATCH', body: { text: ed.text.trim() } })
       : api(`/agentes/afazeres/${ed.id}`, { method: 'PATCH', body: { text: ed.text.trim() } })), 'Alterado.');
     setEditing(null);
+  };
+  const [noteEd, setNoteEd] = useState(null);
+  const saveNote = async (it, forced) => {
+    const t = forced !== undefined ? forced : (noteEd?.text || '');
+    await run(() => api(`/agentes/afazeres/${it.todo_id}`, { method: 'PATCH', body: { note: t.trim() || null } }), t.trim() ? 'Nota salva.' : 'Nota apagada.');
+    setNoteEd(null);
   };
   const delTodo = (it) => { if (confirm(`Apagar "${it.text}" da sua lista?`)) run(() => api(`/agentes/afazeres/${it.todo_id}`, { method: 'DELETE' }), 'Apagado.'); };
   const hideAuto = (it) => { if (confirm(`Tirar "${it.text}" da lista? Ele volta se a situação mudar.`)) run(() => api('/para-fechar/ocultar', { method: 'POST', body: { key: it.key } }), 'Tirado da lista.'); };
@@ -113,10 +119,10 @@ export default function ParaFechar() {
                 <div><h3 style={{ margin: 0 }}>✅ Tarefas da semana</h3><div className="small muted">Anote o que precisa fazer e acompanhe o que já foi feito. {total ? `${feitas} de ${total} feitas.` : ''}</div></div>
                 <div className="row">
                   <button className="btn" onClick={askSol} title="Peça para a Sol anotar, organizar a semana ou montar seu foco do dia">👩‍💼 Falar com a Sol</button>
-                  {tab !== 'notas' && <button className="btn primary" onClick={() => setAdding((v) => !v)}>+ Anotar</button>}
+                  <button className="btn primary" onClick={() => setAdding((v) => !v)}>+ Anotar</button>
                 </div>
               </div>
-              {adding && tab !== 'notas' && (
+              {adding && (
                 <form className="row" onSubmit={anotar} style={{ marginTop: 10 }}>
                   <input autoFocus value={text} onChange={(e) => setText(e.target.value)} placeholder="O que precisa fazer?" style={{ flex: 1 }} />
                   <button className="btn primary">Anotar</button>
@@ -125,9 +131,8 @@ export default function ParaFechar() {
               <div className="tabs" style={{ marginTop: 10 }}>
                 {TABS.map(([k, l]) => <button key={k} className={tab === k ? 'active' : ''} onClick={() => setTab(k)}>{l} ({d.counts[k] || 0})</button>)}
               </div>
-              {tab === 'notas' && <NotesPane onChanged={reload} />}
-              {tab !== 'notas' && !list.length && <div className="empty">{tab === 'feito' ? 'Nada concluído ainda nesta semana.' : 'Nenhuma tarefa aqui. Clique em + Anotar.'}</div>}
-              {tab !== 'notas' && list.map((it) => (
+              {!list.length && <div className="empty">{tab === 'feito' ? 'Nada concluído ainda nesta semana.' : 'Nenhuma tarefa aqui. Clique em + Anotar.'}</div>}
+              {list.map((it) => (
                 <div key={it.key} className={`pf-li ${it.done ? 'done' : ''}`}>
                   <button className={`pf-cb ${it.done ? 'on' : ''}`} onClick={() => doneTodo(it)} title={it.done ? 'Desfazer' : 'Marcar como feito'} aria-label={it.done ? 'Desfazer' : 'Marcar como feito'}>{it.done ? '✓' : ''}</button>
                   <div className="grow">
@@ -137,9 +142,18 @@ export default function ParaFechar() {
                     <div>{it.source === 'auto' ? <Rich text={it.text} /> : it.text} {it.source === 'auto' && <span className="pf-auto">automático</span>}</div>
                     <div className="small muted">{[it.area, it.detail].filter(Boolean).join(' · ')}</div>
                     </>}
+                    {it.source === 'sol' && (noteEd?.id === it.todo_id ? (
+                      <form className="pf-note-ed" onSubmit={(e) => { e.preventDefault(); saveNote(it); }}>
+                        <textarea autoFocus rows={3} value={noteEd.text} onChange={(e) => setNoteEd({ ...noteEd, text: e.target.value })} placeholder="Detalhes, telefone, combinado, o que já foi conversado…" onKeyDown={(e) => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) saveNote(it); if (e.key === 'Escape') setNoteEd(null); }} />
+                        <div className="row"><button className="btn sm primary">Salvar nota</button><button type="button" className="btn sm" onClick={() => setNoteEd(null)}>Cancelar</button>{it.note && <button type="button" className="btn sm ghost danger" onClick={() => { setNoteEd({ id: it.todo_id, text: '' }); saveNote(it, ''); }}>Apagar nota</button>}</div>
+                      </form>
+                    ) : it.note ? (
+                      <button className="pf-note-show" onClick={() => setNoteEd({ id: it.todo_id, text: it.note })} title="Editar a nota">{it.note}</button>
+                    ) : null)}
                   </div>
                   <Tag value={it.business} />
                   {it.link && <Link className="btn sm" to={it.link}>{it.action || 'Abrir'}</Link>}
+                  {it.source === 'sol' && <button className={`btn sm ghost ${it.note ? 'pf-has-note' : ''}`} onClick={() => setNoteEd(noteEd?.id === it.todo_id ? null : { id: it.todo_id, text: it.note || '' })} title={it.note ? 'Ver / editar a nota' : 'Adicionar uma nota'} aria-label="Nota">📝</button>}
                   {it.source === 'sol' && <button className="btn sm ghost" onClick={() => setEditing({ kind: 'todo', id: it.todo_id, text: it.text })} title="Editar" aria-label="Editar">✎</button>}
                   <button className="btn sm ghost danger" onClick={() => (it.source === 'sol' ? delTodo(it) : hideAuto(it))} title={it.source === 'sol' ? 'Apagar' : 'Tirar da lista'} aria-label="Apagar">🗑</button>
                   {it.done ? null : inFocus.has(it.key)
@@ -155,60 +169,3 @@ export default function ParaFechar() {
   );
 }
 
-// Notas: informações soltas que não são tarefa (telefones, combinados, ideias). A Sol também lê e guarda aqui.
-function NotesPane({ onChanged }) {
-  const toast = useToast();
-  const [notes, setNotes] = useState(null);
-  const [text, setText] = useState('');
-  const [editing, setEditing] = useState(null);
-  const [q, setQ] = useState('');
-  const load = () => api('/notas-pessoais').then(setNotes).catch((e) => toast(e.message, 'error'));
-  useEffect(() => {
-    load();
-    const h = () => load();
-    window.addEventListener('weekly', h);
-    return () => window.removeEventListener('weekly', h);
-  }, []);
-  const call = async (fn, ok) => { try { setNotes(await fn()); if (ok) toast(ok); onChanged?.(); } catch (e) { toast(e.message, 'error'); } };
-  const add = (e) => { e.preventDefault(); if (!text.trim()) return; call(() => api('/notas-pessoais', { method: 'POST', body: { text } }), 'Nota guardada.'); setText(''); };
-  const save = (e) => { e.preventDefault(); call(() => api(`/notas-pessoais/${editing.id}`, { method: 'PATCH', body: { text: editing.text } }), 'Nota atualizada.'); setEditing(null); };
-  const del = (n) => { if (window.confirm('Apagar esta nota?')) call(() => api(`/notas-pessoais/${n.id}`, { method: 'DELETE' })); };
-  const pin = (n) => call(() => api(`/notas-pessoais/${n.id}`, { method: 'PATCH', body: { pinned: !n.pinned } }));
-  if (!notes) return <div className="muted" style={{ padding: 12 }}>Carregando…</div>;
-  const shown = q.trim() ? notes.filter((n) => n.text.toLowerCase().includes(q.trim().toLowerCase())) : notes;
-  const when = (iso) => { const d = String(iso || '').slice(0, 10).split('-'); return d.length === 3 ? `${d[2]}/${d[1]}` : ''; };
-  return (
-    <div className="pf-notes">
-      <form onSubmit={add} className="pf-note-add">
-        <textarea rows={2} value={text} onChange={(e) => setText(e.target.value)} placeholder="Guarde uma informação: telefone, combinado, ideia… (não é tarefa)" onKeyDown={(e) => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) add(e); }} />
-        <button className="btn primary" disabled={!text.trim()}>Guardar nota</button>
-      </form>
-      {notes.length > 3 && <input className="pf-note-search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Buscar nas notas…" />}
-      {!notes.length && <div className="empty">Nenhuma nota ainda. Escreva acima ou diga para a Sol: "guarda essa informação: …".</div>}
-      <div className="pf-note-grid">
-        {shown.map((n) => (
-          <div key={n.id} className={`pf-note ${n.pinned ? 'pinned' : ''}`}>
-            {editing?.id === n.id ? (
-              <form onSubmit={save}>
-                <textarea autoFocus rows={4} value={editing.text} onChange={(e) => setEditing({ ...editing, text: e.target.value })} />
-                <div className="row" style={{ marginTop: 6 }}><button className="btn sm primary">Salvar</button><button type="button" className="btn sm" onClick={() => setEditing(null)}>Cancelar</button></div>
-              </form>
-            ) : (
-              <>
-                <div className="pf-note-text">{n.text}</div>
-                <div className="pf-note-foot">
-                  <span className="small muted">{n.pinned ? '📌 fixada · ' : ''}{when(n.updated_at)}</span>
-                  <span className="pf-note-act">
-                    <button className="pf-ic" title={n.pinned ? 'Desafixar' : 'Fixar no topo'} onClick={() => pin(n)}>📌</button>
-                    <button className="pf-ic" title="Editar" onClick={() => setEditing({ id: n.id, text: n.text })}>✎</button>
-                    <button className="pf-ic" title="Apagar" onClick={() => del(n)}>🗑</button>
-                  </span>
-                </div>
-              </>
-            )}
-          </div>
-        ))}
-      </div>
-    </div>
-  );
-}

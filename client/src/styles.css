@@ -1390,3 +1390,9 @@ input, select, textarea { border-radius: 5px; }
 .pf-note:hover .pf-note-act { opacity: 1; }
 .pf-ic { background: none; border: 0; cursor: pointer; font-size: 13px; padding: 2px 5px; color: #555; border-radius: 4px; }
 .pf-ic:hover { background: rgba(0,0,0,.06); color: #111; }
+.pf-note-show { display: block; width: 100%; text-align: left; margin-top: 6px; padding: 7px 10px; border: 1px solid #f1dc8a; background: #fffbea; border-radius: 8px; font: inherit; font-size: 13px; line-height: 1.45; white-space: pre-wrap; color: #333; cursor: text; }
+.pf-note-show:hover { border-color: #e8c547; }
+.pf-note-ed { margin-top: 6px; display: flex; flex-direction: column; gap: 6px; }
+.pf-note-ed textarea { width: 100%; resize: vertical; background: #fffbea; border-color: #f1dc8a; }
+.pf-has-note { background: #fffbea; }
+.wk2-note { margin-top: 3px; font-size: 12px; color: #6b5a1e; background: #fffbea; border-radius: 6px; padding: 3px 6px; white-space: pre-wrap; }

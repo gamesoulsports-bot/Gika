@@ -98,7 +98,7 @@ export default function WeeklyTodos() {
           <div className="wk-empty">{tab === 'feito' ? 'Nada concluído ainda.' : <>Nada aqui. 🌿<br />Escreva acima ou peça pra Sol: <em>"anota: pagar o IPVA na quarta"</em>.</>}</div>
         )}
         {list.map((it) => {
-          const sub = [it.carried && !it.done ? 'ficou da semana passada' : null, it.day ? DAY_LABEL[it.day] : null, it.amount != null ? money(it.amount) : null, it.note || null].filter(Boolean).join(' · ');
+          const sub = [it.carried && !it.done ? 'ficou da semana passada' : null, it.day ? DAY_LABEL[it.day] : null, it.amount != null ? money(it.amount) : null, it.priority === 'contas' ? it.note || null : null].filter(Boolean).join(' · ');
           return (
             <div key={it.id} className={`wk2-item ${it.done ? 'done' : ''}`}>
               <button className={`wk2-cb ${it.done ? 'on' : ''}`} onClick={() => toggle(it)} title={it.done ? 'Desfazer' : 'Marcar como feito'} aria-label={it.done ? `Desfazer ${it.text}` : `Marcar ${it.text} como feito`}>{it.done ? '✓' : ''}</button>
@@ -109,6 +109,7 @@ export default function WeeklyTodos() {
                   <>
                     <div>{it.text}</div>
                     {sub && <div className="wk2-sub">{sub}</div>}
+                    {it.note && it.priority !== 'contas' && <div className="wk2-note">📝 {it.note}</div>}
                   </>
                 )}
               </div>

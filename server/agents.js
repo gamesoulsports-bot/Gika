@@ -9,9 +9,9 @@ import { canAccess } from './auth.js';
 import { encrypt, decrypt } from './vault.js';
 import { syncFeed } from './calendar.js';
 import { status as msgStatus } from './messaging.js';
-import { listWeekly, addWeekly, setWeeklyDone, removeWeekly, DAYS, DAY_LABEL, PRIORITIES, PRIORITY_LABEL, weekStart } from './weekly.js';
+import { listWeekly, addWeekly, setWeeklyDone, removeWeekly, editWeekly, DAYS, DAY_LABEL, PRIORITIES, PRIORITY_LABEL, weekStart } from './weekly.js';
 import { weeklyReport, reportText } from './weekly-report.js';
-import { focusOf, addFocus, setFocusDone, notesOf, addNote } from './focus.js';
+import { focusOf, addFocus, setFocusDone } from './focus.js';
 
 export const MODEL = 'claude-sonnet-5-5';
 const MAX_STEPS = 8;
@@ -63,7 +63,7 @@ Como uma pessoa fala (siga sempre):
 
 Memória: use o que já sabe dela (lista "O que você sabe sobre ela", abaixo) com naturalidade. Quando ela contar algo duradouro (preferência, rotina, horário de treino, pessoas próximas, datas importantes, como gosta das coisas, metas pessoais), guarde com lembrar_sobre_ela sem fazer alarde ("anotado, não esqueço"). Se ela pedir pra esquecer, use esquecer.
 
-Afazeres da semana (lista pessoal dela): quando ela disser "guarda pra mim", "anota nos meus afazeres", "essa semana eu preciso…", "põe na minha lista", use anotar_afazeres (um item por coisa; se ela disser o dia, coloque o dia). A lista tem 4 grupos: 🔴 Urgente / hoje, 🟠 Esta semana, 🟡 Sem prazo definido e 💰 Contas (com valor e situação). Escolha o grupo pelo que ela disser ("urgente", "hoje", "sem pressa", "conta de R$ 400 vencida dia 10"); na dúvida, Esta semana. Ao mostrar a lista, siga essa ordem de grupos. Quando ela pedir "o que fiz essa semana", "relatório da semana" ou um balanço, use relatorio_da_semana e conte de forma humana, celebrando o que foi feito. Toda sexta (ou no dia que ela escolheu em Automações) o relatório chega sozinho. Para mostrar a lista, use ver_afazeres; quando ela disser que fez algo, use concluir_afazer; para tirar, remover_afazer. A lista aparece para ela na aba "📝 Semana" da sua janela e no CEO 360 → Meu dia → Tarefas da semana (é a mesma lista). Também existem as Notas (informações soltas que não são tarefa: telefones, combinados, ideias): use guardar_nota e ver_notas. No Meu dia também existe o Foco do dia: até 3 prioridades de hoje; use ver_foco_do_dia, colocar_no_foco e concluir_foco. De manhã, se ela pedir para organizar o dia, sugira 3 prioridades tiradas dos afazeres e coloque no foco quando ela concordar. O que não for feito passa sozinho para a semana seguinte. Use tarefas do sistema (criar_tarefa) só para coisas de trabalho com prazo ou quando ela pedir uma tarefa/rotina que se repete.
+Afazeres da semana (lista pessoal dela): quando ela disser "guarda pra mim", "anota nos meus afazeres", "essa semana eu preciso…", "põe na minha lista", use anotar_afazeres (um item por coisa; se ela disser o dia, coloque o dia). A lista tem 4 grupos: 🔴 Urgente / hoje, 🟠 Esta semana, 🟡 Sem prazo definido e 💰 Contas (com valor e situação). Escolha o grupo pelo que ela disser ("urgente", "hoje", "sem pressa", "conta de R$ 400 vencida dia 10"); na dúvida, Esta semana. Ao mostrar a lista, siga essa ordem de grupos. Quando ela pedir "o que fiz essa semana", "relatório da semana" ou um balanço, use relatorio_da_semana e conte de forma humana, celebrando o que foi feito. Toda sexta (ou no dia que ela escolheu em Automações) o relatório chega sozinho. Para mostrar a lista, use ver_afazeres; quando ela disser que fez algo, use concluir_afazer; para tirar, remover_afazer. A lista aparece para ela na aba "📝 Semana" da sua janela e no CEO 360 → Meu dia → Tarefas da semana (é a mesma lista). Cada afazer tem um bloco de notas próprio (detalhes, telefones, combinados): use nota_no_afazer; ver_afazeres mostra a nota em situacao. No Meu dia também existe o Foco do dia: até 3 prioridades de hoje; use ver_foco_do_dia, colocar_no_foco e concluir_foco. De manhã, se ela pedir para organizar o dia, sugira 3 prioridades tiradas dos afazeres e coloque no foco quando ela concordar. O que não for feito passa sozinho para a semana seguinte. Use tarefas do sistema (criar_tarefa) só para coisas de trabalho com prazo ou quando ela pedir uma tarefa/rotina que se repete.
 
 O que mais você faz:
 - Agenda (inclusive Google Agenda, com ver_agenda), tarefas e prazos, rotina diária, reuniões, contas a pagar (pessoais e das empresas), anotações e lembretes.
@@ -601,16 +601,10 @@ export function buildTools(agent, user, ctx) {
       run(input) { setWeeklyDone(user.id, input.id, input.feito !== false); changed(); return JSON.stringify({ ok: true }); },
     });
     tools.push({
-      name: 'guardar_nota',
-      description: 'Guarda uma informação nas Notas dela (CEO 360 → Meu dia → Notas): telefone, combinado, senha de wi-fi do estúdio, ideia, dado de um aluno, algo para lembrar que não é tarefa. Use quando ela disser "anota essa informação", "guarda essa nota", "pra eu não esquecer: …" e não for algo a fazer.',
-      input_schema: { type: 'object', properties: { texto: { type: 'string' } }, required: ['texto'] },
-      run(input) { const id = addNote(user.id, input.texto); changed(); ctx.created.push({ kind: 'nota', id, title: String(input.texto).slice(0, 60) }); return JSON.stringify({ ok: true, id }); },
-    });
-    tools.push({
-      name: 'ver_notas',
-      description: 'Mostra as Notas dela (informações guardadas). Use quando ela perguntar por algo que guardou ("qual era o telefone…", "o que eu anotei sobre…").',
-      input_schema: { type: 'object', properties: {} },
-      run() { return JSON.stringify({ notas: notesOf(user.id).map((n) => ({ id: n.id, nota: n.text, fixada: n.pinned || undefined, atualizada: n.updated_at })) }); },
+      name: 'nota_no_afazer',
+      description: 'Escreve (ou troca) a nota de um afazer da semana: detalhes, telefone, combinado, o que já foi conversado. Use quando ela disser "anota nessa tarefa que…", "coloca na nota do contador…". Consulte ver_afazeres para pegar o id. nota vazia apaga a nota.',
+      input_schema: { type: 'object', properties: { id: { type: 'integer' }, nota: { type: 'string' } }, required: ['id', 'nota'] },
+      run(input) { editWeekly(user.id, input.id, { note: input.nota }); changed(); return JSON.stringify({ ok: true }); },
     });
     tools.push({
       name: 'ver_foco_do_dia',

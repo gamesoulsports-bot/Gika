@@ -9,7 +9,7 @@ import { evolutionPdf, evolutionData, evolutionOpts } from '../evolution-report.
 import { CONSULTING_STEPS } from '../../shared/schema.js';
 import { billingBoard } from '../student-billing.js';
 import { listWeekly } from '../weekly.js';
-import { migrateFocus, focusOf, addFocus, setFocusDone, removeFocus, notesOf, addNote, editNote, removeNote } from '../focus.js';
+import { migrateFocus, focusOf, addFocus, setFocusDone, removeFocus } from '../focus.js';
 
 const r = express.Router();
 const brd = (s) => (s ? String(s).slice(0, 10).split('-').reverse().join('/') : 'nenhum');
@@ -437,10 +437,10 @@ r.get('/para-fechar', (req, res) => {
   const items = todos.map((w) => {
     const when = w.done ? 'feito' : (w.priority === 'urgente' || (w.day && DAYIDX[w.day] === todayIdx) ? 'hoje' : 'semana');
     const detail = [w.carried ? 'ficou da semana passada' : null, w.day ? `para ${w.day}` : null, w.amount ? `R$ ${Number(w.amount).toFixed(2).replace('.', ',')}` : null, w.done && w.done_at ? `feito em ${brd(w.done_at)}` : null].filter(Boolean).join(' · ');
-    return { key: `todo:${w.id}`, todo_id: w.id, text: w.text, detail, link: null, business: null, when, done: w.done, source: 'sol', area: w.priority === 'contas' ? 'Conta' : null };
+    return { key: `todo:${w.id}`, todo_id: w.id, text: w.text, note: w.priority === 'contas' ? null : w.note || null, detail, link: null, business: null, when, done: w.done, source: 'sol', area: w.priority === 'contas' ? 'Conta' : null };
   });
   const focus = focusOf(req.user.id, t);
-  const counts = { hoje: items.filter((i) => i.when === 'hoje').length, semana: items.filter((i) => !i.done).length, feito: items.filter((i) => i.done).length, notas: notesOf(req.user.id).length };
+  const counts = { hoje: items.filter((i) => i.when === 'hoje').length, semana: items.filter((i) => !i.done).length, feito: items.filter((i) => i.done).length };
   res.json({ today: t, week, focus, items, counts });
 });
 
@@ -472,10 +472,5 @@ r.delete('/foco/:id', (req, res) => {
   res.status(204).end();
 });
 
-// Notas pessoais (cada pessoa vê só as suas)
-r.get('/notas-pessoais', (req, res) => res.json(notesOf(req.user.id)));
-r.post('/notas-pessoais', (req, res) => { addNote(req.user.id, req.body?.text); res.status(201).json(notesOf(req.user.id)); });
-r.patch('/notas-pessoais/:id', (req, res) => { editNote(req.user.id, id(req), { text: req.body?.text, pinned: req.body?.pinned }); res.json(notesOf(req.user.id)); });
-r.delete('/notas-pessoais/:id', (req, res) => { removeNote(req.user.id, id(req)); res.json(notesOf(req.user.id)); });
 
 export default r;

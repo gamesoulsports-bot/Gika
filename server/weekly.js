@@ -14,7 +14,7 @@ const cleanAmount = (v) => {
   const n = typeof v === 'number' ? v : Number(String(v).replace(/[^\d,.-]/g, '').replace(/\.(?=\d{3}(\D|$))/g, '').replace(',', '.'));
   return Number.isFinite(n) && n >= 0 && n < 1e9 ? Math.round(n * 100) / 100 : null;
 };
-const cleanNote = (v) => (v === undefined || v === null ? null : String(v).trim().slice(0, 120) || null);
+const cleanNote = (v) => (v === undefined || v === null ? null : String(v).trim().slice(0, 2000) || null);
 
 export function migrateWeekly() {
   db.exec(`CREATE TABLE IF NOT EXISTS weekly_todos (
