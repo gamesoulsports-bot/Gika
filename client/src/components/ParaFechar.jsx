@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api } from '../api.js';
 import { Loading, useLoad, useToast } from './ui.jsx';
@@ -35,7 +35,14 @@ export default function ParaFechar() {
   const [editing, setEditing] = useState(null); // { kind: 'foco'|'todo', id, text }
   const state = useLoad(() => api('/para-fechar'), [rk]);
   const reload = () => setRk((x) => x + 1);
-  const run = async (fn, ok) => { try { await fn(); if (ok) toast(ok); reload(); } catch (e) { toast(e.message, 'error'); } };
+  // Mesma lista da Sol: quando ela anota/conclui algo na conversa, a tela atualiza (e vice-versa).
+  useEffect(() => {
+    const h = () => reload();
+    window.addEventListener('weekly', h); window.addEventListener('weekly-count', h);
+    return () => { window.removeEventListener('weekly', h); window.removeEventListener('weekly-count', h); };
+  }, []);
+  const run = async (fn, ok) => { try { await fn(); if (ok) toast(ok); window.dispatchEvent(new Event('weekly-sync')); reload(); } catch (e) { toast(e.message, 'error'); } };
+  const askSol = () => window.dispatchEvent(new CustomEvent('sol-open', { detail: { tab: 'chat' } }));
 
   const addFocus = (it) => run(() => api('/foco', { method: 'POST', body: { text: it.text, business: it.business, link: it.link, source: it.key } }), 'Foi para o foco do dia.');
   const toggleFocus = (f) => run(() => api(`/foco/${f.id}`, { method: 'PATCH', body: { done: !f.done } }));
@@ -70,7 +77,7 @@ export default function ParaFechar() {
           <div className="stack" style={{ gap: 18, marginBottom: 18 }}>
             <div className="card pf-card">
               <div className="spread">
-                <div><h3 style={{ margin: 0 }}>⭐ Foco do dia</h3><div className="small muted">Só 3 coisas. Se fizer essas, o dia valeu.</div></div>
+                <div><h3 style={{ margin: 0 }}>⭐ Foco do dia</h3><div className="small muted">Só 3 coisas. Se fizer essas, o dia valeu. <button className="linkish" onClick={() => window.dispatchEvent(new CustomEvent('sol-open', { detail: { tab: 'chat' } }))}>Pedir para a Sol montar</button></div></div>
                 <div style={{ width: 220 }}>
                   <div className="spread small muted"><span>{done} de {d.focus.length || 3} feitas</span><span>{d.focus.length ? Math.round((done / d.focus.length) * 100) : 0}%</span></div>
                   <div className="pf-bar"><i style={{ width: `${d.focus.length ? (done / d.focus.length) * 100 : 0}%` }} /></div>
@@ -104,7 +111,10 @@ export default function ParaFechar() {
             <div className="card pf-card">
               <div className="spread">
                 <div><h3 style={{ margin: 0 }}>✅ Tarefas da semana</h3><div className="small muted">Anote o que precisa fazer e acompanhe o que já foi feito. {total ? `${feitas} de ${total} feitas.` : ''}</div></div>
-                <button className="btn primary" onClick={() => setAdding((v) => !v)}>+ Anotar</button>
+                <div className="row">
+                  <button className="btn" onClick={askSol} title="Peça para a Sol anotar, organizar a semana ou montar seu foco do dia">👩‍💼 Falar com a Sol</button>
+                  <button className="btn primary" onClick={() => setAdding((v) => !v)}>+ Anotar</button>
+                </div>
               </div>
               {adding && (
                 <form className="row" onSubmit={anotar} style={{ marginTop: 10 }}>

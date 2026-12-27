@@ -9,6 +9,7 @@ import { evolutionPdf, evolutionData, evolutionOpts } from '../evolution-report.
 import { CONSULTING_STEPS } from '../../shared/schema.js';
 import { billingBoard } from '../student-billing.js';
 import { listWeekly } from '../weekly.js';
+import { migrateFocus, focusOf, addFocus, setFocusDone, removeFocus } from '../focus.js';
 
 const r = express.Router();
 const brd = (s) => (s ? String(s).slice(0, 10).split('-').reverse().join('/') : 'nenhum');
@@ -426,23 +427,6 @@ r.get('/escritorio-virtual', (req, res, next) => (canAccess(req.user, 'agentes')
 });
 
 // ---------- Para fechar + Foco do dia (CEO 360) ----------
-export function migrateFocus() {
-  db.exec(`CREATE TABLE IF NOT EXISTS daily_focus (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    user_id INTEGER NOT NULL,
-    date TEXT NOT NULL,
-    text TEXT NOT NULL,
-    business TEXT,
-    link TEXT,
-    source TEXT,
-    done INTEGER NOT NULL DEFAULT 0,
-    created_at TEXT NOT NULL DEFAULT (datetime('now'))
-  )`);
-  db.exec('CREATE INDEX IF NOT EXISTS idx_focus_user ON daily_focus(user_id, date)');
-  db.exec(`CREATE TABLE IF NOT EXISTS hidden_pending (user_id INTEGER NOT NULL, key TEXT NOT NULL, at TEXT NOT NULL DEFAULT (datetime('now')), PRIMARY KEY (user_id, key))`);
-}
-const focusOf = (userId, date) => db.prepare('SELECT id, text, business, link, source, done FROM daily_focus WHERE user_id = ? AND date = ? ORDER BY id').all(userId, date).map((f) => ({ ...f, done: !!f.done }));
-
 r.get('/para-fechar', (req, res) => {
   migrateFocus();
   const t = today();
@@ -461,15 +445,7 @@ r.get('/para-fechar', (req, res) => {
 });
 
 r.post('/foco', (req, res) => {
-  migrateFocus();
-  const t = today();
-  const text = String(req.body?.text || '').trim().slice(0, 200);
-  if (!text) throw new HttpError(400, 'Escreva a prioridade.');
-  const cur = focusOf(req.user.id, t);
-  if (cur.length >= 3) throw new HttpError(400, 'O foco do dia já tem 3 prioridades. Conclua ou tire uma antes.');
-  if (req.body?.source && cur.some((f) => f.source === req.body.source)) throw new HttpError(400, 'Esse item já está no foco do dia.');
-  db.prepare('INSERT INTO daily_focus (user_id, date, text, business, link, source) VALUES (?,?,?,?,?,?)').run(req.user.id, t, text, req.body?.business || null, req.body?.link || null, req.body?.source || null);
-  res.status(201).json(focusOf(req.user.id, t));
+  res.status(201).json(addFocus(req.user.id, { text: req.body?.text, business: req.body?.business, link: req.body?.link, source: req.body?.source }));
 });
 r.patch('/foco/:id', (req, res) => {
   migrateFocus();
@@ -479,13 +455,8 @@ r.patch('/foco/:id', (req, res) => {
     const text = String(req.body.text || '').trim().slice(0, 200);
     if (!text) throw new HttpError(400, 'Escreva a prioridade.');
     db.prepare('UPDATE daily_focus SET text = ? WHERE id = ?').run(text, row.id);
-    if (req.body?.done === undefined) return res.json(focusOf(req.user.id, row.date));
   }
-  const done = !!req.body?.done;
-  db.prepare('UPDATE daily_focus SET done = ? WHERE id = ?').run(done ? 1 : 0, row.id);
-  // Prioridade que veio da lista da Sol: marca lá também.
-  const m = /^todo:(\d+)$/.exec(row.source || '');
-  if (m) db.prepare('UPDATE weekly_todos SET done = ?, done_at = ? WHERE id = ? AND user_id = ?').run(done ? 1 : 0, done ? new Date().toISOString() : null, Number(m[1]), req.user.id);
+  if (req.body?.done !== undefined) setFocusDone(req.user.id, row.id, !!req.body.done);
   res.json(focusOf(req.user.id, row.date));
 });
 // Ocultar uma pendência automática do "Para fechar" (volta se a situação mudar).
@@ -497,8 +468,7 @@ r.post('/para-fechar/ocultar', (req, res) => {
   res.status(204).end();
 });
 r.delete('/foco/:id', (req, res) => {
-  migrateFocus();
-  db.prepare('DELETE FROM daily_focus WHERE id = ? AND user_id = ?').run(id(req), req.user.id);
+  removeFocus(req.user.id, id(req));
   res.status(204).end();
 });
 

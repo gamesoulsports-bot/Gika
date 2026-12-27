@@ -4,7 +4,7 @@ import crypto from 'node:crypto';
 import express from 'express';
 import { audit, db, getSettings } from '../db.js';
 import * as msg from '../messaging.js';
-import { create, HttpError } from '../crud.js';
+import { create, HttpError, today as todayBr } from '../crud.js';
 import { requireModule } from '../auth.js';
 import { PROTOCOLS } from '../../shared/protocols.js';
 import { notify } from '../notifications.js';
@@ -86,7 +86,7 @@ const isExpired = (l) => l.expires_at < new Date().toISOString();
 function recordConsent(l, req, actor) {
   const st = getSettings();
   const version = st.privacy_policy_version || '1';
-  const today = new Date().toISOString().slice(0, 10);
+  const today = todayBr();
   const evidence = `Aceite no link ${isCheckin(l.kind) ? 'de check-in' : 'da anamnese'} em ${new Date().toISOString()} · IP ${String(req.ip || '').replace(/^::ffff:/, '')} · ${String(req.get('user-agent') || '').slice(0, 160)}`;
   // Um registro por finalidade, só se ainda não houver consentimento ativo dessa finalidade para o aluno.
   for (const purpose of ['dados_saude', 'prestacao_servico']) {
@@ -114,7 +114,7 @@ formAdminRoutes.post('/', (req, res, next) => {
 });
 
 formAdminRoutes.get('/checkin-historico', requireModule('consultoria', 'ver'), (req, res) => {
-  const month = /^\d{4}-\d{2}$/.test(String(req.query.mes || '')) ? String(req.query.mes) : new Date().toISOString().slice(0, 7);
+  const month = /^\d{4}-\d{2}$/.test(String(req.query.mes || '')) ? String(req.query.mes) : todayBr().slice(0, 7);
   res.json({ month, rows: checkinSends(month) });
 });
 
@@ -280,7 +280,7 @@ formPublicRoutes.post('/:token', (req, res) => {
     const row = db.transaction(() => {
       const c = create('checkins', {
         student_id: l.student_id,
-        date: new Date().toISOString().slice(0, 10),
+        date: todayBr(),
         sessions_done: num(answers.sessions_done),
         sessions_planned: num(answers.sessions_planned),
         effort: effort != null ? Math.max(0, Math.min(10, effort)) : null,
@@ -296,7 +296,7 @@ formPublicRoutes.post('/:token', (req, res) => {
     return res.status(201).json({ ok: true, id: row.id });
   }
   const row = db.transaction(() => {
-    const p = create('protocols', { student_id: l.student_id, person: l.partner ? 'dupla' : null, kind: l.kind, date: new Date().toISOString().slice(0, 10), answers, notes: l.student.holder ? `Preenchido pela dupla (${l.student.full_name}) pelo link.` : 'Preenchido pelo aluno pelo link.' }, actor);
+    const p = create('protocols', { student_id: l.student_id, person: l.partner ? 'dupla' : null, kind: l.kind, date: todayBr(), answers, notes: l.student.holder ? `Preenchido pela dupla (${l.student.full_name}) pelo link.` : 'Preenchido pelo aluno pelo link.' }, actor);
     db.prepare("UPDATE student_form_links SET used_at = datetime('now'), protocol_id = ? WHERE id = ?").run(p.id, l.id);
     return p;
   })();

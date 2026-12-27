@@ -38,7 +38,7 @@ const HIDDEN_ON = ['/agentes', '/escritorio-3d'];
 
 function WeekCount() {
   const [data, load] = useWeekly();
-  useEffect(() => { const h = () => load(); window.addEventListener('weekly-count', h); return () => window.removeEventListener('weekly-count', h); }, []);
+  useEffect(() => { const h = () => load(); window.addEventListener('weekly-count', h); window.addEventListener('weekly-sync', h); window.addEventListener('weekly', h); return () => { window.removeEventListener('weekly-count', h); window.removeEventListener('weekly-sync', h); window.removeEventListener('weekly', h); }; }, []);
   const n = data?.items?.filter((i) => !i.done).length || 0;
   return n ? <span className="sec-count">{n}</span> : null;
 }
@@ -57,6 +57,12 @@ export default function SecretaryBubble({ user }) {
 
   const load = () => api('/agentes').then((d) => { setAi(d); setError(''); }).catch((e) => setError(e.message));
   useEffect(() => { if (allowed && started) load(); }, [allowed, started]);
+  // Abrir a Sol de outras telas (ex.: CEO 360 → Meu dia): window.dispatchEvent(new CustomEvent('sol-open', { detail: { tab: 'semana' } }))
+  useEffect(() => {
+    const h = (e) => { setStarted(true); setOpen(true); setTab(e.detail?.tab === 'semana' ? 'semana' : 'chat'); };
+    window.addEventListener('sol-open', h);
+    return () => window.removeEventListener('sol-open', h);
+  }, []);
   useEffect(() => {
     if (!open) return undefined;
     const k = (e) => { if (e.key === 'Escape') setOpen(false); };

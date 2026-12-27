@@ -11,7 +11,8 @@ import { HttpError } from './errors.js';
 import { ensureCharges, markChargePaid, openDueDate } from './student-billing.js';
 export { HttpError };
 
-export const today = () => new Date().toISOString().slice(0, 10);
+// Data de hoje no horário de Brasília (UTC-3): depois das 21h não vira o dia seguinte.
+export const today = () => new Date(Date.now() - 3 * 3600 * 1000).toISOString().slice(0, 10);
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 const DATETIME_RE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2})?$/;
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
