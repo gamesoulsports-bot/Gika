@@ -1316,3 +1316,24 @@ input, select, textarea { border-radius: 5px; }
 .pf-gika { background: #fff1c7; color: #8a6d00; } .pf-gfit { background: #e8f6d9; color: #3d6b12; } .pf-gamesoul { background: #e6f3ff; color: #1f5f99; } .pf-pessoal { background: #f1e9ff; color: #5b3d99; }
 .pf-cb.on { background: #2e9b55; border-color: #2e9b55; color: #fff; font-size: 12px; line-height: 14px; font-weight: 700; }
 .pf-li.done .grow > div:first-child { text-decoration: line-through; color: #888; }
+/* Aba Semana da Sol (simples, igual às Tarefas da semana do Meu dia) */
+.wk2-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 12px 14px 4px; }
+.wk2-add { display: flex; gap: 6px; padding: 6px 14px 8px; }
+.wk2-add input { flex: 1; min-width: 0; }
+.wk2-tabs { display: flex; gap: 4px; padding: 0 14px; border-bottom: 1px solid var(--border); }
+.wk2-tabs button { background: none; border: 0; border-bottom: 2px solid transparent; padding: 8px 8px; font: inherit; font-size: 13px; color: var(--muted); cursor: pointer; }
+.wk2-tabs button.on { color: var(--text, #111); font-weight: 600; border-bottom-color: #111; }
+.wk2-tabs button span { font-size: 11px; color: var(--muted); margin-left: 2px; }
+.wk2-item { display: flex; align-items: center; gap: 10px; padding: 9px 2px; border-bottom: 1px solid var(--border); }
+.wk2-cb { flex-shrink: 0; width: 18px; height: 18px; border-radius: 50%; border: 1.5px solid #bbb; background: #fff; cursor: pointer; padding: 0; font-size: 11px; line-height: 15px; color: #fff; font-weight: 700; }
+.wk2-cb:hover { border-color: #111; }
+.wk2-cb.on { background: #2e9b55; border-color: #2e9b55; }
+.wk2-text { font-size: 13.5px; line-height: 1.35; min-width: 0; }
+.wk2-text input { width: 100%; }
+.wk2-sub { font-size: 11px; color: var(--muted); margin-top: 1px; }
+.wk2-item.done .wk2-text > div:first-child { text-decoration: line-through; color: var(--muted); }
+.wk2-act { display: flex; gap: 2px; opacity: 0; transition: opacity .12s; }
+.wk2-item:hover .wk2-act, .wk2-item:focus-within .wk2-act { opacity: 1; }
+@media (hover: none) { .wk2-act { opacity: .55; } }
+.wk2-act button { background: none; border: 0; cursor: pointer; font-size: 13px; padding: 2px 4px; color: #666; }
+.wk2-act button:hover { color: #111; }
