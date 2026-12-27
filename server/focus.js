@@ -50,3 +50,41 @@ export function removeFocus(userId, id) {
   migrateFocus();
   db.prepare('DELETE FROM daily_focus WHERE id = ? AND user_id = ?').run(Number(id), userId);
 }
+
+// Notas pessoais (informações soltas: telefones, combinados, ideias) — CEO 360 → Meu dia → Notas, e a Sol.
+export function migrateNotes() {
+  db.exec(`CREATE TABLE IF NOT EXISTS personal_notes (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER NOT NULL,
+    text TEXT NOT NULL,
+    pinned INTEGER NOT NULL DEFAULT 0,
+    created_at TEXT NOT NULL DEFAULT (datetime('now')),
+    updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+  )`);
+  db.exec('CREATE INDEX IF NOT EXISTS idx_pnotes_user ON personal_notes(user_id)');
+}
+export function notesOf(userId) {
+  migrateNotes();
+  return db.prepare('SELECT id, text, pinned, created_at, updated_at FROM personal_notes WHERE user_id = ? ORDER BY pinned DESC, updated_at DESC, id DESC').all(userId).map((n) => ({ ...n, pinned: !!n.pinned }));
+}
+const cleanNote = (t) => {
+  const s = String(t || '').trim().slice(0, 4000);
+  if (!s) throw new HttpError(400, 'Escreva a nota.');
+  return s;
+};
+export function addNote(userId, text) {
+  migrateNotes();
+  const r = db.prepare('INSERT INTO personal_notes (user_id, text) VALUES (?, ?)').run(userId, cleanNote(text));
+  return Number(r.lastInsertRowid);
+}
+export function editNote(userId, id, { text, pinned }) {
+  migrateNotes();
+  const row = db.prepare('SELECT id FROM personal_notes WHERE id = ? AND user_id = ?').get(Number(id), userId);
+  if (!row) throw new HttpError(404, 'Nota não encontrada.');
+  if (text !== undefined) db.prepare("UPDATE personal_notes SET text = ?, updated_at = datetime('now') WHERE id = ?").run(cleanNote(text), row.id);
+  if (pinned !== undefined) db.prepare('UPDATE personal_notes SET pinned = ? WHERE id = ?').run(pinned ? 1 : 0, row.id);
+}
+export function removeNote(userId, id) {
+  migrateNotes();
+  db.prepare('DELETE FROM personal_notes WHERE id = ? AND user_id = ?').run(Number(id), userId);
+}

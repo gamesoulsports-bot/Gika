@@ -9,7 +9,7 @@ import { evolutionPdf, evolutionData, evolutionOpts } from '../evolution-report.
 import { CONSULTING_STEPS } from '../../shared/schema.js';
 import { billingBoard } from '../student-billing.js';
 import { listWeekly } from '../weekly.js';
-import { migrateFocus, focusOf, addFocus, setFocusDone, removeFocus } from '../focus.js';
+import { migrateFocus, focusOf, addFocus, setFocusDone, removeFocus, notesOf, addNote, editNote, removeNote } from '../focus.js';
 
 const r = express.Router();
 const brd = (s) => (s ? String(s).slice(0, 10).split('-').reverse().join('/') : 'nenhum');
@@ -440,7 +440,7 @@ r.get('/para-fechar', (req, res) => {
     return { key: `todo:${w.id}`, todo_id: w.id, text: w.text, detail, link: null, business: null, when, done: w.done, source: 'sol', area: w.priority === 'contas' ? 'Conta' : null };
   });
   const focus = focusOf(req.user.id, t);
-  const counts = { hoje: items.filter((i) => i.when === 'hoje').length, semana: items.filter((i) => !i.done).length, feito: items.filter((i) => i.done).length };
+  const counts = { hoje: items.filter((i) => i.when === 'hoje').length, semana: items.filter((i) => !i.done).length, feito: items.filter((i) => i.done).length, notas: notesOf(req.user.id).length };
   res.json({ today: t, week, focus, items, counts });
 });
 
@@ -471,5 +471,11 @@ r.delete('/foco/:id', (req, res) => {
   removeFocus(req.user.id, id(req));
   res.status(204).end();
 });
+
+// Notas pessoais (cada pessoa vê só as suas)
+r.get('/notas-pessoais', (req, res) => res.json(notesOf(req.user.id)));
+r.post('/notas-pessoais', (req, res) => { addNote(req.user.id, req.body?.text); res.status(201).json(notesOf(req.user.id)); });
+r.patch('/notas-pessoais/:id', (req, res) => { editNote(req.user.id, id(req), { text: req.body?.text, pinned: req.body?.pinned }); res.json(notesOf(req.user.id)); });
+r.delete('/notas-pessoais/:id', (req, res) => { removeNote(req.user.id, id(req)); res.json(notesOf(req.user.id)); });
 
 export default r;

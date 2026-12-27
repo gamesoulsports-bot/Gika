@@ -1376,3 +1376,17 @@ input, select, textarea { border-radius: 5px; }
 .sc-input textarea { flex: 1; border: 0; outline: none; resize: none; padding: 7px 0; font: inherit; font-size: 14px; max-height: 110px; background: none; min-height: 0; box-shadow: none; }
 .sc-send { flex-shrink: 0; width: 34px; height: 34px; border-radius: 50%; border: 0; background: #111; color: #e8c547; font-size: 15px; cursor: pointer; }
 .sc-send:disabled { opacity: .4; }
+.pf-notes { padding-top: 12px; }
+.pf-note-add { display: flex; gap: 8px; align-items: flex-end; }
+.pf-note-add textarea { flex: 1; resize: vertical; }
+.pf-note-search { margin-top: 10px; width: 100%; max-width: 320px; }
+.pf-note-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 10px; margin-top: 12px; }
+.pf-note { border: 1px solid #f1dc8a; background: #fffbea; border-radius: 10px; padding: 10px 12px; display: flex; flex-direction: column; justify-content: space-between; min-height: 90px; }
+.pf-note.pinned { border-color: #e8c547; box-shadow: inset 3px 0 0 #e8c547; }
+.pf-note textarea { width: 100%; }
+.pf-note-text { white-space: pre-wrap; font-size: 13.5px; line-height: 1.45; word-break: break-word; }
+.pf-note-foot { display: flex; justify-content: space-between; align-items: center; margin-top: 8px; }
+.pf-note-act { display: flex; gap: 2px; opacity: .55; }
+.pf-note:hover .pf-note-act { opacity: 1; }
+.pf-ic { background: none; border: 0; cursor: pointer; font-size: 13px; padding: 2px 5px; color: #555; border-radius: 4px; }
+.pf-ic:hover { background: rgba(0,0,0,.06); color: #111; }
