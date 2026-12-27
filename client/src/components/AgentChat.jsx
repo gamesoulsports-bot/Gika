@@ -139,6 +139,49 @@ function DeletedCard({ items, onRestored }) {
   );
 }
 
+// Cartões do topo da conversa com a Sol: Hoje, Contas e Agenda (clique = pergunta pronta).
+function useSaudacao() {
+  const [g, setG] = useState(null);
+  useEffect(() => {
+    const load = () => api('/agentes/saudacao').then(setG).catch(() => setG(false));
+    load();
+    window.addEventListener('weekly', load); window.addEventListener('weekly-sync', load);
+    return () => { window.removeEventListener('weekly', load); window.removeEventListener('weekly-sync', load); };
+  }, []);
+  return g;
+}
+function SolCards({ compact, disabled, onAsk }) {
+  const g = useSaudacao();
+  if (!g) return null;
+  const hoje = (g.tasksToday || 0) + (g.tasksLate || 0);
+  const cards = [
+    ['📋', 'Semana', g.weekly ? `${g.weekly} pra fazer` : 'tudo em dia', !!g.weekly, 'O que falta na minha semana?'],
+    ['💰', 'Contas', g.bills ? `${g.bills} vencendo` : 'nada vencendo', !!g.bills, 'Quais contas estão vencendo?'],
+    ['📅', 'Agenda', g.next ? `${g.next.time} ${g.next.title}` : g.events ? 'hoje já passou' : 'livre hoje', !!g.next, 'Como está minha agenda hoje?'],
+  ];
+  if (hoje) cards.splice(1, 0, ['⏰', 'Tarefas', `${hoje} hoje`, true, 'Quais tarefas tenho para hoje?']);
+  return (
+    <div className={`sc-cards ${compact ? 'mini' : ''}`}>
+      {cards.slice(0, 3).map(([ic, label, val, hot, q]) => (
+        <button key={label} className={`sc-card ${hot ? 'hot' : ''}`} disabled={disabled} onClick={() => onAsk(q)} title={q}>
+          <span className="sc-card-ic" aria-hidden="true">{ic}</span>
+          <span className="sc-card-txt"><span className="sc-card-l">{label}</span><span className="sc-card-v">{val}</span></span>
+        </button>
+      ))}
+    </div>
+  );
+}
+function SolHello({ agent }) {
+  const g = useSaudacao();
+  const nome = g?.firstName ? `, ${g.firstName.charAt(0).toUpperCase()}${g.firstName.slice(1)}` : '';
+  const ola = !g ? 'Oi' : g.hour < 12 ? 'Bom dia' : g.hour < 18 ? 'Boa tarde' : 'Boa noite';
+  return (
+    <div className="agent-msg assistant sc-hello">
+      <strong>{ola}{nome}!</strong> Me conta o que você precisa, ou toque num quadrinho acima. Para guardar algo na semana, é só dizer "anota pra mim…".
+    </div>
+  );
+}
+
 // Saudação da Sol (sem IA): resumo do dia com jeito de conversa.
 function Greeting({ agent }) {
   const [g, setG] = useState(null);
@@ -165,7 +208,7 @@ function Greeting({ agent }) {
   );
 }
 
-export function RoomChat({ agent, ai, onChanged }) {
+export function RoomChat({ agent, ai, onChanged, compact = false }) {
   const toast = useToast();
   const nav = useNavigate();
   const ms = useMsgStatus();
@@ -179,6 +222,7 @@ export function RoomChat({ agent, ai, onChanged }) {
   const [speaking, setSpeaking] = useState(null);
   const [voiceReply, setVoiceReply] = useState(() => localStorage.getItem('agent_voice') === '1');
   const [convo, setConvo] = useState(false); // conversa por voz, mãos livres
+  const [menu, setMenu] = useState(false);
   const convoRef = useRef(false);
   const silent = useRef(0);
   const sendRef = useRef(null);
@@ -321,6 +365,78 @@ export function RoomChat({ agent, ai, onChanged }) {
 
   sendRef.current = send;
   const convoState = listening ? 'Ouvindo… pode falar' : busy ? `${who} está ${agent.humano ? 'pensando no que dizer' : 'pensando'}…` : speaking !== null ? `${who} está falando…` : 'Um instante…';
+
+  if (compact) {
+    const starters = (agent.starters || []).filter((st) => !st.endsWith('…')).slice(0, 3);
+    const curTitle = chatId ? (chats.find((c) => c.id === chatId)?.title || 'Conversa') : 'Nova conversa';
+    return (
+      <div className="ro-chat sc">
+        <div className="sc-bar">
+          <label className="sc-pick" title="Abrir uma conversa antiga">
+            <span className="sc-pick-label">{curTitle}</span><span aria-hidden="true">▾</span>
+            <select value={chatId || ''} onChange={(e) => openChat(e.target.value)} aria-label="Conversas">
+              <option value="">Nova conversa</option>
+              {chats.map((c) => <option key={c.id} value={c.id}>{c.title} · {brDateTime(c.updated_at)}</option>)}
+            </select>
+          </label>
+          {chatId && <button className="sc-ic" onClick={() => openChat('')} title="Nova conversa" aria-label="Nova conversa">＋</button>}
+          <div className="sc-menu-wrap">
+            <button className="sc-ic" onClick={() => setMenu((v) => !v)} title="Mais opções" aria-label="Mais opções" aria-expanded={menu}>⋯</button>
+            {menu && (
+              <div className="sc-menu" role="menu" onMouseLeave={() => setMenu(false)}>
+                <button role="menuitem" onClick={() => { toggleVoice(); setMenu(false); }}>{voiceReply ? '🔇 Parar de ler as respostas' : '🔊 Ler as respostas em voz alta'}</button>
+                {chatId && <button role="menuitem" onClick={() => { setMenu(false); delChat(); }}>🗑 Apagar esta conversa</button>}
+              </div>
+            )}
+          </div>
+        </div>
+        <SolCards compact={msgs.length > 0} disabled={!configured || !!busy} onAsk={(q) => send(q)} />
+        {convo && (
+          <div className={`convo-bar ${listening ? 'listening' : ''}`} role="status">
+            <span className="convo-wave" aria-hidden="true"><i /><i /><i /><i /></span>
+            <span className="grow">{convoState}</span>
+            <button className="btn sm" onClick={stopConvo}>Encerrar</button>
+          </div>
+        )}
+        <div className="agent-msgs sc-msgs">
+          {!msgs.length && <SolHello agent={agent} />}
+          {msgs.map((m, i) => (
+            <div key={i} className={`agent-msg ${m.role}`}>
+              {m.role === 'assistant' ? <Rich text={m.text} /> : <div className="pre">{m.text}</div>}
+              {m.role === 'assistant' && <button className={`msg-say ${speaking === i ? 'on' : ''}`} onClick={() => say(i, m.text)} title={speaking === i ? 'Parar' : 'Ouvir a resposta'}>{speaking === i ? '⏹' : '🔊'}</button>}
+              {m.drafts?.map((dr, j) => <DraftCard key={j} draft={dr} connected={ms.data} />)}
+              {m.deleted?.length > 0 && <DeletedCard items={m.deleted} onRestored={onChanged} />}
+              {m.role === 'assistant' && (m.tools?.includes('criar_tarefa') || m.tools?.includes('agendar_compromisso')) && (
+                <div className="row" style={{ marginTop: 6 }}>
+                  {m.tools.includes('criar_tarefa') && <button className="btn sm" onClick={() => nav('/tarefas')}>Ver tarefas</button>}
+                  {m.tools.includes('agendar_compromisso') && <button className="btn sm" onClick={() => nav('/agenda')}>Ver agenda</button>}
+                </div>
+              )}
+            </div>
+          ))}
+          {busy && <div className="agent-msg assistant muted"><span className="agent-dots" /> {who} está {busy}</div>}
+          <div ref={end} />
+        </div>
+        {!msgs.length && starters.length > 0 && (
+          <div className="sc-chips">
+            {starters.map((st) => <button key={st} disabled={!configured || !!busy} onClick={() => send(st)}>{st.replace(/^Oi Sol, /, '').replace(/^./, (c) => c.toUpperCase())}</button>)}
+          </div>
+        )}
+        <form className="sc-input" onSubmit={(e) => { e.preventDefault(); send(); }}>
+          <textarea ref={inputRef} rows={1} value={text} placeholder={!configured ? 'A IA ainda não está ligada.' : listening ? 'Ouvindo… toque em ■ para enviar' : `Mensagem para ${who}…`} disabled={!configured}
+            onChange={(e) => setText(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(); } }} />
+          {text.trim()
+            ? <button className="sc-send" disabled={!!busy || !configured} title="Enviar" aria-label="Enviar">➤</button>
+            : (
+              <>
+                <button type="button" className={`sc-ic ${listening ? 'on' : ''}`} onClick={mic} disabled={!configured || !!busy || convo} title={listening ? 'Parar e enviar' : 'Ditar a mensagem'} aria-label={listening ? 'Parar e enviar' : 'Ditar a mensagem'}>{listening ? '■' : '🎤'}</button>
+                <button type="button" className={`sc-ic ${convo ? 'on' : ''}`} onClick={convo ? stopConvo : startConvo} disabled={!configured} title={convo ? 'Encerrar a conversa por voz' : `Conversar por voz com ${who}, sem tocar em nada`} aria-label="Conversa por voz">📞</button>
+              </>
+            )}
+        </form>
+      </div>
+    );
+  }
 
   return (
     <div className="ro-chat">

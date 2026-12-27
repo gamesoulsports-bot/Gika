@@ -1,7 +1,7 @@
 // Botão flutuante (como o do WhatsApp) que abre a conversa com a Secretária Pessoal
 // em qualquer página do sistema. A conversa continua aberta ao trocar de página.
 import { useEffect, useState } from 'react';
-import { useLocation, useNavigate } from 'react-router-dom';
+import { useLocation } from 'react-router-dom';
 import { api } from '../api.js';
 import { can } from '../auth.js';
 import { KeyModal, RoomChat } from './AgentChat.jsx';
@@ -45,7 +45,6 @@ function WeekCount() {
 
 export default function SecretaryBubble({ user }) {
   const loc = useLocation();
-  const nav = useNavigate();
   const [open, setOpen] = useState(false);
   const [started, setStarted] = useState(false); // só monta o chat depois do primeiro clique
   const [ai, setAi] = useState(null);
@@ -82,11 +81,9 @@ export default function SecretaryBubble({ user }) {
             <span className="sec-avatar" aria-hidden="true">👩‍💼{ai?.status?.configured && <i className="sec-online" />}</span>
             <div className="grow">
               <strong>Sol · sua secretária</strong>
-              <span>{ai?.status?.configured ? 'Online · fale por texto, 🎤 ou 📞' : 'IA desligada'}</span>
+              <span>{ai?.status?.configured ? 'Online' : 'IA desligada'}</span>
             </div>
             <button className="sec-hbtn" title="O que a Sol sabe sobre você" onClick={() => setMemOpen(true)}>🧠</button>
-            <button className="sec-hbtn" title="Ver tarefas" onClick={() => { nav('/tarefas'); setOpen(false); }}>📋</button>
-            <button className="sec-hbtn" title="Ver agenda" onClick={() => { nav('/agenda'); setOpen(false); }}>📅</button>
             <button className="sec-hbtn" title="Minimizar" aria-label="Minimizar" onClick={() => setOpen(false)}>—</button>
           </header>
           <div className="sec-body">
@@ -107,7 +104,7 @@ export default function SecretaryBubble({ user }) {
                     <button role="tab" aria-selected={tab === 'chat'} className={tab === 'chat' ? 'on' : ''} onClick={() => setTab('chat')}>💬 Conversa</button>
                     <button role="tab" aria-selected={tab === 'semana'} className={tab === 'semana' ? 'on' : ''} onClick={() => setTab('semana')}>📝 Semana <WeekCount /></button>
                   </div>
-                  <div className="sec-pane" hidden={tab !== 'chat'}><RoomChat agent={agent} ai={ai} onChanged={load} /></div>
+                  <div className="sec-pane" hidden={tab !== 'chat'}><RoomChat agent={agent} ai={ai} onChanged={load} compact /></div>
                   {tab === 'semana' && <div className="sec-pane"><WeeklyTodos /></div>}
                 </>
               )}
