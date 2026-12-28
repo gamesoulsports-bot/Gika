@@ -11,7 +11,10 @@ const ACCESS = Object.fromEntries(MODULES.filter((m) => m.access).map((m) => [m.
  * Mesma regra do servidor: ação "ver", "cadastrar", "editar", "excluir" ou "administrar" no módulo.
  * Aqui serve só para esconder botões; quem decide de verdade é o servidor.
  */
+const OWNER_ONLY = new Set(['acessos', 'documentacao']);
+
 export const can = (user, module, action = 'ver') => {
+  if (OWNER_ONLY.has(module)) return !!user?.is_owner && user?.role === 'admin';
   if (user?.role === 'admin') return true;
   if (user?.role !== 'profissional') return false;
   const key = ACCESS[module] || module;

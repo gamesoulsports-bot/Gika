@@ -182,8 +182,12 @@ export function authenticate(req, res, next) {
 }
 
 /** Confere se o usuário pode fazer a ação no módulo. É a regra usada em todas as rotas do servidor. */
+// Telas só da proprietária do sistema (nem outros administradores veem).
+export const OWNER_ONLY = new Set(['acessos', 'documentacao']);
+
 export function canAccess(user, module, action = 'ver') {
   if (!user) return false;
+  if (OWNER_ONLY.has(module)) return !!user.is_owner && user.role === 'admin';
   if (user.role === 'admin') return true;
   if (user.role !== 'profissional' || !user.active) return false;
   if (module === 'configuracoes') return false;

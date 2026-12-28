@@ -6,7 +6,7 @@ import crypto from 'node:crypto';
 import mammoth from 'mammoth';
 import { db, audit, UPLOAD_DIR } from '../db.js';
 import { HttpError } from '../crud.js';
-import { requireModule } from '../auth.js';
+import { canAccess } from '../auth.js';
 import { BUSINESSES, DOC_CATEGORIES } from '../../shared/schema.js';
 
 const ALLOWED = /^(application\/pdf|image\/(png|jpe?g|webp|heic)|application\/(msword|vnd\.openxmlformats-officedocument\.[\w.]+|vnd\.ms-excel)|text\/(plain|csv)|video\/(mp4|quicktime))$/;
@@ -21,12 +21,20 @@ const upload = multer({
 });
 
 const r = express.Router();
-r.use(requireModule('documentacao'));
+// A biblioteca (Documentação e Links) é só da proprietária. A equipe acessa apenas os documentos
+// ligados a um aluno (ficha do aluno) ou a uma empresa marcados para a equipe (Processos).
+const ACT = { GET: 'ver', HEAD: 'ver', POST: 'cadastrar', PUT: 'editar', PATCH: 'editar', DELETE: 'excluir' };
+r.use((req, res, next) => {
+  if (req.user.is_owner && req.user.role === 'admin') return next();
+  const act = ACT[req.method] || 'ver';
+  if (canAccess(req.user, 'alunos', act) || canAccess(req.user, 'processos', act)) return next();
+  res.status(403).json({ error: 'Você não tem permissão para acessar estes documentos.' });
+});
 
 // Documentos marcados como "admin" ficam visíveis apenas para administradores.
 // Quem só vê algumas empresas não vê documentos das outras (as chaves das empresas já foram validadas no cadastro).
 const bizClause = (user, col) => (user.businesses ? `(${col} IS NULL OR ${col} IN (${user.businesses.filter((b) => /^[a-z]+$/.test(b)).map((b) => `'${b}'`).join(',') || "''"}))` : '1=1');
-const visibleClause = (user) => (user.role === 'admin' ? '1=1' : `d.visibility <> 'admin' AND ${bizClause(user, 'd.business')}`);
+const visibleClause = (user) => (user.is_owner && user.role === 'admin' ? '1=1' : `d.visibility <> 'admin' AND (d.student_id IS NOT NULL OR d.business IS NOT NULL) AND ${bizClause(user, 'd.business')}`);
 
 r.get('/', (req, res) => {
   const where = [visibleClause(req.user)];
