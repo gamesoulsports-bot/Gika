@@ -1,7 +1,9 @@
+import { useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { BUSINESSES } from '@shared/schema.js';
+import { BUSINESSES, NOTE_AREAS } from '@shared/schema.js';
+import { useAuth, can } from '../auth.js';
 import { data } from '../api.js';
-import { PageHead, useLoad } from '../components/ui.jsx';
+import { EntityForm, Loading, PageHead, useLoad } from '../components/ui.jsx';
 import { BusinessTabs, useBusiness } from '../components/office.jsx';
 import { DocumentsPanel } from './Documents.jsx';
 
@@ -26,6 +28,43 @@ function OnboardingLinks({ business }) {
   );
 }
 
+/** Links e ferramentas da empresa aberta, à vista e agrupados por área (os mesmos de Documentação e Links). */
+function CompanyLinks({ business }) {
+  const { user } = useAuth();
+  const [editing, setEditing] = useState(null);
+  const state = useLoad(() => data.list('links', { business }), [business]);
+  const canAdd = can(user, 'documentos', 'cadastrar');
+  const canEdit = can(user, 'documentos', 'editar');
+  return (
+    <div className="card stack" style={{ gap: 12, marginBottom: 16 }}>
+      <div className="spread">
+        <h3 style={{ margin: 0 }}>Links e ferramentas</h3>
+        {canAdd && <button className="btn sm" onClick={() => setEditing({ business })}>+ Novo link</button>}
+      </div>
+      <Loading state={state}>
+        {(all) => {
+          const rows = all.filter((l) => l.area !== 'onboarding');
+          if (!rows.length) return <div className="muted small">Nenhum link desta empresa ainda.</div>;
+          return NOTE_AREAS.filter(([k]) => rows.some((l) => l.area === k)).map(([k, label]) => (
+            <div key={k}>
+              <div className="muted small" style={{ marginBottom: 6 }}>{label}</div>
+              <div className="row" style={{ flexWrap: 'wrap', gap: 8 }}>
+                {rows.filter((l) => l.area === k).map((l) => (
+                  <span key={l.id} className="row" style={{ gap: 2, flexWrap: 'nowrap' }}>
+                    <a className="btn sm" href={l.url} target="_blank" rel="noreferrer noopener" title={l.notes || l.url}>{l.title} ↗</a>
+                    {canEdit && <button className="btn sm ghost" onClick={() => setEditing(l)} title={`Editar ${l.title}`} aria-label={`Editar ${l.title}`}>✎</button>}
+                  </span>
+                ))}
+              </div>
+            </div>
+          ));
+        }}
+      </Loading>
+      {editing && <EntityForm entity="links" initial={editing} onClose={() => setEditing(null)} onSaved={() => { setEditing(null); state.reload(); }} />}
+    </div>
+  );
+}
+
 /** Gestão → Documentos: os arquivos da equipe, separados por empresa (antes eram uma aba de Processos). */
 export default function DocumentsLibrary() {
   const [params] = useSearchParams();
@@ -35,10 +74,11 @@ export default function DocumentsLibrary() {
   return (
     <div>
       {only
-        ? <PageHead title={`Documentos — ${name}`} sub="Arquivos, modelos e materiais de onboarding desta empresa." />
-        : <PageHead title="Documentos" sub="Arquivos, modelos e materiais de onboarding de todas as empresas." />}
+        ? <PageHead title={`Documentos — ${name}`} sub="Links, arquivos, modelos e materiais de onboarding desta empresa." />
+        : <PageHead title="Documentos" sub="Links, arquivos, modelos e materiais de onboarding de todas as empresas." />}
       {!only && <BusinessTabs value={business} onChange={setBusiness} />}
       <OnboardingLinks business={business} />
+      <CompanyLinks business={business} />
       <DocumentsPanel business={business} noStudents />
     </div>
   );
