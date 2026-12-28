@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { api } from '../api.js';
 import gikaLogo from '../assets/logos/gika-logo.png';
 import { BizMark } from '../components/office.jsx';
+import PasswordInput from '../components/PasswordInput.jsx';
 
 export default function Login({ onLogin, notice }) {
   const [status, setStatus] = useState(null);
@@ -52,10 +53,10 @@ export default function Login({ onLogin, notice }) {
           <label className="field">Nome<input value={form.name} onChange={set('name')} required autoComplete="name" /></label>
         )}
         <label className="field">E-mail<input type="email" value={form.email} onChange={set('email')} required autoComplete="username" /></label>
-        <label className="field">Senha<input type="password" value={form.password} onChange={set('password')} required autoComplete={setup ? 'new-password' : 'current-password'} /></label>
+        <label className="field">Senha<PasswordInput value={form.password} onChange={set('password')} required autoComplete={setup ? 'new-password' : 'current-password'} /></label>
         {setup && (
           <>
-            <label className="field">Confirmar senha<input type="password" value={form.confirm} onChange={set('confirm')} required autoComplete="new-password" /></label>
+            <label className="field">Confirmar senha<PasswordInput value={form.confirm} onChange={set('confirm')} required autoComplete="new-password" /></label>
             <div className="muted small">Mínimo de 8 caracteres, com letras e números.</div>
           </>
         )}

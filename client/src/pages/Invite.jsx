@@ -2,6 +2,7 @@
 import { useEffect, useState } from 'react';
 import { api } from '../api.js';
 import gikaLogo from '../assets/logos/gika-logo.png';
+import PasswordInput from '../components/PasswordInput.jsx';
 
 export default function Invite({ onLogin }) {
   const token = window.location.pathname.split('/convite/')[1] || '';
@@ -37,8 +38,8 @@ export default function Invite({ onLogin }) {
           <>
             <div className="alert">{info.kind === 'convite' ? `Olá, ${info.name}! Crie sua senha para entrar no sistema.` : `Olá, ${info.name}! Defina sua nova senha.`}</div>
             <label className="field">Seu login<input value={info.email} readOnly autoComplete="username" /></label>
-            <label className="field">Nova senha<input type="password" value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} required autoComplete="new-password" /></label>
-            <label className="field">Confirmar senha<input type="password" value={form.confirm} onChange={(e) => setForm({ ...form, confirm: e.target.value })} required autoComplete="new-password" /></label>
+            <label className="field">Nova senha<PasswordInput value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} required autoComplete="new-password" /></label>
+            <label className="field">Confirmar senha<PasswordInput value={form.confirm} onChange={(e) => setForm({ ...form, confirm: e.target.value })} required autoComplete="new-password" /></label>
             <div className="muted small">Mínimo de 8 caracteres, com letras e números. Ninguém mais conhece esta senha.</div>
           </>
         )}

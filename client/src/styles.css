@@ -1281,3 +1281,9 @@ input, select, textarea { border-radius: 5px; }
 .crm-auth-cos { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; font-size: 13px; color: #6b7280; }
 .crm-auth-cos span { display: inline-flex; align-items: center; gap: 5px; }
 html.dark .crm-auth-title { color: #f3f4f6; }
+
+/* Campo de senha com "olho" para mostrar/esconder */
+.pw-wrap { position: relative; display: block; }
+.pw-wrap input { width: 100%; padding-right: 42px; }
+.pw-eye { position: absolute; right: 6px; top: 50%; transform: translateY(-50%); background: none; border: 0; padding: 6px; cursor: pointer; color: #6b7280; display: flex; }
+.pw-eye:hover { color: #111827; }
