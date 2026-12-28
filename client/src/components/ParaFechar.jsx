@@ -23,13 +23,37 @@ export function Greeting() {
   return <>{WEEKDAYS[now.getDay()]}, {now.getDate()} de {MONTHS[now.getMonth()]} · {hi}{nm ? `, ${nm}` : ''}</>;
 }
 
-const TABS = [['hoje', 'Hoje'], ['semana', 'Esta semana'], ['feito', 'Feitas']];
+const TABS = [['semana', 'Esta semana'], ['feito', 'Feitas']];
+
+/** Aviso da Sol: o que fazer hoje (agenda + tarefas da semana), sem gastar IA. */
+function SolNotice({ items, onTalk }) {
+  const [g, setG] = useState(null);
+  useEffect(() => { api('/agentes/saudacao').then(setG).catch(() => setG(false)); }, []);
+  const open = items.filter((i) => !i.done);
+  const carried = open.filter((i) => /semana passada/.test(i.detail || ''));
+  const first = open.find((i) => i.when === 'hoje') || carried[0] || open[0];
+  const lines = [];
+  if (g && g.events) lines.push(<>Hoje você tem <b>{g.events} compromisso{g.events > 1 ? 's' : ''}</b>{g.next ? <> · o próximo é às <b>{g.next.time}</b>: {g.next.title}</> : null}.</>);
+  if (carried.length) lines.push(<><b>{carried.length} tarefa{carried.length > 1 ? 's ficaram' : ' ficou'}</b> da semana passada: {carried.slice(0, 3).map((i) => i.text).join('; ')}{carried.length > 3 ? '…' : ''}.</>);
+  if (open.length) lines.push(<>Faltam <b>{open.length}</b> tarefa{open.length > 1 ? 's' : ''} nesta semana.{first ? <> Comece por: <b>{first.text}</b>.</> : null}</>);
+  if (!lines.length) lines.push(<>Nada pendente por aqui. Se quiser, me peça para anotar algo.</>);
+  return (
+    <div className="sol-notice">
+      <div className="sol-notice-av">Sol</div>
+      <div className="grow">
+        <div className="sol-notice-t">Sol, sua assistente</div>
+        <ul>{lines.map((l, n) => <li key={n}>{l}</li>)}</ul>
+      </div>
+      <button className="btn sm" onClick={onTalk}>Falar com a Sol</button>
+    </div>
+  );
+}
 
 /** Meu dia: Tarefas da semana (o que foi anotado aqui e com a Sol). */
 export default function ParaFechar() {
   const toast = useToast();
   const [rk, setRk] = useState(0);
-  const [tab, setTab] = useState('hoje');
+  const [tab, setTab] = useState('semana');
   const [text, setText] = useState('');
   const [adding, setAdding] = useState(false);
   const [editing, setEditing] = useState(null); // { kind: 'foco'|'todo', id, text }
@@ -69,16 +93,16 @@ export default function ParaFechar() {
   return (
     <Loading state={state}>
       {(d) => {
-        const list = d.items.filter((it) => (tab === 'semana' ? !it.done : it.when === tab));
+        const list = d.items.filter((it) => (tab === 'semana' ? !it.done : it.done)).sort((a, b) => (a.when === 'hoje' ? 0 : 1) - (b.when === 'hoje' ? 0 : 1));
         const total = d.items.length;
         const feitas = d.counts.feito;
         return (
           <div className="stack" style={{ gap: 18, marginBottom: 18 }}>
+            <SolNotice items={d.items} onTalk={askSol} />
             <div className="card pf-card">
               <div className="spread">
                 <div><h3 style={{ margin: 0 }}>Tarefas da semana</h3><div className="small muted">{total ? `${feitas} de ${total} concluídas` : 'Nenhuma tarefa'}</div></div>
                 <div className="row">
-                  <button className="btn" onClick={askSol} title="Abrir a assistente">Assistente</button>
                   <button className="btn primary" onClick={() => setAdding((v) => !v)}>+ Nova tarefa</button>
                 </div>
               </div>
@@ -91,7 +115,7 @@ export default function ParaFechar() {
               <div className="tabs" style={{ marginTop: 10 }}>
                 {TABS.map(([k, l]) => <button key={k} className={tab === k ? 'active' : ''} onClick={() => setTab(k)}>{l} ({d.counts[k] || 0})</button>)}
               </div>
-              {!list.length && <div className="empty">{tab === 'feito' ? 'Nada concluído ainda nesta semana.' : 'Nenhuma tarefa aqui. Clique em + Anotar.'}</div>}
+              {!list.length && <div className="empty">{tab === 'feito' ? 'Nada concluído ainda nesta semana.' : 'Nenhuma tarefa aqui. Clique em + Nova tarefa.'}</div>}
               {list.map((it) => (
                 <div key={it.key} className={`pf-li ${it.done ? 'done' : ''}`}>
                   <button className={`pf-cb ${it.done ? 'on' : ''}`} onClick={() => doneTodo(it)} title={it.done ? 'Desfazer' : 'Marcar como feito'} aria-label={it.done ? 'Desfazer' : 'Marcar como feito'}>{it.done ? '✓' : ''}</button>
@@ -99,7 +123,7 @@ export default function ParaFechar() {
                     {editing?.kind === 'todo' && editing.id === it.todo_id ? (
                       <form onSubmit={saveEdit} className="row"><input autoFocus value={editing.text} onChange={(e) => setEditing({ ...editing, text: e.target.value })} style={{ flex: 1 }} /><button className="btn sm primary">Salvar</button><button type="button" className="btn sm" onClick={() => setEditing(null)}>Cancelar</button></form>
                     ) : <>
-                    <div>{it.source === 'auto' ? <Rich text={it.text} /> : it.text} {it.source === 'auto' && <span className="pf-auto">automático</span>}</div>
+                    <div>{it.when === 'hoje' && !it.done && <span className="pf-today">hoje</span>}{it.source === 'auto' ? <Rich text={it.text} /> : it.text} {it.source === 'auto' && <span className="pf-auto">automático</span>}</div>
                     <div className="small muted">{[it.area, it.detail].filter(Boolean).join(' · ')}</div>
                     </>}
                     {it.source === 'sol' && (noteEd?.id === it.todo_id ? (
