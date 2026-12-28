@@ -1591,3 +1591,22 @@ input, select, textarea { border-radius: 5px; }
 .sys-item svg { color: #8a6a00; }
 .topbar { z-index: 90; }
 .sys-panel, .bell-panel { z-index: 95; }
+/* Menu lateral compacto: cabe tudo na tela, com linha entre as empresas */
+.side-top { padding-top: 10px; }
+.side-top .logo { padding-bottom: 8px; }
+.sidebar nav .menu-group { margin-bottom: 0; padding: 3px 0; }
+.sidebar nav .menu-group + .menu-group { border-top: 1px solid rgba(255, 255, 255, 0.14); }
+.sidebar nav .group-btn { padding: 6px 8px; font-size: 12.5px; }
+.sidebar nav .group-items.sectioned { padding-bottom: 4px; }
+.sidebar nav .menu-sec-title { font-size: 9.5px; margin: 4px 8px 0; }
+.sidebar nav .menu-sec:first-child .menu-sec-title { margin-top: 1px; }
+.sidebar nav a.mi { padding: 3px 10px; font-size: 12.5px; gap: 8px; }
+.sidebar nav a.mi .mi-ic svg { width: 15px; height: 15px; }
+/* ainda mais compacto */
+.sidebar nav a.mi { padding: 2px 10px; font-size: 12px; line-height: 1.2; }
+.sidebar nav a.mi .mi-ic svg { width: 14px; height: 14px; }
+.sidebar nav .menu-sec-title { font-size: 9px; margin: 3px 8px 0; }
+.sidebar nav .group-btn { padding: 5px 8px; font-size: 12px; }
+.sidebar nav .menu-group { padding: 2px 0; }
+.side-top .logo { font-size: 12px; padding-bottom: 6px; }
+.sidebar .user { padding-top: 8px; padding-bottom: 8px; font-size: 12px; }

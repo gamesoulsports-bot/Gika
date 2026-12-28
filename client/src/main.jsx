@@ -171,7 +171,12 @@ function Shell({ user, logout }) {
   const routeGroup = MODULES.find((m) => (m.path === '/' ? loc.pathname === '/' : loc.pathname === m.path || loc.pathname.startsWith(m.path + '/')))?.group;
   const currentGroup = activeItem?.g || shortcutGroup || routeGroup;
   const [openGroups, setOpenGroups] = useState(() => {
-    try { return JSON.parse(localStorage.getItem('gika_menu') || '{}'); } catch { return {}; }
+    try {
+      const o = JSON.parse(localStorage.getItem('gika_menu') || '{}');
+      let one = false; // só uma empresa aberta por vez
+      for (const k of ['gika', 'gfit', 'gamesoul']) { if (o[k] && one) o[k] = false; if (o[k]) one = true; }
+      return o;
+    } catch { return {}; }
   });
   // Tour guiado: abre o grupo do menu que a setinha está apontando (e o menu no celular), sem mudar a preferência salva.
   const [tourGroup, setTourGroup] = useState(null);
@@ -184,11 +189,18 @@ function Shell({ user, logout }) {
     window.addEventListener('gika-tour-menu', h);
     return () => window.removeEventListener('gika-tour-menu', h);
   }, []);
+  // Uma empresa aberta por vez (o Escritório 360 fica independente), para o menu caber na tela.
   const toggleGroup = (g, v) => setOpenGroups((o) => {
     const n = { ...o, [g]: v };
+    if (v && g !== 'escritorio') for (const k of ['gika', 'gfit', 'gamesoul']) if (k !== g) n[k] = false;
     localStorage.setItem('gika_menu', JSON.stringify(n));
     return n;
   });
+  // Ao entrar numa tela de outra empresa, abre essa empresa no menu (e fecha as outras).
+  useEffect(() => {
+    if (['gika', 'gfit', 'gamesoul'].includes(currentGroup) && !openGroups[currentGroup]) toggleGroup(currentGroup, true);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [currentGroup]);
   const current = MODULES.find((m) => (m.path === '/' ? loc.pathname === '/' : loc.pathname === m.path || loc.pathname.startsWith(m.path + '/')));
   return (
     <div className={`layout ${collapsed ? 'menu-collapsed' : ''}`}>
