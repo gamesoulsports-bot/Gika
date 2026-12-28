@@ -165,8 +165,8 @@ function Shell({ user, logout }) {
           <div className="logo">ECOSSISTEMA GIKA 360<span>Gika Treinadora · GFIT Trainer · Game Soul Sports</span></div>
         </div>
         <nav aria-label="Módulos">
-          {MODULE_GROUPS.filter(([g]) => g !== 'escritorio').map(([g, glabel]) => { // Escritório 360 fica no menu de cima
-            const secs = (MENU[g] || []).map(([t, list]) => [t, list.filter(([mod]) => can(user, mod))]).filter(([, list]) => list.length);
+          {MODULE_GROUPS.map(([g, glabel]) => { // Escritório 360: só a Rotina fica aqui; o resto está no menu de cima
+            const secs = (MENU[g] || []).filter(([t]) => g !== 'escritorio' || t === 'Rotina').map(([t, list]) => [t, list.filter(([mod]) => can(user, mod))]).filter(([, list]) => list.length);
             const foot = MENU_FOOT[g] && can(user, 'configuracoes');
             if (!secs.length && !foot) return null;
             const isOpen = g === tourGroup || (openGroups[g] ?? g === currentGroup);
@@ -211,7 +211,7 @@ function Shell({ user, logout }) {
           <NoticeBell />
         </div>
         {(() => {
-          const items = (MENU.escritorio || []).flatMap(([, list]) => list).filter(([mod]) => can(user, mod));
+          const items = (MENU.escritorio || []).filter(([t]) => t !== 'Rotina').flatMap(([, list]) => list).filter(([mod]) => can(user, mod));
           if (!items.length) return null;
           return (
             <nav className="top-nav" aria-label="Escritório 360">
