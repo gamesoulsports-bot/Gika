@@ -1552,3 +1552,29 @@ input, select, textarea { border-radius: 5px; }
 .top-nav-title { font-size: 0; gap: 0; padding-right: 10px; margin-right: 2px; }
 .top-nav a { padding: 14px 9px; font-size: 12px; letter-spacing: .02em; }
 .top-nav { justify-content: safe center; }
+/* Painel da sala: maior e mais claro */
+.o3-room { top: 64px; bottom: 98px; width: min(560px, calc(100% - 24px)); }
+.ro-head h2 { font-size: 20px; margin: 0; }
+.ro-sub { color: #b9bcc2 !important; font-size: 13px; }
+.ro-team2 { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 8px; padding: 12px 14px; border-bottom: 1px solid var(--border); background: #fafaf8; }
+.ro-card { display: flex; align-items: center; gap: 10px; padding: 9px 10px; background: #fff; border: 1px solid var(--border); border-radius: 10px; font: inherit; color: inherit; cursor: pointer; text-align: left; }
+.ro-card:hover { border-color: #9ca3af; }
+.ro-card.on { border-color: #111; box-shadow: 0 0 0 1px #111; }
+.ro-ini { width: 34px; height: 34px; border-radius: 50%; background: #e7e5e1; color: #2b2d31; display: inline-flex; align-items: center; justify-content: center; font-weight: 600; font-size: 13px; flex-shrink: 0; }
+.ro-card-txt { display: flex; flex-direction: column; min-width: 0; flex: 1; line-height: 1.25; }
+.ro-card-txt strong { font-size: 14px; }
+.ro-card-txt span { font-size: 12.5px; color: #6b7078; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ro-badge { min-width: 26px; padding: 2px 8px; border-radius: 999px; font-size: 12px; font-weight: 600; text-align: center; }
+.ro-badge.red { background: #fde8e6; color: #b42318; }
+.ro-badge.amber { background: #fdf3dc; color: #8a5a00; }
+.ro-badge.ok { background: #e9f6ec; color: #1f7a3f; }
+.ro-tabs button { font-size: 14.5px; }
+.ro-queue { padding: 14px; gap: 18px; }
+.ro-q-head2 { display: flex; align-items: baseline; gap: 8px; margin-bottom: 8px; font-size: 14px; }
+.ro-q-head2 a { margin-left: auto; }
+.ro-ok2 { color: #1f7a3f; font-size: 13.5px; padding: 6px 0; }
+.ro-row { display: flex; flex-direction: column; gap: 2px; padding: 10px 12px; border: 1px solid var(--border); border-left: 3px solid #d9a521; border-radius: 8px; margin-bottom: 6px; color: inherit; background: #fff; }
+.ro-row:hover { background: #f7f7f5; text-decoration: none; }
+.ro-row.urgent { border-left-color: #c0392b; }
+.ro-row-t { font-size: 14.5px; font-weight: 600; }
+.ro-row-d { font-size: 13px; color: #6b7078; }

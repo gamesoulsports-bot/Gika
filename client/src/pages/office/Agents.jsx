@@ -3,7 +3,7 @@ import { useSearchParams } from 'react-router-dom';
 import { api } from '../../api.js';
 import { Link } from 'react-router-dom';
 import { useLoad } from '../../components/ui.jsx';
-import { LOOK, Person, ROOMS } from '../VirtualOffice.jsx';
+import { ROOMS } from '../VirtualOffice.jsx';
 import Office3D from './Office3D.jsx';
 import { AuthCtx } from '../../auth.js';
 import { KeyModal, RoomChat } from '../../components/AgentChat.jsx';
@@ -18,40 +18,39 @@ function RoomPanel({ room, people, aiAgent, ai, focus, setFocus, onClose, onMin,
   return (
     <aside className="ro-panel">
       <div className="ro-head">
-        <div className="ro-title"><div><h2>{label}</h2><div className="ro-sub">{aiAgent ? (ai.status.configured ? <><i className="ro-online" />Online</> : 'IA desligada') : `${people.length} na sala`}</div></div></div>
+        <div className="ro-title"><div><h2>{label}</h2><div className="ro-sub">{people.length} pessoa{people.length === 1 ? '' : 's'}{aiAgent ? (ai.status.configured ? ' · assistente disponível' : ' · assistente desligada') : ''}</div></div></div>
         <div className="row" style={{ gap: 2 }}>
           <button className="btn sm ghost" onClick={onMin} aria-label="Minimizar" title="Minimizar">—</button>
           <button className="btn sm ghost" onClick={onClose} aria-label="Fechar" title="Fechar">✕</button>
         </div>
       </div>
-      <div className="ro-team">
+      <div className="ro-team2">
         {people.map((a) => {
-          const urgent = a.items.some((i) => i.urgent);
+          const urgent = a.items.filter((i) => i.urgent).length;
           return (
-            <button key={a.key} className={`ro-mate ${focus === a.key ? 'on' : ''}`} onClick={() => setFocus(focus === a.key ? null : a.key)} title={a.role}>
-              <span className="ro-face"><Person look={LOOK[a.key]} busy={false} /></span>
-              <span className="ro-mate-txt"><strong>{a.name}</strong><span>{a.role}</span></span>
-              <span className={`lamp ${urgent ? 'red' : a.items.length ? 'amber' : 'green'}`} />
+            <button key={a.key} className={`ro-card ${focus === a.key ? 'on' : ''}`} onClick={() => { setFocus(focus === a.key ? null : a.key); setView('fila'); }} title={a.role}>
+              <span className="ro-ini">{a.name.slice(0, 2).toUpperCase()}</span>
+              <span className="ro-card-txt"><strong>{a.name}</strong><span>{a.role}</span></span>
+              <span className={`ro-badge ${urgent ? 'red' : a.items.length ? 'amber' : 'ok'}`}>{a.items.length ? a.items.length : 'ok'}</span>
             </button>
           );
         })}
-        {aiAgent && <div className="ro-mate ai"><span className="ro-face ai">IA</span><span className="ro-mate-txt"><strong>{aiAgent.name}</strong><span>Inteligência artificial</span></span></div>}
       </div>
       <div className="sec-tabs ro-tabs" role="tablist">
-        {aiAgent && <button role="tab" aria-selected={view === 'chat'} className={view === 'chat' ? 'on' : ''} onClick={() => setView('chat')}>Conversa</button>}
-        <button role="tab" aria-selected={view === 'fila'} className={view === 'fila' ? 'on' : ''} onClick={() => setView('fila')}>Fila {total > 0 && <span className="ro-count">{total}</span>}</button>
+        {aiAgent && <button role="tab" aria-selected={view === 'chat'} className={view === 'chat' ? 'on' : ''} onClick={() => setView('chat')}>Assistente</button>}
+        <button role="tab" aria-selected={view === 'fila'} className={view === 'fila' ? 'on' : ''} onClick={() => setView('fila')}>Pendências {total > 0 && <span className="ro-count">{total}</span>}</button>
       </div>
       {view === 'fila' && (
         <div className="ro-queue">
-          {focus && <button className="btn sm ghost" onClick={() => setFocus(null)}>← Ver a sala toda</button>}
+          {focus && <button className="btn sm ghost" onClick={() => setFocus(null)}>Ver todos</button>}
           {shown.map((a) => (
             <div key={a.key} className="ro-q">
-              <div className="ro-q-head"><strong>{a.name}</strong> · <span className="muted">{a.role}</span><Link className="small" to={a.link} style={{ marginLeft: 'auto' }}>Abrir setor →</Link></div>
-              {!a.items.length && <div className="ro-ok">Tudo em dia</div>}
+              <div className="ro-q-head2"><strong>{a.name}</strong><span className="muted">{a.role}</span><Link className="small" to={a.link}>Abrir setor</Link></div>
+              {!a.items.length && <div className="ro-ok2">Nada pendente</div>}
               {a.items.map((it, n) => (
-                <Link key={n} to={it.link} className={`ro-item ${it.urgent ? 'urgent' : ''}`}>
-                  <span className={`lamp ${it.urgent ? 'red' : 'amber'}`} />
-                  <span><span className="ro-item-t">{it.text}</span>{it.detail && <span className="muted small">{it.detail}</span>}</span>
+                <Link key={n} to={it.link} className={`ro-row ${it.urgent ? 'urgent' : ''}`}>
+                  <span className="ro-row-t">{it.text}</span>
+                  {it.detail && <span className="ro-row-d">{it.detail}</span>}
                 </Link>
               ))}
             </div>
@@ -61,7 +60,7 @@ function RoomPanel({ room, people, aiAgent, ai, focus, setFocus, onClose, onMin,
       {view === 'chat' && aiAgent && (
         <>
           {!ai.status.configured && (
-            <div className="sec-off ro-off"><div>A IA ainda não está ligada, então o agente ainda não consegue responder.</div>{isAdmin ? <button className="btn primary sm" onClick={openKey}>Ligar a IA</button> : <div className="small muted">Peça para a administradora ligar a IA.</div>}</div>
+            <div className="sec-off ro-off"><div>A assistente ainda não está ligada.</div>{isAdmin ? <button className="btn primary sm" onClick={openKey}>Ligar a IA</button> : <div className="small muted">Peça para a administradora ligar a IA.</div>}</div>
           )}
           <RoomChat agent={aiAgent} ai={ai} onChanged={onChanged} compact />
         </>
