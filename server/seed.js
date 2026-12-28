@@ -9,6 +9,7 @@ import { seedPlan2026, seedGroupMap } from './plan-2026.js';
 import { seedServicePrograms, linkPlansToServicePrograms, finishServicePrograms } from './service-programs.js';
 import { syncSubscriptions } from './subscriptions.js';
 import { importStudentsFile } from './importers/alunos.js';
+import { importGfitFile } from './importers/gfit.js';
 import { seedOnboarding } from './onboarding-seed.js';
 import { seedOwnerWeekly } from './weekly.js';
 import { seedProcessMap } from './processes-seed.js';
@@ -26,6 +27,12 @@ export function seed() {
     if (r) console.log('Planilha de alunos importada', r);
   } catch (e) {
     console.error('Falha ao importar a planilha de alunos', e);
+  }
+  try {
+    const r = importGfitFile();
+    if (r) console.log('Cadastros GFIT importados', r);
+  } catch (e) {
+    console.error('Falha ao importar os cadastros GFIT', e);
   }
   try {
     seedOwnerWeekly();
