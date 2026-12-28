@@ -6,7 +6,7 @@ import { create, syncAllConsulting } from './crud.js';
 import { syncAllCharges } from './student-billing.js';
 import { seedGroupProcesses, seedPlan2027 } from './plan-2027.js';
 import { seedPlan2026, seedGroupMap } from './plan-2026.js';
-import { seedServicePrograms, linkPlansToServicePrograms } from './service-programs.js';
+import { seedServicePrograms, linkPlansToServicePrograms, finishServicePrograms } from './service-programs.js';
 import { syncSubscriptions } from './subscriptions.js';
 import { importStudentsFile } from './importers/alunos.js';
 import { seedOnboarding } from './onboarding-seed.js';
@@ -242,6 +242,12 @@ function upgrades() {
     db.transaction(() => {
       linkPlansToServicePrograms(); // planos atuais ligados aos programas de serviço
       setSetting('seed_version', 32);
+    })();
+  }
+  if (version < 33) {
+    db.transaction(() => {
+      finishServicePrograms(); // fichas dos 3 programas e os 9 modelos-base completos (só o que estava vazio)
+      setSetting('seed_version', 33);
     })();
   }
 }
