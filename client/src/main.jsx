@@ -1,4 +1,4 @@
-import { StrictMode, useEffect, useState, lazy, Suspense } from 'react';
+import { StrictMode, useEffect, useRef, useState, lazy, Suspense } from 'react';
 import { createRoot } from 'react-dom/client';
 import { BrowserRouter, Link, NavLink, Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { MENU_SHORTCUTS, MODULES, MODULE_GROUPS, ROLES } from '@shared/schema.js';
@@ -96,6 +96,39 @@ const MENU = {
 };
 const MENU_FOOT = { sistema: true }; // Configurações no fim do grupo
 
+/** Engrenagem ao lado do sino: Administração, Arquivos e Configurações (antes no grupo Sistema do menu lateral). */
+function SystemMenu({ user, activeTo }) {
+  const [open, setOpen] = useState(false);
+  const box = useRef(null);
+  const loc = useLocation();
+  useEffect(() => { setOpen(false); }, [loc.pathname, loc.search]);
+  useEffect(() => {
+    if (!open) return undefined;
+    const close = (e) => { if (box.current && !box.current.contains(e.target)) setOpen(false); };
+    document.addEventListener('mousedown', close);
+    return () => document.removeEventListener('mousedown', close);
+  }, [open]);
+  const secs = (MENU.sistema || []).map(([t, list]) => [t, list.filter(([mod]) => can(user, mod))]).filter(([, list]) => list.length);
+  const conf = can(user, 'configuracoes');
+  if (!secs.length && !conf) return null;
+  const item = ([, label, to, ic]) => (
+    <Link key={to} to={to} className={`sys-item ${activeTo === to ? 'on' : ''}`}><Icon d={ICONS[ic]} size={16} />{label}</Link>
+  );
+  return (
+    <div className="sys-menu" ref={box}>
+      <button className={`bell-btn ${activeTo ? 'on' : ''}`} onClick={() => setOpen(!open)} aria-label="Sistema e configurações" title="Sistema e configurações" aria-expanded={open}><Icon d={ICONS.gear} /></button>
+      {open && (
+        <div className="sys-panel" role="menu">
+          {secs.map(([t, list]) => (
+            <div key={t} className="sys-sec"><div className="sys-sec-title">{t}</div>{list.map(item)}</div>
+          ))}
+          {conf && <div className="sys-sec sys-foot">{item(['configuracoes', 'Configurações', '/configuracoes', 'gear'])}</div>}
+        </div>
+      )}
+    </div>
+  );
+}
+
 function Shell({ user, logout }) {
   const [open, setOpen] = useState(false);
   const [collapsed, setCollapsed] = useState(() => localStorage.getItem('menu_collapsed') === '1');
@@ -165,7 +198,7 @@ function Shell({ user, logout }) {
           <div className="logo">ECOSSISTEMA GIKA 360<span>Gika Treinadora · GFIT Trainer · Game Soul Sports</span></div>
         </div>
         <nav aria-label="Módulos">
-          {MODULE_GROUPS.map(([g, glabel]) => { // Escritório 360: só a Rotina fica aqui; o resto está no menu de cima
+          {MODULE_GROUPS.filter(([g]) => g !== 'sistema').map(([g, glabel]) => { // Escritório 360: só a Rotina fica aqui; o resto está no menu de cima. Sistema fica na engrenagem do topo.
             const secs = (MENU[g] || []).filter(([t]) => g !== 'escritorio' || t === 'Rotina').map(([t, list]) => [t, list.filter(([mod]) => can(user, mod))]).filter(([, list]) => list.length);
             const foot = MENU_FOOT[g] && can(user, 'configuracoes');
             if (!secs.length && !foot) return null;
@@ -209,6 +242,7 @@ function Shell({ user, logout }) {
           <button className="btn sm burger" onClick={() => setOpen(true)} aria-label="Abrir menu">☰</button>
           <strong>{activeItem?.label || current?.label || ''}</strong>
           <NoticeBell />
+          <SystemMenu user={user} activeTo={activeItem?.g === 'sistema' ? activeItem.to : null} />
         </div>
         {(() => {
           const items = (MENU.escritorio || []).filter(([t]) => t !== 'Rotina').flatMap(([, list]) => list).filter(([mod]) => can(user, mod));

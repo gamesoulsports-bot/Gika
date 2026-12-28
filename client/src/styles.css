@@ -1578,3 +1578,16 @@ input, select, textarea { border-radius: 5px; }
 .ro-row.urgent { border-left-color: #c0392b; }
 .ro-row-t { font-size: 14.5px; font-weight: 600; }
 .ro-row-d { font-size: 13px; color: #6b7078; }
+/* Engrenagem do Sistema ao lado do sino */
+.sys-menu { position: relative; margin-left: 8px; }
+.bell-btn.on { border-color: #111; }
+.sys-panel { position: absolute; right: 0; top: 44px; width: 260px; background: #fff; border: 1px solid var(--border); border-radius: 10px; box-shadow: 0 12px 32px rgba(0,0,0,.14); z-index: 80; padding: 6px 0; }
+.sys-sec { padding: 4px 0; }
+.sys-sec + .sys-sec { border-top: 1px solid var(--border); }
+.sys-sec-title { font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: #8a8f97; padding: 6px 14px 4px; }
+.sys-item { display: flex; align-items: center; gap: 10px; padding: 8px 14px; color: #2b2d31; font-size: 14px; }
+.sys-item:hover { background: #f5f5f3; text-decoration: none; }
+.sys-item.on { font-weight: 600; background: #f5f5f3; }
+.sys-item svg { color: #8a6a00; }
+.topbar { z-index: 90; }
+.sys-panel, .bell-panel { z-index: 95; }
