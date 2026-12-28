@@ -282,17 +282,17 @@ export class OfficeWorld {
     el.appendChild(this.renderer.domElement);
 
     this.scene = new THREE.Scene();
-    this.scene.background = new THREE.Color('#efece7');
+    this.scene.background = new THREE.Color('#e9e5df');
     // Vista reta (de frente, sem girar), centralizada no escritório inteiro.
-    this.tilt = 0.86; // ângulo da câmera a partir da vertical
+    this.tilt = 1.0; // ângulo da câmera a partir da vertical
     this.home = new THREE.Vector3(4.5, 0, 1.6);
-    this.camera = new THREE.PerspectiveCamera(32, w / h, 0.5, 500);
+    this.camera = new THREE.PerspectiveCamera(38, w / h, 0.5, 500);
     this.dist0 = this.fitDist(w, h);
     this.camera.position.copy(this.home).add(this.viewDir().multiplyScalar(this.dist0));
     this.controls = new OrbitControls(this.camera, this.renderer.domElement);
     this.controls.target.copy(this.home);
     this.controls.minPolarAngle = 0.45;
-    this.controls.maxPolarAngle = 1.2;
+    this.controls.maxPolarAngle = 1.25;
     this.controls.enableDamping = true;
     this.controls.dampingFactor = 0.08;
     this.controls.minDistance = this.dist0 / 3.2;
@@ -303,6 +303,7 @@ export class OfficeWorld {
     this.controls.enableZoom = false;
     this.onWheelGate = (e) => { this.controls.enableZoom = !!(e.ctrlKey || e.metaKey); };
     el.addEventListener('wheel', this.onWheelGate, { capture: true, passive: true });
+    this.setZoom(1.3); // começa mais perto, como uma vista de interior (sem aparecer a borda do piso)
     this.controls.update();
 
     this.scene.add(new THREE.HemisphereLight('#fff8ee', '#cbbfae', 1.3));
@@ -386,16 +387,26 @@ export class OfficeWorld {
     floor.position.set(4.5, -0.15, 0);
     floor.receiveShadow = true;
     S.add(floor);
+    // o piso continua para a frente (sai do enquadramento): sem borda de maquete
+    const front = new THREE.Mesh(new THREE.BoxGeometry(46.5, 0.3, 30), mat('#ffffff', { map: floorTex, roughness: 0.85 }));
+    front.position.set(4.5, -0.151, 27.7);
+    front.receiveShadow = true;
+    S.add(front);
+    S.add(box(0.3, 3, 30, mat('#f6f6f4', { roughness: 0.9 }), -18.6, 1.5, 27.7));
+    S.add(box(0.3, 3, 30, mat('#f6f6f4', { roughness: 0.9 }), 27.6, 1.5, 27.7));
     // base (borda do "diorama")
     
 
     // paredes do fundo e da esquerda (estilo maquete: as da frente ficam abertas)
     const wallM = mat('#f6f6f4', { roughness: 0.9 });
     const trim = mat('#d6d6d2');
-    S.add(box(46.5, 3, 0.3, wallM, 4.5, 1.5, -12.9));
-    S.add(box(0.3, 3, 25.5, wallM, -18.6, 1.5, 0));
-    S.add(box(46.5, 0.15, 0.34, trim, 4.5, 3.05, -12.9));
-    S.add(box(0.34, 0.15, 25.5, trim, -18.6, 3.05, 0));
+    S.add(box(46.5, 4.2, 0.3, wallM, 4.5, 2.1, -12.9));
+    S.add(box(0.3, 4.2, 25.5, wallM, -18.6, 2.1, 0));
+    S.add(box(46.5, 0.15, 0.34, trim, 4.5, 4.25, -12.9));
+    S.add(box(0.34, 0.15, 25.5, trim, -18.6, 4.25, 0));
+    S.add(box(0.3, 4.2, 25.5, wallM, 27.6, 2.1, 0));
+    S.add(box(0.34, 0.15, 25.5, trim, 27.6, 4.25, 0));
+    S.add(box(46.5, 0.12, 0.32, mat('#cbbfae'), 4.5, 0.06, -12.72));
     // janelas
     const glass = new THREE.MeshStandardMaterial({ color: '#d9e4ea', emissive: '#e6eef2', emissiveIntensity: 0.25, roughness: 0.1 });
     for (let x = -14; x <= 26; x += 6.5) {
@@ -744,7 +755,7 @@ export class OfficeWorld {
   }
   focusAll() {
     this.focusTarget = this.home.clone();
-    this.focusZoom = 1;
+    this.focusZoom = 1.3;
     this.straighten = true;
   }
   celebrate(key, text = '+50 XP') {
