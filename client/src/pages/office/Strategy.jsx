@@ -5,7 +5,7 @@ import { br, data } from '../../api.js';
 import { EntityForm, EntityTable, Loading, PageHead, Tabs, useLoad } from '../../components/ui.jsx';
 import StrategicPlan from './Plan.jsx';
 import FinancePlan from './FinancePlan.jsx';
-import { BizTag, BusinessTabs, NotesBoard, Progress, useBusiness } from '../../components/office.jsx';
+import { BizTag, BusinessTabs, Progress, useBusiness } from '../../components/office.jsx';
 
 const GF = Object.fromEntries(ENTITIES.goals.fields.map((f) => [f.name, f]));
 
@@ -139,14 +139,15 @@ function BusinessModels({ business }) {
 export default function Strategy() {
   const [business, setBusiness] = useBusiness();
   const [sp, setSp] = useSearchParams();
-  const tab = sp.get('tab') || 'planejamento';
+  const tab0 = sp.get('tab') || 'planejamento';
+  const tab = tab0 === 'anotacoes' ? 'planejamento' : tab0;
   const setTab = (t) => { const n = new URLSearchParams(sp); n.set('tab', t); setSp(n, { replace: true }); };
   const bp = business ? { business } : {};
   return (
     <div>
       <PageHead title="Estratégia" sub="Planejamento do ano, modelo de negócio, metas, indicadores e ideias de cada empresa." />
       <BusinessTabs value={business} onChange={setBusiness} />
-      <Tabs tabs={[['planejamento', 'Planejamento'], ['financeiro', 'Planejamento financeiro'], ['modelo', 'Modelo de negócio'], ['melhorias', 'Melhorias'], ['metas', 'Metas e planejamento'], ['indicadores', 'Indicadores'], ['ideias', 'Banco de ideias'], ['anotacoes', 'Anotações estratégicas']]} value={tab} onChange={setTab} />
+      <Tabs tabs={[['planejamento', 'Planejamento'], ['financeiro', 'Planejamento financeiro'], ['modelo', 'Modelo de negócio'], ['melhorias', 'Melhorias'], ['metas', 'Metas e planejamento'], ['indicadores', 'Indicadores'], ['ideias', 'Banco de ideias']]} value={tab} onChange={setTab} />
       {tab === 'planejamento' && <StrategicPlan business={business} />}
       {tab === 'financeiro' && <FinancePlan business={business} />}
       {tab === 'modelo' && <BusinessModels business={business} />}
@@ -154,7 +155,6 @@ export default function Strategy() {
       {tab === 'metas' && <Goals business={business} />}
       {tab === 'indicadores' && <EntityTable entity="business_kpis" params={bp} createLabel="Novo indicador" />}
       {tab === 'ideias' && <EntityTable entity="ideas" params={bp} createLabel="Nova ideia" />}
-      {tab === 'anotacoes' && <NotesBoard business={business} areas={['estrategia']} title="Anotações estratégicas" />}
     </div>
   );
 }
