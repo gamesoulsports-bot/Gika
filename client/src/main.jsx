@@ -68,7 +68,7 @@ const MENU = {
   escritorio: [
     ['Visão geral', [['ceo', 'CEO 360', '/', 'grid']]],
     ['Gestão', [['estrategia', 'Estratégia', '/estrategia', 'target'], ['financeiro', 'Financeiro', '/financeiro', 'wallet'], ['marketing', 'Marketing', '/marketing', 'megaphone'], ['processos', 'Processos', '/processos', 'clipboard'], ['documentos', 'Documentos', '/documentos', 'file']]],
-    ['Rotina', [['agenda', 'Agenda', '/agenda', 'calendar'], ['reunioes', 'Reuniões', '/reunioes', 'meeting'], ['tarefas', 'Checklists', '/tarefas', 'check']]],
+    ['Rotina', [['agenda', 'Agenda', '/agenda', 'calendar'], ['reunioes', 'Reuniões', '/reunioes', 'meeting'], ['tarefas', 'Checklists', '/tarefas', 'check'], ['agentes', 'Assistentes', '/agentes', 'bot']]],
     ['Pessoas', [['cultura', 'Cultura & Pessoas', '/cultura', 'heart'], ['onboarding', 'Onboarding Equipe', '/onboarding', 'userplus']]],
   ],
   gika: [
@@ -90,7 +90,7 @@ const MENU = {
     ['Gestão', [['financeiro', 'Financeiro', '/financeiro?empresa=gamesoul&so=1', 'wallet'], ['processos', 'Processos e Operação', '/processos?empresa=gamesoul&so=1', 'clipboard'], ['documentos', 'Documentos', '/documentos?empresa=gamesoul&so=1', 'file'], ['onboarding', 'Onboarding e Integração', '/onboarding?empresa=gamesoul&so=1', 'userplus']]],
   ],
   sistema: [
-    ['Administração', [['usuarios', 'Painel administrativo', '/admin', 'admin'], ['automacoes', 'Automações', '/automacoes', 'zap'], ['agentes', 'Assistentes', '/agentes', 'bot'], ['seguranca', 'Segurança e LGPD', '/seguranca', 'shield']]],
+    ['Administração', [['usuarios', 'Painel administrativo', '/admin', 'admin'], ['automacoes', 'Automações', '/automacoes', 'zap'], ['seguranca', 'Segurança e LGPD', '/seguranca', 'shield']]],
     ['Arquivos', [['documentacao', 'Documentação e Links', '/documentacao', 'file'], ['acessos', 'Acessos (cofre)', '/acessos', 'lock']]],
   ],
 };
