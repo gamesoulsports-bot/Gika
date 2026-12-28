@@ -172,6 +172,16 @@ function SolCards({ compact, disabled, onAsk }) {
   );
 }
 function SolHello({ agent }) {
+  if (agent.key !== 'secretaria') {
+    return (
+      <div className="agent-msg assistant sc-hello">
+        <strong>Oi! Aqui é o {agent.short || agent.name}.</strong> Eu leio os dados do sistema e crio tarefas, compromissos e anotações quando você pedir. Escolha uma sugestão abaixo ou escreva.
+      </div>
+    );
+  }
+  return <SolGreetMsg agent={agent} />;
+}
+function SolGreetMsg() {
   const g = useSaudacao();
   const nome = g?.firstName ? `, ${g.firstName.charAt(0).toUpperCase()}${g.firstName.slice(1)}` : '';
   const ola = !g ? 'Oi' : g.hour < 12 ? 'Bom dia' : g.hour < 18 ? 'Boa tarde' : 'Boa noite';
@@ -367,7 +377,7 @@ export function RoomChat({ agent, ai, onChanged, compact = false }) {
   const convoState = listening ? 'Ouvindo… pode falar' : busy ? `${who} está ${agent.humano ? 'pensando no que dizer' : 'pensando'}…` : speaking !== null ? `${who} está falando…` : 'Um instante…';
 
   if (compact) {
-    const starters = (agent.starters || []).filter((st) => !st.endsWith('…')).slice(0, 3);
+    const starters = (agent.starters || []).filter((st) => !st.endsWith('…')).slice(0, agent.key === 'secretaria' ? 3 : 4);
     const curTitle = chatId ? (chats.find((c) => c.id === chatId)?.title || 'Conversa') : 'Nova conversa';
     return (
       <div className="ro-chat sc">
@@ -390,7 +400,7 @@ export function RoomChat({ agent, ai, onChanged, compact = false }) {
             )}
           </div>
         </div>
-        <SolCards compact={msgs.length > 0} disabled={!configured || !!busy} onAsk={(q) => send(q)} />
+        {agent.key === 'secretaria' && <SolCards compact={msgs.length > 0} disabled={!configured || !!busy} onAsk={(q) => send(q)} />}
         {convo && (
           <div className={`convo-bar ${listening ? 'listening' : ''}`} role="status">
             <span className="convo-wave" aria-hidden="true"><i /><i /><i /><i /></span>

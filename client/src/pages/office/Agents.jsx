@@ -18,7 +18,7 @@ function RoomPanel({ room, people, aiAgent, ai, focus, setFocus, onClose, onMin,
   return (
     <aside className="ro-panel">
       <div className="ro-head">
-        <div className="ro-title"><span className="ro-icon">{icon}</span><div><div className="ro-kicker">Sala</div><h2>{label}</h2></div></div>
+        <div className="ro-title"><span className="ro-icon">{icon}</span><div><h2>{label}</h2><div className="ro-sub">{aiAgent ? (ai.status.configured ? <><i className="ro-online" />Online</> : 'IA desligada') : `${people.length} na sala`}</div></div></div>
         <div className="row" style={{ gap: 2 }}>
           <button className="btn sm ghost" onClick={onMin} aria-label="Minimizar" title="Minimizar">—</button>
           <button className="btn sm ghost" onClick={onClose} aria-label="Fechar" title="Fechar">✕</button>
@@ -37,9 +37,9 @@ function RoomPanel({ room, people, aiAgent, ai, focus, setFocus, onClose, onMin,
         })}
         {aiAgent && <div className="ro-mate ai"><span className="ro-face ai">✨</span><span className="ro-mate-txt"><strong>{aiAgent.name}</strong><span>Inteligência artificial</span></span></div>}
       </div>
-      <div className="seg ro-seg">
-        <button className={view === 'fila' ? 'on' : ''} onClick={() => setView('fila')}>📋 Fila{total ? ` (${total})` : ''}</button>
-        {aiAgent && <button className={view === 'chat' ? 'on' : ''} onClick={() => setView('chat')}>💬 Conversar com a IA</button>}
+      <div className="sec-tabs ro-tabs" role="tablist">
+        {aiAgent && <button role="tab" aria-selected={view === 'chat'} className={view === 'chat' ? 'on' : ''} onClick={() => setView('chat')}>💬 Conversa</button>}
+        <button role="tab" aria-selected={view === 'fila'} className={view === 'fila' ? 'on' : ''} onClick={() => setView('fila')}>📋 Fila {total > 0 && <span className="ro-count">{total}</span>}</button>
       </div>
       {view === 'fila' && (
         <div className="ro-queue">
@@ -61,9 +61,9 @@ function RoomPanel({ room, people, aiAgent, ai, focus, setFocus, onClose, onMin,
       {view === 'chat' && aiAgent && (
         <>
           {!ai.status.configured && (
-            <div className="alert" style={{ margin: '0 14px' }}>A IA ainda não está ligada. {isAdmin ? <button className="btn sm" onClick={openKey}>Ligar a IA</button> : 'Peça ao administrador para configurar a chave.'}</div>
+            <div className="sec-off ro-off"><div>A IA ainda não está ligada, então o agente ainda não consegue responder.</div>{isAdmin ? <button className="btn primary sm" onClick={openKey}>⚡ Ligar a IA</button> : <div className="small muted">Peça para a administradora ligar a IA.</div>}</div>
           )}
-          <RoomChat agent={aiAgent} ai={ai} onChanged={onChanged} />
+          <RoomChat agent={aiAgent} ai={ai} onChanged={onChanged} compact />
         </>
       )}
     </aside>

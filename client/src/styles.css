@@ -1396,3 +1396,42 @@ input, select, textarea { border-radius: 5px; }
 .pf-note-ed textarea { width: 100%; resize: vertical; background: #fffbea; border-color: #f1dc8a; }
 .pf-has-note { background: #fffbea; }
 .wk2-note { margin-top: 3px; font-size: 12px; color: #6b5a1e; background: #fffbea; border-radius: 6px; padding: 3px 6px; white-space: pre-wrap; }
+/* Marketing → Ideias e melhorias */
+.idea-add { display: flex; flex-wrap: wrap; gap: 8px; }
+.idea-add input { flex: 1; min-width: 220px; }
+.idea-add select { width: auto; }
+.idea-add textarea { flex-basis: 100%; resize: vertical; }
+.idea-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 10px; margin-top: 12px; }
+.idea-card { border: 1px solid #f1dc8a; background: #fffbea; border-radius: 10px; padding: 10px 12px; display: flex; flex-direction: column; gap: 6px; }
+.idea-card.st-avaliando { background: #f3f6ff; border-color: #cfdaf7; }
+.idea-card.st-aprovada { background: #eef8f1; border-color: #bfe3cb; }
+.idea-card.st-executada, .idea-card.st-descartada { background: #f6f6f6; border-color: #e3e3e3; }
+.idea-card.st-descartada .idea-title { text-decoration: line-through; color: #888; }
+.idea-top { display: flex; justify-content: space-between; align-items: center; gap: 6px; }
+.idea-kind { font-size: 10.5px; text-transform: uppercase; letter-spacing: .04em; color: #8a6d00; }
+.idea-title { font-weight: 600; font-size: 14px; line-height: 1.35; }
+.idea-desc { font-size: 12.5px; color: #555; white-space: pre-wrap; }
+.idea-foot { display: flex; justify-content: space-between; align-items: center; margin-top: auto; }
+.idea-foot select { width: auto; font-size: 12px; padding: 3px 6px; }
+/* Sala do escritório 3D no mesmo visual da janela da Sol */
+.ro-panel { border-radius: 18px; box-shadow: 0 18px 50px rgba(0,0,0,.18); }
+.ro-head { padding: 12px 12px 12px 14px; }
+.ro-icon { width: 42px; height: 42px; border-radius: 50%; background: #f1dc8a; }
+.ro-title h2 { font-size: 16px; line-height: 1.2; }
+.ro-sub { font-size: 12px; color: #e8c547; display: flex; align-items: center; gap: 5px; margin-top: 1px; }
+.ro-online { width: 7px; height: 7px; border-radius: 50%; background: #34c759; display: inline-block; }
+.ro-team { flex-wrap: nowrap; overflow-x: auto; padding: 8px 12px; background: #fff; scrollbar-width: none; }
+.ro-team::-webkit-scrollbar { display: none; }
+.ro-mate { flex-shrink: 0; padding: 2px 9px 2px 2px; }
+.ro-face { width: 26px; height: 26px; }
+.ro-mate-txt { font-size: 12px; }
+.ro-mate-txt span { font-size: 10px; max-width: 110px; }
+.ro-tabs { margin: 0; }
+.ro-count { display: inline-block; min-width: 18px; padding: 0 5px; border-radius: 999px; background: #111; color: #e8c547; font-size: 11px; line-height: 18px; margin-left: 3px; }
+.ro-off { margin: 10px 12px 0; }
+.ro-queue { padding: 10px 12px 14px; gap: 14px; }
+.ro-q-head { font-size: 12px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); }
+.ro-q-head strong { color: #111; }
+.ro-item { border-left-width: 1px; border-radius: 10px; padding: 9px 10px; }
+.ro-item.urgent { border-color: #f3c2bd; background: #fff7f6; }
+.ro-ok { border-radius: 10px; }

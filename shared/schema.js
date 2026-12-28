@@ -812,7 +812,7 @@ export const ENTITIES = {
     label: 'Ideia', plural: 'Banco de ideias', module: 'estrategia', title: 'title', order: 'id DESC',
     fields: [
       BUSINESS('grupo'),
-      { name: 'category', label: 'Categoria', type: 'select', options: [['conteudo', 'Conteúdo'], ['produto', 'Produto / serviço'], ['novos_negocios', 'Novos negócios'], ['processo', 'Processo / melhoria'], ['outro', 'Outro']], default: 'outro', required: true, list: true, filter: true },
+      { name: 'category', label: 'Categoria', type: 'select', options: [['conteudo', 'Conteúdo'], ['marketing', 'Marketing'], ['produto', 'Produto / serviço'], ['novos_negocios', 'Novos negócios'], ['processo', 'Processo / melhoria'], ['outro', 'Outro']], default: 'outro', required: true, list: true, filter: true },
       { name: 'title', label: 'Ideia', type: 'text', required: true, list: true },
       { name: 'description', label: 'Descrição', type: 'textarea' },
       { name: 'status', label: 'Situação', type: 'select', options: [['nova', 'Nova'], ['avaliando', 'Avaliando'], ['aprovada', 'Aprovada'], ['executada', 'Executada'], ['descartada', 'Descartada']], default: 'nova', required: true, list: true, filter: true },

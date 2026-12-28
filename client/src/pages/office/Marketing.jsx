@@ -59,9 +59,10 @@ export default function Marketing() {
     <div>
       <PageHead title="Marketing" sub="Planejamento de conteúdo, campanhas, rotinas e links de marketing de cada empresa." />
       <BusinessTabs value={business} onChange={setBusiness} />
-      <Tabs tabs={[['quadro', 'Quadro'], ['lista', 'Lista'], ['tarefas', 'Tarefas de marketing'], ['anotacoes', 'Anotações e operação'], ['links', 'Links e ferramentas']]} value={tab} onChange={setTab} />
+      <Tabs tabs={[['quadro', 'Quadro'], ['lista', 'Lista'], ['ideias', '💡 Ideias e melhorias'], ['tarefas', 'Tarefas de marketing'], ['anotacoes', 'Anotações e operação'], ['links', 'Links e ferramentas']]} value={tab} onChange={setTab} />
       {tab === 'quadro' && <Board business={business} />}
       {tab === 'lista' && <EntityTable entity="marketing_items" params={business ? { business } : {}} createLabel="Nova ação" />}
+      {tab === 'ideias' && <IdeasWall business={business} />}
       {tab === 'tarefas' && (
         <EntityTable entity="tasks" params={{ ...(business ? { business } : {}), area: 'marketing' }} fixed={business ? { business } : {}} defaultFilters={{ status: 'pendente' }} createLabel="Nova tarefa"
           rowActions={(r, reload) => r.status === 'pendente' && <button className="btn sm" onClick={() => data.update('tasks', r.id, { status: 'concluida' }).then(reload).catch((e) => toast(e.message, 'error'))}>Concluir</button>} />
@@ -69,5 +70,76 @@ export default function Marketing() {
       {tab === 'anotacoes' && <NotesBoard business={business} areas={['marketing']} title="Anotações de marketing" />}
       {tab === 'links' && <EntityTable entity="links" params={{ ...(business ? { business } : {}), area: 'marketing' }} createLabel="Novo link" />}
     </div>
+  );
+}
+
+// Ideias e melhorias de marketing: um mural rápido para jogar ideias e acompanhar o que virou ação.
+const IDEA_F = Object.fromEntries(ENTITIES.ideas.fields.map((f) => [f.name, f]));
+const IDEA_ST = [['nova', 'Novas'], ['avaliando', 'Avaliando'], ['aprovada', 'Aprovadas'], ['executada', 'Feitas'], ['descartada', 'Descartadas']];
+const IDEA_KIND = [['marketing', 'Ideia'], ['conteudo', 'Conteúdo'], ['processo', 'Melhoria']];
+function IdeasWall({ business }) {
+  const toast = useToast();
+  const [rk, setRk] = useState(0);
+  const [title, setTitle] = useState('');
+  const [desc, setDesc] = useState('');
+  const [kind, setKind] = useState('marketing');
+  const [show, setShow] = useState('abertas');
+  const [editing, setEditing] = useState(null);
+  const state = useLoad(() => data.list('ideas', business ? { business } : {}), [business, rk]);
+  const reload = () => setRk((x) => x + 1);
+  const run = async (fn, ok) => { try { await fn(); if (ok) toast(ok); reload(); } catch (e) { toast(e.message, 'error'); } };
+  const add = (e) => {
+    e.preventDefault();
+    if (!title.trim()) return;
+    run(() => data.create('ideas', { title: title.trim(), description: desc.trim() || null, category: kind, status: 'nova', business: business || 'grupo' }), 'Ideia guardada 💡');
+    setTitle(''); setDesc('');
+  };
+  const setStatus = (it, status) => run(() => data.update('ideas', it.id, { ...it, status }));
+  const del = (it) => { if (window.confirm(`Apagar a ideia "${it.title}"?`)) run(() => data.remove('ideas', it.id), 'Apagada.'); };
+  return (
+    <Loading state={state}>
+      {(all) => {
+        const mine = all.filter((i) => ['marketing', 'conteudo', 'processo'].includes(i.category));
+        const open = mine.filter((i) => !['executada', 'descartada'].includes(i.status));
+        const list = show === 'abertas' ? open : mine.filter((i) => i.status === show);
+        const count = (k) => (k === 'abertas' ? open.length : mine.filter((i) => i.status === k).length);
+        return (
+          <div className="card">
+            <form onSubmit={add} className="idea-add">
+              <input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Tive uma ideia… (ex.: série de vídeos com o elástico)" maxLength={200} />
+              <select value={kind} onChange={(e) => setKind(e.target.value)} aria-label="Tipo">{IDEA_KIND.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>
+              <button className="btn primary" disabled={!title.trim()}>Guardar</button>
+              {title.trim() && <textarea rows={2} value={desc} onChange={(e) => setDesc(e.target.value)} placeholder="Detalhes (opcional): para quem, onde postar, referência…" />}
+            </form>
+            <div className="tabs" style={{ marginTop: 12 }}>
+              {[['abertas', 'Em aberto'], ...IDEA_ST.slice(2)].map(([k, l]) => <button key={k} className={show === k ? 'active' : ''} onClick={() => setShow(k)}>{l} ({count(k)})</button>)}
+            </div>
+            {!list.length && <div className="empty">{show === 'abertas' ? 'Nenhuma ideia em aberto. Escreva a primeira acima. 💡' : 'Nada aqui ainda.'}</div>}
+            <div className="idea-grid">
+              {list.map((it) => (
+                <div key={it.id} className={`idea-card st-${it.status}`}>
+                  <div className="idea-top">
+                    <span className="idea-kind">{optionLabel(IDEA_F.category.options, it.category)}</span>
+                    {!business && it.business && <BizTag value={it.business} />}
+                  </div>
+                  <div className="idea-title">{it.title}</div>
+                  {it.description && <div className="idea-desc">{it.description}</div>}
+                  <div className="idea-foot">
+                    <select value={it.status} onChange={(e) => setStatus(it, e.target.value)} aria-label="Situação">
+                      {IDEA_ST.map(([k]) => <option key={k} value={k}>{optionLabel(IDEA_F.status.options, k)}</option>)}
+                    </select>
+                    <span>
+                      <button className="pf-ic" title="Editar" onClick={() => setEditing(it)}>✎</button>
+                      <button className="pf-ic" title="Apagar" onClick={() => del(it)}>🗑</button>
+                    </span>
+                  </div>
+                </div>
+              ))}
+            </div>
+            {editing && <EntityForm entity="ideas" initial={editing} onClose={() => setEditing(null)} onSaved={() => { setEditing(null); reload(); }} />}
+          </div>
+        );
+      }}
+    </Loading>
   );
 }
