@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { BUSINESSES, NOTE_AREAS } from '@shared/schema.js';
+import { BUSINESSES, NOTE_AREAS, optionLabel } from '@shared/schema.js';
 import { useAuth, can } from '../auth.js';
 import { data } from '../api.js';
 import { EntityForm, Loading, PageHead, useLoad } from '../components/ui.jsx';
@@ -28,7 +28,9 @@ function OnboardingLinks({ business }) {
   );
 }
 
-/** Links e ferramentas da empresa aberta, à vista e agrupados por área (os mesmos de Documentação e Links). */
+const shortUrl = (u) => String(u || '').replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/, '');
+
+/** Links e ferramentas da empresa aberta, em lista como a dos documentos (os mesmos de Documentação e Links). */
 function CompanyLinks({ business }) {
   const { user } = useAuth();
   const [editing, setEditing] = useState(null);
@@ -36,28 +38,45 @@ function CompanyLinks({ business }) {
   const canAdd = can(user, 'documentos', 'cadastrar');
   const canEdit = can(user, 'documentos', 'editar');
   return (
-    <div className="card stack" style={{ gap: 12, marginBottom: 16 }}>
-      <div className="spread">
+    <div className="card flush" style={{ marginBottom: 16 }}>
+      <div className="spread" style={{ padding: '14px 16px', borderBottom: '1px solid var(--border)' }}>
         <h3 style={{ margin: 0 }}>Links e ferramentas</h3>
-        {canAdd && <button className="btn sm" onClick={() => setEditing({ business })}>+ Novo link</button>}
+        {canAdd && <button className="btn primary" onClick={() => setEditing({ business })}>+ Novo link</button>}
       </div>
       <Loading state={state}>
         {(all) => {
-          const rows = all.filter((l) => l.area !== 'onboarding');
-          if (!rows.length) return <div className="muted small">Nenhum link desta empresa ainda.</div>;
-          return NOTE_AREAS.filter(([k]) => rows.some((l) => l.area === k)).map(([k, label]) => (
-            <div key={k}>
-              <div className="muted small" style={{ marginBottom: 6 }}>{label}</div>
-              <div className="row" style={{ flexWrap: 'wrap', gap: 8 }}>
-                {rows.filter((l) => l.area === k).map((l) => (
-                  <span key={l.id} className="row" style={{ gap: 2, flexWrap: 'nowrap' }}>
-                    <a className="btn sm" href={l.url} target="_blank" rel="noreferrer noopener" title={l.notes || l.url}>{l.title} ↗</a>
-                    {canEdit && <button className="btn sm ghost" onClick={() => setEditing(l)} title={`Editar ${l.title}`} aria-label={`Editar ${l.title}`}>✎</button>}
-                  </span>
-                ))}
-              </div>
+          const order = NOTE_AREAS.map(([k]) => k);
+          const rows = all.filter((l) => l.area !== 'onboarding').sort((x, y) => order.indexOf(x.area) - order.indexOf(y.area) || x.title.localeCompare(y.title));
+          if (!rows.length) return <div className="empty">Nenhum link desta empresa.</div>;
+          return (
+            <div className="table-wrap">
+              <table className="table">
+                <thead><tr><th>Documento</th><th>Categoria</th><th>Link</th><th /></tr></thead>
+                <tbody>
+                  {rows.map((l) => (
+                    <tr key={l.id}>
+                      <td>
+                        <a className="doc-title" href={l.url} target="_blank" rel="noreferrer noopener" title="Abrir o link">
+                          <span className="doc-icon">🔗</span><strong>{l.title}</strong>
+                        </a>
+                        {l.notes && <div className="muted small">{l.notes}</div>}
+                      </td>
+                      <td>{optionLabel(NOTE_AREAS, l.area)}</td>
+                      <td className="small">
+                        <a href={l.url} target="_blank" rel="noreferrer noopener" title={l.url} style={{ display: 'block', maxWidth: 260, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{shortUrl(l.url)}</a>
+                      </td>
+                      <td className="actions">
+                        <div className="row-actions icon-actions">
+                          <a className="btn sm icon-btn" href={l.url} target="_blank" rel="noreferrer noopener" title="Abrir" aria-label={`Abrir ${l.title}`}>↗</a>
+                          {canEdit && <button className="btn sm icon-btn" onClick={() => setEditing(l)} title="Editar" aria-label={`Editar ${l.title}`}>✎</button>}
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
             </div>
-          ));
+          );
         }}
       </Loading>
       {editing && <EntityForm entity="links" initial={editing} onClose={() => setEditing(null)} onSaved={() => { setEditing(null); state.reload(); }} />}
