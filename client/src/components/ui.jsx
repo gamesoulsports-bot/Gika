@@ -357,7 +357,7 @@ export function EntityForm({ entity, initial, fixed = {}, hide = [], onSaved, on
 
 /** Tabela genérica com busca, filtros, criação, edição e exclusão. */
 export function EntityTable({
-  entity, params = {}, columns, hideColumns = [], onRowClick, rowActions, toolbar, fixed = {}, hideFields = [],
+  entity, params = {}, filterParams = {}, columns, hideColumns = [], onRowClick, rowActions, toolbar, fixed = {}, hideFields = [],
   canCreate = true, canEdit = true, canDelete = true, defaultFilters = {}, title, reloadKey, emptyText, createLabel, sheet = true,
 }) {
   const ent = ENTITIES[entity];
@@ -374,12 +374,12 @@ export function EntityTable({
     const t = setTimeout(() => setDebounced(q), 250);
     return () => clearTimeout(t);
   }, [q]);
-  const queryParams = useMemo(() => ({ ...filters, ...params, q: debounced }), [filters, params, debounced]);
+  const queryParams = useMemo(() => ({ ...filters, ...params, ...filterParams, q: debounced }), [filters, params, filterParams, debounced]); // filterParams: só filtra a lista (não fixa campos no formulário)
   const state = useLoad(() => data.list(entity, queryParams), [entity, JSON.stringify(queryParams), reloadKey]);
   const cols = columns
     ? columns.map((c) => (typeof c === 'string' ? ent.fields.find((f) => f.name === c) : c))
     : ent.fields.filter((f) => f.list && !(f.name in params) && !hideColumns.includes(f.name));
-  const filterFields = ent.fields.filter((f) => f.filter && f.type === 'select' && !(f.name in params));
+  const filterFields = ent.fields.filter((f) => f.filter && f.type === 'select' && !(f.name in params) && !(f.name in filterParams));
 
   async function del(row) {
     if (!window.confirm(`Excluir este registro? Esta ação não pode ser desfeita.`)) return;

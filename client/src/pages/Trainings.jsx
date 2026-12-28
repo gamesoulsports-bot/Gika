@@ -554,7 +554,7 @@ function PlanFolders({ base = {}, onOpen, createLabel, emptyText }) {
           </button>
         ))}
       </div>
-      <EntityTable key={`${folder}-${rk}`} entity="training_plans" params={{ ...base, ...(cur[2] ? { status: cur[2] } : {}) }} reloadKey={rk} onRowClick={onOpen} createLabel={createLabel} emptyText={folder === 'todos' ? emptyText : 'Nenhum treino nesta pasta.'} />
+      <EntityTable key={`${folder}-${rk}`} entity="training_plans" params={base} filterParams={cur[2] ? { status: cur[2] } : {}} reloadKey={rk} onRowClick={onOpen} createLabel={createLabel} emptyText={folder === 'todos' ? emptyText : 'Nenhum treino nesta pasta.'} />
     </div>
   );
 }
