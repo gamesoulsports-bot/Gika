@@ -40,6 +40,7 @@ export const MODULES = [
   { key: 'onboarding', label: 'Onboarding Equipe', path: '/onboarding', group: 'escritorio' },
   { key: 'estrategia', label: 'Estratégia', path: '/estrategia', group: 'escritorio' },
   { key: 'processos', label: 'Processos, Operacional & Comercial', path: '/processos', group: 'escritorio' },
+  { key: 'documentos', label: 'Documentos', path: '/documentos', group: 'escritorio', access: 'documentacao' },
   { key: 'documentacao', label: 'Documentação e Links', path: '/documentacao', group: 'escritorio' },
   { key: 'acessos', label: 'Acessos (cofre)', path: '/acessos', group: 'escritorio' },
   // Gika Treinadora — operação técnica e comercial da treinadora
@@ -953,7 +954,7 @@ export const ENTITIES = {
     label: 'Link', plural: 'Links e ferramentas', module: 'documentacao', title: 'title', order: 'business, area, title',
     fields: [
       BUSINESS('grupo'),
-      { name: 'area', label: 'Área', type: 'select', options: NOTE_AREAS, required: true, default: 'geral', list: true, filter: true },
+      { name: 'area', label: 'Área', type: 'select', options: [...NOTE_AREAS, ['onboarding', 'Onboarding']], required: true, default: 'geral', list: true, filter: true },
       { name: 'title', label: 'Nome', type: 'text', required: true, list: true },
       { name: 'url', label: 'Endereço (URL)', type: 'url', required: true, list: true },
       { name: 'notes', label: 'Observações', type: 'textarea' },

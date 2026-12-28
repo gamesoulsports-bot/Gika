@@ -5,7 +5,6 @@ import { BUSINESSES, ENTITIES, PROCESS_AREAS, optionLabel } from '@shared/schema
 const FREQ_OPTS = ENTITIES.processes.fields.find((f) => f.name === 'frequency').options;
 import { BizTag, BusinessTabs, useBusiness } from '../components/office.jsx';
 import { OPERATIONAL_TABS, OperationalTab } from './office/Operational.jsx';
-import { DocumentsPanel } from './Documents.jsx';
 import { useAuth, can } from '../auth.js';
 import { api, data, todayStr } from '../api.js';
 import { Badge, EntityForm, EntityTable, Loading, PageHead, Tabs, useLoad, useToast, TrashIcon } from '../components/ui.jsx';
@@ -188,12 +187,13 @@ export default function Processes() {
   const only = params.get('so') === '1' && business !== 'grupo';
   const { user } = useAuth();
   if (tab === 'tarefas') return <Navigate to="/tarefas" replace />;
+  // Os documentos têm página própria (Gestão → Documentos); links antigos continuam funcionando.
+  if (tab === 'documentos') return <Navigate to={`/documentos?empresa=${business}${only ? '&so=1' : ''}`} replace />;
   if (tab === 'checklists') return <Navigate to={`/tarefas?tab=checklists${business ? `&empresa=${business}` : ''}`} replace />;
   const setTab = (t) => { const n = new URLSearchParams(params); n.set('tab', t); setParams(n, { replace: true }); };
   const tabs = [
     ['processos', 'Processos'], ['fluxograma', 'Fluxograma'],
     ...(can(user, 'operacional') ? OPERATIONAL_TABS : []),
-    ...(can(user, 'documentacao') ? [['documentos', '📎 Documentos']] : []),
   ];
   const isOp = OPERATIONAL_TABS.some(([k]) => k === tab);
   return (
@@ -206,7 +206,6 @@ export default function Processes() {
       {tab === 'processos' && <ProcessCards business={business} />}
       {tab === 'fluxograma' && <Flow business={business} />}
       {isOp && can(user, 'operacional') && <OperationalTab tab={tab} business={business} />}
-      {tab === 'documentos' && can(user, 'documentacao') && <DocumentsPanel business={business} noStudents />}
     </div>
   );
 }
