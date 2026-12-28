@@ -2,7 +2,8 @@ import { protocolDocx, protocolPdf } from '../protocol-export.js';
 import express from 'express';
 import { db, audit, getSettings, setSetting } from '../db.js';
 import { HttpError, create, update, getOne, today, registerStudentPayment } from '../crud.js';
-import { requireModule, requireRole, canAccess } from '../auth.js';
+import { requireModule, requireRole, canAccess, canSeeBusiness } from '../auth.js';
+import { linkConfig, saveLink, removeLink, summary as crmSummary } from '../crm-link.js';
 import { dashboard, indicators, pendencies, addDays } from '../metrics.js';
 import { assessmentPdf, monthlyPdf, exportStudentData } from '../reports.js';
 import { evolutionPdf, evolutionData, evolutionOpts } from '../evolution-report.js';
@@ -467,6 +468,23 @@ r.post('/para-fechar/ocultar', (req, res) => {
   db.prepare('INSERT OR IGNORE INTO hidden_pending (user_id, key) VALUES (?, ?)').run(req.user.id, key);
   res.status(204).end();
 });
+// CRM Grupo G3 (treinadoragika.online): resumo de cada empresa, lido do outro site.
+r.get('/crm-g3/config', requireModule('crm_g3', 'ver'), (req, res) => res.json({ ...linkConfig(), canEdit: req.user.role === 'admin' }));
+r.put('/crm-g3/config', requireRole('admin'), async (req, res) => {
+  const cfg = await saveLink(req.body || {});
+  audit({ user: req.user, entity: 'crm_g3', action: 'update', summary: `CRM Grupo G3 conectado (${cfg.email})` });
+  res.json(cfg);
+});
+r.delete('/crm-g3/config', requireRole('admin'), (req, res) => {
+  audit({ user: req.user, entity: 'crm_g3', action: 'delete', summary: 'CRM Grupo G3 desconectado' });
+  res.json(removeLink());
+});
+r.get('/crm-g3/:business', requireModule('crm_g3', 'ver'), async (req, res) => {
+  const b = req.params.business;
+  if (!canSeeBusiness(req.user, b)) throw new HttpError(403, 'Sem acesso a esta empresa.');
+  res.json(await crmSummary(b, { fresh: req.query.fresh === '1' }));
+});
+
 // Metodologia dos programas de serviço: textos das seções (jornada, ciclo, tabelas, roteiro) editáveis.
 const SP_KEYS = ['journey', 'phases', 'fixed', 'eval', 'report', 'script', 'change', 'kpis'];
 const spContent = () => { try { return JSON.parse(getSettings().sp_content || '{}'); } catch { return {}; } };
