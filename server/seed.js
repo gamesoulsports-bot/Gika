@@ -6,6 +6,7 @@ import { create, syncAllConsulting } from './crud.js';
 import { syncAllCharges } from './student-billing.js';
 import { seedGroupProcesses, seedPlan2027 } from './plan-2027.js';
 import { seedPlan2026, seedGroupMap } from './plan-2026.js';
+import { seedServicePrograms } from './service-programs.js';
 import { syncSubscriptions } from './subscriptions.js';
 import { importStudentsFile } from './importers/alunos.js';
 import { seedOnboarding } from './onboarding-seed.js';
@@ -229,6 +230,12 @@ function upgrades() {
     db.transaction(() => {
       syncSubscriptions(); // assinaturas pagas a partir das despesas "Ferramentas / assinaturas"
       setSetting('seed_version', 30);
+    })();
+  }
+  if (version < 31) {
+    db.transaction(() => {
+      seedServicePrograms(); // Programas de serviço da Gika (Corpo Forte, Força e Performance, Performance Esportiva)
+      setSetting('seed_version', 31);
     })();
   }
 }

@@ -2,7 +2,8 @@ import { useState } from 'react';
 import { PROGRAM_CATEGORIES, optionLabel } from '@shared/schema.js';
 import { data } from '../api.js';
 import { money } from '../components/office.jsx';
-import { Badge, EntityForm, EntityTable, Loading, PageHead, useLoad } from '../components/ui.jsx';
+import { Badge, EntityForm, EntityTable, Loading, PageHead, Tabs, useLoad } from '../components/ui.jsx';
+import ServicePrograms from './ServicePrograms.jsx';
 
 // Os planos separados em grupos: aula presencial, consultoria online e cursos.
 const GROUPS = [
@@ -16,10 +17,15 @@ export default function Programs() {
   const [rk, setRk] = useState(0);
   const [editing, setEditing] = useState(null);
   const [show, setShow] = useState('todos');
+  const [view, setView] = useState(() => localStorage.getItem('programs_view') || 'planos');
+  const pick = (v) => { setView(v); localStorage.setItem('programs_view', v); };
   const state = useLoad(() => Promise.all([data.list('programs'), data.list('students', { status: 'ativo' })]), [rk]);
   return (
     <div className="stack">
-      <PageHead title="Programas e serviços" sub="Planos separados em aula presencial, consultoria online e cursos, com componentes, ciclos e reavaliação. Novos planos podem ser cadastrados a qualquer momento." />
+      <PageHead title="Programas e serviços" sub="Os planos que você vende (presencial, consultoria online e cursos) e os programas de serviço da metodologia Gika." />
+      <Tabs tabs={[['planos', 'Planos e valores'], ['metodo', 'Programas de serviço (metodologia)']]} value={view} onChange={pick} />
+      {view === 'metodo' && <ServicePrograms />}
+      {view === 'planos' && <>
       <Loading state={state}>
         {([programs, students]) => {
           const active = programs.filter((p) => p.active);
@@ -54,6 +60,7 @@ export default function Programs() {
         }}
       </Loading>
       <EntityTable entity="programs" title="Todos os programas" reloadKey={rk} createLabel="Novo programa" onRowClick={(r) => setEditing(r)} canEdit={false} />
+      </>}
       {editing && <EntityForm entity="programs" initial={editing} onClose={() => setEditing(null)} onSaved={() => { setEditing(null); setRk((x) => x + 1); }} onDeleted={() => { setEditing(null); setRk((x) => x + 1); }} />}
     </div>
   );
@@ -69,6 +76,7 @@ function ProgramCard({ p, count, onEdit }) {
       <div className="row">
         <Badge tone="brand">{optionLabel(PROGRAM_CATEGORIES, p.category)}</Badge>
         {p.category !== 'curso' && <Badge tone="">{count} aluno(s) ativo(s)</Badge>}
+        {p.service_program_id_label && <Badge tone="ok">{p.service_program_id_label}</Badge>}
       </div>
       <div style={{ fontSize: 20, fontWeight: 700 }}>
         {p.price != null && p.price !== '' ? money(p.price) : <button className="btn sm" onClick={onEdit}>Informar valor</button>}
