@@ -60,7 +60,7 @@ export const MODULES = [
   { key: 'gfit', label: 'Painel GFIT', path: '/gfit', group: 'gfit' },
   { key: 'gfit_clientes', label: 'Assinantes', path: '/gfit-assinantes', group: 'gfit' },
   { key: 'gfit_comercial', label: 'Comercial (funil)', path: '/gfit-comercial', group: 'gfit' },
-  { key: 'gfit_produto', label: 'Produto e roadmap', path: '/gfit-produto', group: 'gfit' },
+  { key: 'gfit_produto', label: 'Roadmap (ideias e melhorias)', path: '/gfit-produto', group: 'gfit' },
   // Game Soul Sports — loja de produtos
   { key: 'gamesoul', label: 'Painel Game Soul', path: '/gamesoul', group: 'gamesoul' },
   { key: 'gs_pedidos', label: 'Pedidos', path: '/gamesoul-pedidos', group: 'gamesoul' },
@@ -1009,13 +1009,14 @@ export const ENTITIES = {
     ],
   },
   product_items: {
-    label: 'Item do roadmap', plural: 'Produto GFIT', module: 'gfit_produto', title: 'title', order: "CASE priority WHEN 'alta' THEN 0 WHEN 'media' THEN 1 ELSE 2 END, id DESC",
+    label: 'Item do roadmap', plural: 'Roadmap', module: 'gfit_produto', title: 'title', order: "CASE priority WHEN 'alta' THEN 0 WHEN 'media' THEN 1 ELSE 2 END, id DESC",
     fields: [
+      BUSINESS('gfit'),
       { name: 'type', label: 'Tipo', type: 'select', options: [['funcionalidade', 'Funcionalidade'], ['melhoria', 'Melhoria'], ['bug', 'Bug'], ['ideia', 'Ideia']], default: 'funcionalidade', required: true, list: true, filter: true },
       { name: 'title', label: 'Título', type: 'text', required: true, list: true },
       { name: 'priority', label: 'Prioridade', type: 'select', options: [['alta', 'Alta'], ['media', 'Média'], ['baixa', 'Baixa']], default: 'media', required: true, list: true, filter: true },
       { name: 'status', label: 'Situação', type: 'select', options: ROADMAP_STATUS, default: 'backlog', required: true, list: true, filter: true },
-      { name: 'platform', label: 'Plataforma', type: 'select', options: [['todas', 'Todas'], ['web', 'Web / painel'], ['android', 'Android'], ['ios', 'iOS']], default: 'todas', list: true },
+      { name: 'platform', label: 'Plataforma (GFIT)', type: 'select', options: [['todas', 'Todas'], ['web', 'Web / painel'], ['android', 'Android'], ['ios', 'iOS']], default: 'todas' },
       { name: 'due_date', label: 'Previsão', type: 'date', list: true },
       { name: 'responsible', label: 'Responsável', type: 'text' },
       { name: 'description', label: 'Descrição', type: 'textarea' },
