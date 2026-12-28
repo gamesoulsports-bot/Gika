@@ -59,7 +59,7 @@ export default function Marketing() {
     <div>
       <PageHead title="Marketing" sub="Planejamento de conteúdo, campanhas, rotinas e links de marketing de cada empresa." />
       <BusinessTabs value={business} onChange={setBusiness} />
-      <Tabs tabs={[['quadro', 'Quadro'], ['lista', 'Lista'], ['ideias', '💡 Ideias e melhorias'], ['tarefas', 'Tarefas de marketing'], ['anotacoes', 'Anotações e operação'], ['links', 'Links e ferramentas']]} value={tab} onChange={setTab} />
+      <Tabs tabs={[['quadro', 'Quadro'], ['lista', 'Lista'], ['ideias', 'Ideias e melhorias'], ['tarefas', 'Tarefas de marketing'], ['anotacoes', 'Anotações e operação'], ['links', 'Links e ferramentas']]} value={tab} onChange={setTab} />
       {tab === 'quadro' && <Board business={business} />}
       {tab === 'lista' && <EntityTable entity="marketing_items" params={business ? { business } : {}} createLabel="Nova ação" />}
       {tab === 'ideias' && <IdeasWall business={business} />}
@@ -91,7 +91,7 @@ function IdeasWall({ business }) {
   const add = (e) => {
     e.preventDefault();
     if (!title.trim()) return;
-    run(() => data.create('ideas', { title: title.trim(), description: desc.trim() || null, category: kind, status: 'nova', business: business || 'grupo' }), 'Ideia guardada 💡');
+    run(() => data.create('ideas', { title: title.trim(), description: desc.trim() || null, category: kind, status: 'nova', business: business || 'grupo' }), 'Ideia guardada');
     setTitle(''); setDesc('');
   };
   const setStatus = (it, status) => run(() => data.update('ideas', it.id, { ...it, status }));
@@ -114,7 +114,7 @@ function IdeasWall({ business }) {
             <div className="tabs" style={{ marginTop: 12 }}>
               {[['abertas', 'Em aberto'], ...IDEA_ST.slice(2)].map(([k, l]) => <button key={k} className={show === k ? 'active' : ''} onClick={() => setShow(k)}>{l} ({count(k)})</button>)}
             </div>
-            {!list.length && <div className="empty">{show === 'abertas' ? 'Nenhuma ideia em aberto. Escreva a primeira acima. 💡' : 'Nada aqui ainda.'}</div>}
+            {!list.length && <div className="empty">{show === 'abertas' ? 'Nenhuma ideia em aberto. Escreva a primeira acima.' : 'Nada aqui ainda.'}</div>}
             <div className="idea-grid">
               {list.map((it) => (
                 <div key={it.id} className={`idea-card st-${it.status}`}>
@@ -129,8 +129,8 @@ function IdeasWall({ business }) {
                       {IDEA_ST.map(([k]) => <option key={k} value={k}>{optionLabel(IDEA_F.status.options, k)}</option>)}
                     </select>
                     <span>
-                      <button className="pf-ic" title="Editar" onClick={() => setEditing(it)}>✎</button>
-                      <button className="pf-ic" title="Apagar" onClick={() => del(it)}>🗑</button>
+                      <button className="pf-ic" title="Editar" onClick={() => setEditing(it)}>Editar</button>
+                      <button className="pf-ic" title="Apagar" onClick={() => del(it)}>Excluir</button>
                     </span>
                   </div>
                 </div>

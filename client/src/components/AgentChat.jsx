@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { api, brDateTime } from '../api.js';
-import { Modal, useToast } from './ui.jsx';
+import { Modal, useToast, Ic } from './ui.jsx';
 import { DraftCard, useMsgStatus } from './Messaging.jsx';
 
 export const TOOL_LABEL = { listar_registros: 'consultando cadastros', resumir_registros: 'calculando totais', criar_tarefa: 'criando tarefa', agendar_compromisso: 'agendando', criar_anotacao: 'salvando anotação', criar_registro: 'registrando', atualizar_registro: 'atualizando', preparar_mensagem: 'escrevendo mensagem', ver_agenda: 'consultando a agenda e o Google Agenda', excluir_registro: 'excluindo', lembrar_sobre_ela: 'guardando na memória', esquecer: 'esquecendo', ver_conexoes: 'conferindo as conexões', relatorio_da_semana: 'montando o relatório da semana' };
@@ -76,9 +76,9 @@ export function KeyModal({ status, onClose, onSaved }) {
       <div className="stack" style={{ gap: 10 }}>
         <div className="small">Os agentes usam o Claude, da Anthropic. A conta e os créditos ficam no site da Anthropic:</div>
         <div className="ai-links">
-          <a className="btn" href="https://console.anthropic.com/settings/billing" target="_blank" rel="noreferrer">💳 Comprar créditos ↗</a>
-          <a className="btn" href="https://console.anthropic.com/settings/keys" target="_blank" rel="noreferrer">🔑 Criar / ver chaves ↗</a>
-          <a className="btn" href="https://console.anthropic.com/usage" target="_blank" rel="noreferrer">📊 Ver consumo ↗</a>
+          <a className="btn" href="https://console.anthropic.com/settings/billing" target="_blank" rel="noreferrer">Comprar créditos ↗</a>
+          <a className="btn" href="https://console.anthropic.com/settings/keys" target="_blank" rel="noreferrer">Criar / ver chaves ↗</a>
+          <a className="btn" href="https://console.anthropic.com/usage" target="_blank" rel="noreferrer">Ver consumo ↗</a>
         </div>
         <ol className="small" style={{ margin: 0, paddingLeft: 18 }}>
           <li>Entre na sua conta da Anthropic (ou crie uma) e, em <strong>Comprar créditos</strong>, adicione saldo. O uso é cobrado por pergunta.</li>
@@ -131,7 +131,7 @@ function DeletedCard({ items, onRestored }) {
     <div className="ag-deleted">
       {items.map((it) => (
         <div key={it.trash_id} className="ag-deleted-row">
-          <span>{back[it.trash_id] ? '↩' : '🗑'} <span className="muted small">{it.kind}:</span> <span style={back[it.trash_id] ? undefined : { textDecoration: 'line-through' }}>{it.title}</span></span>
+          <span>{back[it.trash_id] ? '↩' : 'Excluir'} <span className="muted small">{it.kind}:</span> <span style={back[it.trash_id] ? undefined : { textDecoration: 'line-through' }}>{it.title}</span></span>
           {back[it.trash_id] ? <span className="muted small">restaurado</span> : <button className="btn sm" onClick={() => undo(it)}>↩ Desfazer</button>}
         </div>
       ))}
@@ -155,16 +155,16 @@ function SolCards({ compact, disabled, onAsk }) {
   if (!g) return null;
   const hoje = (g.tasksToday || 0) + (g.tasksLate || 0);
   const cards = [
-    ['📋', 'Semana', g.weekly ? `${g.weekly} pra fazer` : 'tudo em dia', !!g.weekly, 'O que falta na minha semana?'],
-    ['💰', 'Contas', g.bills ? `${g.bills} vencendo` : 'nada vencendo', !!g.bills, 'Quais contas estão vencendo?'],
-    ['📅', 'Agenda', g.next ? `${g.next.time} ${g.next.title}` : g.events ? 'hoje já passou' : 'livre hoje', !!g.next, 'Como está minha agenda hoje?'],
+    ['list', 'Semana', g.weekly ? `${g.weekly} pra fazer` : 'tudo em dia', !!g.weekly, 'O que falta na minha semana?'],
+    ['wallet', 'Contas', g.bills ? `${g.bills} vencendo` : 'nada vencendo', !!g.bills, 'Quais contas estão vencendo?'],
+    ['calendar', 'Agenda', g.next ? `${g.next.time} ${g.next.title}` : g.events ? 'hoje já passou' : 'livre hoje', !!g.next, 'Como está minha agenda hoje?'],
   ];
-  if (hoje) cards.splice(1, 0, ['⏰', 'Tarefas', `${hoje} hoje`, true, 'Quais tarefas tenho para hoje?']);
+  if (hoje) cards.splice(1, 0, ['clock', 'Tarefas', `${hoje} hoje`, true, 'Quais tarefas tenho para hoje?']);
   return (
     <div className={`sc-cards ${compact ? 'mini' : ''}`}>
       {cards.slice(0, 3).map(([ic, label, val, hot, q]) => (
         <button key={label} className={`sc-card ${hot ? 'hot' : ''}`} disabled={disabled} onClick={() => onAsk(q)} title={q}>
-          <span className="sc-card-ic" aria-hidden="true">{ic}</span>
+          <span className="sc-card-ic" aria-hidden="true"><Ic n={ic} /></span>
           <span className="sc-card-txt"><span className="sc-card-l">{label}</span><span className="sc-card-v">{val}</span></span>
         </button>
       ))}
@@ -175,7 +175,7 @@ function SolHello({ agent }) {
   if (agent.key !== 'secretaria') {
     return (
       <div className="agent-msg assistant sc-hello">
-        <strong>Oi! Aqui é o {agent.short || agent.name}.</strong> Eu leio os dados do sistema e crio tarefas, compromissos e anotações quando você pedir. Escolha uma sugestão abaixo ou escreva.
+        <strong>{agent.short || agent.name}</strong> — consulta os dados do sistema e cria tarefas, compromissos e anotações quando solicitado.
       </div>
     );
   }
@@ -187,7 +187,7 @@ function SolGreetMsg() {
   const ola = !g ? 'Oi' : g.hour < 12 ? 'Bom dia' : g.hour < 18 ? 'Boa tarde' : 'Boa noite';
   return (
     <div className="agent-msg assistant sc-hello">
-      <strong>{ola}{nome}!</strong> Me conta o que você precisa, ou toque num quadrinho acima. Para guardar algo na semana, é só dizer "anota pra mim…".
+      <strong>{ola}{nome}.</strong> Em que posso ajudar?
     </div>
   );
 }
@@ -196,7 +196,7 @@ function SolGreetMsg() {
 function Greeting({ agent }) {
   const [g, setG] = useState(null);
   useEffect(() => { api('/agentes/saudacao').then(setG).catch(() => setG(false)); }, []);
-  if (!g) return <div className="sol-greet"><div className="sol-av" aria-hidden="true">👩‍💼</div><p>Oi! Aqui é a {agent.short || agent.name}. Me conta, em que posso te ajudar?</p></div>;
+  if (!g) return <div className="sol-greet"><div className="sol-av" aria-hidden="true"><Ic n="chat" /></div><p>Em que posso ajudar?</p></div>;
   const nome = g.firstName ? `, ${g.firstName}` : '';
   const ola = g.hour < 12 ? 'Bom dia' : g.hour < 18 ? 'Boa tarde' : 'Boa noite';
   const parts = [];
@@ -205,14 +205,13 @@ function Greeting({ agent }) {
   if (g.tasksLate) parts.push(`${g.tasksLate} atrasada${g.tasksLate > 1 ? 's' : ''}`);
   if (g.bills) parts.push(`${g.bills} conta${g.bills > 1 ? 's' : ''} vencendo`);
   if (g.weekly) parts.push(`${g.weekly} afazer${g.weekly > 1 ? 'es' : ''} na sua lista da semana`);
-  const calm = ['Hoje tá tranquilo por aqui, nada pegando fogo. ☕', 'Dia leve hoje, nada atrasado. Aproveita!', 'Tudo em ordem por aqui, pode respirar.'];
-  const resumo = parts.length ? `Já dei uma olhada: ${parts.join(', ')}.` : calm[new Date().getDate() % calm.length];
+  const resumo = parts.length ? `Hoje: ${parts.join(', ')}.` : 'Nada pendente para hoje.';
   return (
     <div className="sol-greet">
-      <div className="sol-av" aria-hidden="true">👩‍💼</div>
+      <div className="sol-av" aria-hidden="true"><Ic n="chat" /></div>
       <div>
-        <p><strong>{ola}{nome}!</strong> {resumo}</p>
-        <p className="muted small">Me chama do seu jeito, por texto, 🎤 ou 📞. Se quiser que eu guarde algo pra semana, é só falar "guarda pra mim…".</p>
+        <p><strong>{ola}{nome}.</strong> {resumo}</p>
+        <p className="muted small">Escreva ou use a voz.</p>
       </div>
     </div>
   );
@@ -266,7 +265,7 @@ export function RoomChat({ agent, ai, onChanged, compact = false }) {
       const q = finalText.trim();
       if (q) { silent.current = 0; sendRef.current?.(q, true); return; }
       silent.current += 1;
-      if (silent.current >= 3) { stopConvo(); toast(`Encerrei a conversa por voz. É só tocar no 📞 para falar com a ${who} de novo.`); return; }
+      if (silent.current >= 3) { stopConvo(); toast(`Encerrei a conversa por voz. É só tocar no para falar com a ${who} de novo.`); return; }
       setTimeout(listenOnce, 300);
     };
     rec.current = r;
@@ -394,8 +393,8 @@ export function RoomChat({ agent, ai, onChanged, compact = false }) {
             <button className="sc-ic" onClick={() => setMenu((v) => !v)} title="Mais opções" aria-label="Mais opções" aria-expanded={menu}>⋯</button>
             {menu && (
               <div className="sc-menu" role="menu" onMouseLeave={() => setMenu(false)}>
-                <button role="menuitem" onClick={() => { toggleVoice(); setMenu(false); }}>{voiceReply ? '🔇 Parar de ler as respostas' : '🔊 Ler as respostas em voz alta'}</button>
-                {chatId && <button role="menuitem" onClick={() => { setMenu(false); delChat(); }}>🗑 Apagar esta conversa</button>}
+                <button role="menuitem" onClick={() => { toggleVoice(); setMenu(false); }}>{voiceReply ? 'Parar de ler as respostas' : 'Ler as respostas em voz alta'}</button>
+                {chatId && <button role="menuitem" onClick={() => { setMenu(false); delChat(); }}>Apagar esta conversa</button>}
               </div>
             )}
           </div>
@@ -413,7 +412,7 @@ export function RoomChat({ agent, ai, onChanged, compact = false }) {
           {msgs.map((m, i) => (
             <div key={i} className={`agent-msg ${m.role}`}>
               {m.role === 'assistant' ? <Rich text={m.text} /> : <div className="pre">{m.text}</div>}
-              {m.role === 'assistant' && <button className={`msg-say ${speaking === i ? 'on' : ''}`} onClick={() => say(i, m.text)} title={speaking === i ? 'Parar' : 'Ouvir a resposta'}>{speaking === i ? '⏹' : '🔊'}</button>}
+              {m.role === 'assistant' && <button className={`msg-say ${speaking === i ? 'on' : ''}`} onClick={() => say(i, m.text)} title={speaking === i ? 'Parar' : 'Ouvir a resposta'}>{speaking === i ? <Ic n="stop" size={13} /> : <Ic n="volume" size={13} />}</button>}
               {m.drafts?.map((dr, j) => <DraftCard key={j} draft={dr} connected={ms.data} />)}
               {m.deleted?.length > 0 && <DeletedCard items={m.deleted} onRestored={onChanged} />}
               {m.role === 'assistant' && (m.tools?.includes('criar_tarefa') || m.tools?.includes('agendar_compromisso')) && (
@@ -436,11 +435,11 @@ export function RoomChat({ agent, ai, onChanged, compact = false }) {
           <textarea ref={inputRef} rows={1} value={text} placeholder={!configured ? 'A IA ainda não está ligada.' : listening ? 'Ouvindo… toque em ■ para enviar' : `Mensagem para ${who}…`} disabled={!configured}
             onChange={(e) => setText(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(); } }} />
           {text.trim()
-            ? <button className="sc-send" disabled={!!busy || !configured} title="Enviar" aria-label="Enviar">➤</button>
+            ? <button className="sc-send" disabled={!!busy || !configured} title="Enviar" aria-label="Enviar"><Ic n="send" /></button>
             : (
               <>
-                <button type="button" className={`sc-ic ${listening ? 'on' : ''}`} onClick={mic} disabled={!configured || !!busy || convo} title={listening ? 'Parar e enviar' : 'Ditar a mensagem'} aria-label={listening ? 'Parar e enviar' : 'Ditar a mensagem'}>{listening ? '■' : '🎤'}</button>
-                <button type="button" className={`sc-ic ${convo ? 'on' : ''}`} onClick={convo ? stopConvo : startConvo} disabled={!configured} title={convo ? 'Encerrar a conversa por voz' : `Conversar por voz com ${who}, sem tocar em nada`} aria-label="Conversa por voz">📞</button>
+                <button type="button" className={`sc-ic ${listening ? 'on' : ''}`} onClick={mic} disabled={!configured || !!busy || convo} title={listening ? 'Parar e enviar' : 'Ditar a mensagem'} aria-label={listening ? 'Parar e enviar' : 'Ditar a mensagem'}>{listening ? <Ic n="stop" /> : <Ic n="mic" />}</button>
+                <button type="button" className={`sc-ic ${convo ? 'on' : ''}`} onClick={convo ? stopConvo : startConvo} disabled={!configured} title={convo ? 'Encerrar a conversa por voz' : `Conversar por voz com ${who}, sem tocar em nada`} aria-label="Conversa por voz"><Ic n="phone" /></button>
               </>
             )}
         </form>
@@ -455,9 +454,9 @@ export function RoomChat({ agent, ai, onChanged, compact = false }) {
           <option value="">+ Nova conversa</option>
           {chats.map((c) => <option key={c.id} value={c.id}>{c.title} · {brDateTime(c.updated_at)}</option>)}
         </select>
-        {chatId && <button className="btn sm ghost" onClick={delChat} title="Apagar conversa">🗑</button>}
-        <button className={`btn sm ${voiceReply ? 'primary' : ''}`} onClick={toggleVoice} title="Ler as respostas em voz alta">{voiceReply ? '🔊 Voz ligada' : '🔈 Voz'}</button>
-        <button className={`btn sm ${convo ? 'danger' : ''}`} onClick={convo ? stopConvo : startConvo} disabled={!configured} title={convo ? 'Encerrar a conversa por voz' : `Conversar por voz com ${who}, sem precisar tocar em nada`}>{convo ? '⏹ Encerrar' : '📞 Conversar'}</button>
+        {chatId && <button className="btn sm ghost" onClick={delChat} title="Apagar conversa">Excluir</button>}
+        <button className={`btn sm ${voiceReply ? 'primary' : ''}`} onClick={toggleVoice} title="Ler as respostas em voz alta">{voiceReply ? 'Voz ligada' : 'Voz'}</button>
+        <button className={`btn sm ${convo ? 'danger' : ''}`} onClick={convo ? stopConvo : startConvo} disabled={!configured} title={convo ? 'Encerrar a conversa por voz' : `Conversar por voz com ${who}, sem precisar tocar em nada`}>{convo ? 'Encerrar' : 'Conversar'}</button>
       </div>
       {convo && (
         <div className={`convo-bar ${listening ? 'listening' : ''}`} role="status">
@@ -478,7 +477,7 @@ export function RoomChat({ agent, ai, onChanged, compact = false }) {
         {msgs.map((m, i) => (
           <div key={i} className={`agent-msg ${m.role}`}>
             {m.role === 'assistant' ? <Rich text={m.text} /> : <div className="pre">{m.text}</div>}
-            {m.role === 'assistant' && <button className={`msg-say ${speaking === i ? 'on' : ''}`} onClick={() => say(i, m.text)} title={speaking === i ? 'Parar' : 'Ouvir a resposta'}>{speaking === i ? '⏹ Parar' : '🔊 Ouvir'}</button>}
+            {m.role === 'assistant' && <button className={`msg-say ${speaking === i ? 'on' : ''}`} onClick={() => say(i, m.text)} title={speaking === i ? 'Parar' : 'Ouvir a resposta'}>{speaking === i ? 'Parar' : 'Ouvir'}</button>}
             {m.drafts?.map((dr, j) => <DraftCard key={j} draft={dr} connected={ms.data} />)}
             {m.deleted?.length > 0 && <DeletedCard items={m.deleted} onRestored={onChanged} />}
             {m.tools?.length > 0 && !agent.humano && <div className="small muted" style={{ marginTop: 6 }}>Consultou: {m.tools.map((t) => TOOL_LABEL[t] || t).join(', ')}</div>}
@@ -495,9 +494,9 @@ export function RoomChat({ agent, ai, onChanged, compact = false }) {
       </div>
       <form className="agent-input" onSubmit={(e) => { e.preventDefault(); send(); }}>
         <button type="button" className={`mic-btn ${listening ? 'on' : ''}`} onClick={mic} disabled={!configured || !!busy || convo} title={listening ? 'Parar e enviar' : 'Falar com o agente'} aria-label={listening ? 'Parar e enviar' : 'Falar com o agente'}>
-          {listening ? '■' : '🎤'}
+          {listening ? <Ic n="stop" /> : <Ic n="mic" />}
         </button>
-        <textarea ref={inputRef} rows={2} value={text} placeholder={!configured ? 'A IA ainda não está ligada.' : listening ? (convo ? 'Ouvindo…' : 'Ouvindo… fale e clique em ■ para enviar') : `Escreva para ${who} ou toque no 🎤 para falar…`} disabled={!configured}
+        <textarea ref={inputRef} rows={2} value={text} placeholder={!configured ? 'A IA ainda não está ligada.' : listening ? (convo ? 'Ouvindo…' : 'Ouvindo… fale e clique em ■ para enviar') : `Escreva para ${who} ou toque no para falar…`} disabled={!configured}
           onChange={(e) => setText(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(); } }} />
         <button className="btn primary" disabled={!text.trim() || !!busy || !configured}>Enviar</button>
       </form>

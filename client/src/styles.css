@@ -1523,3 +1523,31 @@ input, select, textarea { border-radius: 5px; }
 .pl-folder:hover { border-color: #111; }
 .pl-folder.on { background: #111; color: #fff; border-color: #111; }
 .pl-folder.on strong { background: #e8c547; color: #111; }
+
+/* ===== Visual corporativo: neutro e uniforme (sem cara de IA) ===== */
+.tour-cta { background: #fff; color: var(--text, #111); border: 1px solid var(--border); }
+.tour-cta .btn { background: #111; border-color: #111; color: #fff; }
+.ao-hero::after { display: none; }
+.sol-greet { background: #f7f7f5; border-color: var(--border); border-radius: 10px; }
+.sol-av, .sec-avatar { background: #ececea !important; color: #333; font-size: 0 !important; }
+.sc-card-ic { display: inline-flex; color: #555; }
+.pf-note, .idea-card { background: #fafaf8; border-color: var(--border); border-left: 3px solid #c9c9c4; }
+.pf-note-show { background: #fafaf8; border-color: var(--border); }
+.wk2-note { background: #f4f4f2; color: #555; }
+.idea-kind { color: #666; }
+.sec-bubble { width: 44px !important; height: 44px !important; }
+.sec-bubble::after { display: none; }
+.sc-send, .sc-ic { display: inline-flex; align-items: center; justify-content: center; }
+.doc-icon { display: inline-flex; color: #666; }
+.btn .ic, .icon-btn svg { vertical-align: middle; }
+/* Menu de cima do Escritório 360 (barra preta) */
+.top-nav { display: flex; align-items: center; gap: 2px; background: #111; padding: 0 20px; overflow-x: auto; scrollbar-width: none; position: sticky; top: 0; z-index: 20; }
+.top-nav::-webkit-scrollbar { display: none; }
+.top-nav-title { display: inline-flex; align-items: center; gap: 7px; color: #e8c547; font-weight: 700; font-size: 12px; letter-spacing: .04em; text-transform: uppercase; padding: 0 14px 0 0; margin-right: 6px; border-right: 1px solid #333; white-space: nowrap; }
+.top-nav a { color: #fff; font-weight: 700; font-size: 12.5px; letter-spacing: .03em; text-transform: uppercase; text-decoration: none; padding: 14px 12px; white-space: nowrap; border-bottom: 2px solid transparent; }
+.top-nav a:hover { color: #e8c547; }
+.top-nav a.on { color: #e8c547; border-bottom-color: #e8c547; }
+.sc-card.hot { background: #fff; border-color: #c9c9c4; border-left: 3px solid #111; }
+.top-nav { padding: 0 12px; }
+.top-nav-title { font-size: 0; gap: 0; padding-right: 10px; margin-right: 2px; }
+.top-nav a { padding: 14px 9px; font-size: 12px; letter-spacing: .02em; }

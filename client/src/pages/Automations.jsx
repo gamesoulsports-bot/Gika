@@ -10,7 +10,7 @@ const local = (s) => {
   return isNaN(d) ? s : d.toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
 };
 const STATUS = { ok: ['Concluída', 'ok'], parcial: ['Concluída com avisos', 'warn'], erro: ['Erro', 'danger'], rodando: ['Rodando…', 'brand'] };
-const ITEM = { respondido: ['✅ Respondeu', 'ok'], enviado: ['⏳ Aguardando resposta', 'warn'], manual: ['📲 Para enviar', 'brand'], erro: ['⚠️ Erro no envio', 'danger'] };
+const ITEM = { respondido: ['Respondeu', 'ok'], enviado: ['Aguardando resposta', 'warn'], manual: ['Para enviar', 'brand'], erro: ['Erro no envio', 'danger'] };
 const NAMES = { resumo_manha: 'Resumo da manhã', lembretes: 'Lembretes', checkin_mensal: 'Check-in mensal', checkin_semestral: 'Check-in semestral', relatorio_semanal: 'Relatório da semana', onboarding_gfit: 'Onboarding GFIT' };
 
 export default function Automations() {
@@ -31,7 +31,7 @@ function Body({ d, reload }) {
         <Channel ok={ch.whatsapp} label="WhatsApp" fix="/comunicacao?tab=integracoes" fixLabel="Conectar" />
         <Channel ok={ch.email} label="E-mail" fix="/comunicacao?tab=integracoes" fixLabel="Conectar" />
         <Channel ok={ch.ai} label="IA" fix="/agentes" fixLabel="Ligar a IA" />
-        <span className="muted small">Os avisos aparecem sempre no sino 🔔 do topo. WhatsApp e e-mail são usados quando estiverem conectados.</span>
+        <span className="muted small">Os avisos aparecem sempre no sino do topo. WhatsApp e e-mail são usados quando estiverem conectados.</span>
       </div>
       <div className="auto-grid">
         {d.items.map((it) => <AutoCard key={it.key} it={it} channels={ch} onSaved={reload} />)}
@@ -140,7 +140,7 @@ function AutoCard({ it, channels, onSaved }) {
                 <option value="dom">Todo domingo</option>
               </select>
             </label>
-            <Check v={o.use_ai} on={(v) => set('use_ai', v)} label="Escrito pela Sol com a IA (quando ligada; sem IA sai em lista)" warn={o.use_ai && !channels.ai ? 'IA desligada: vai em lista' : null} />
+            <Check v={o.use_ai} on={(v) => set('use_ai', v)} label="Texto escrito pela assistente (quando ligada; sem ela, sai em lista)" warn={o.use_ai && !channels.ai ? 'IA desligada: vai em lista' : null} />
             <Check v={o.email} on={(v) => set('email', v)} label="Mandar também para o meu e-mail" warn={o.email && !channels.email ? 'e-mail não conectado' : null} />
           </>
         )}
@@ -173,7 +173,7 @@ function AutoCard({ it, channels, onSaved }) {
               <summary>Por que preciso de um modelo do WhatsApp?</summary>
               <p>O WhatsApp só deixa a empresa <b>começar</b> uma conversa com uma mensagem de modelo aprovada pela Meta. Sem o modelo, a mensagem só chega para quem falou com você nas últimas 24 horas.</p>
               <p>No painel da Meta (WhatsApp → Modelos de mensagem), crie um modelo da categoria <b>Utilidade</b>, idioma Português (BR), com o nome <b>{it.key}</b> e este texto:</p>
-              <pre>Oi, {'{{1}}'}! 💪 Chegou a hora do check-in {it.key === 'checkin_semestral' ? 'do semestre' : 'do mês'}. Responda por este link, leva uns 2 minutinhos: {'{{2}}'}  Obrigada! — Gika</pre>
+              <pre>Oi, {'{{1}}'}! Chegou a hora do check-in {it.key === 'checkin_semestral' ? 'do semestre' : 'do mês'}. Responda por este link, leva uns 2 minutinhos: {'{{2}}'}  Obrigada! — Gika</pre>
               <p>Quando for aprovado, escreva o nome dele aqui e salve. O {'{{1}}'} vira o primeiro nome do aluno e o {'{{2}}'} o link dele.</p>
             </details>
           </>
@@ -241,10 +241,10 @@ function Checkins({ d, reload }) {
       ) : (
         <>
           <div className="auto-counts">
-            <span className="badge ok">✅ {count('respondido')} responderam</span>
-            <span className="badge warn">⏳ {count('enviado')} aguardando</span>
-            {count('manual') > 0 && <span className="badge brand">📲 {count('manual')} para enviar</span>}
-            {count('erro') > 0 && <span className="badge danger">⚠️ {count('erro')} com erro</span>}
+            <span className="badge ok">{count('respondido')} responderam</span>
+            <span className="badge warn">{count('enviado')} aguardando</span>
+            {count('manual') > 0 && <span className="badge brand">{count('manual')} para enviar</span>}
+            {count('erro') > 0 && <span className="badge danger">{count('erro')} com erro</span>}
           </div>
           <table className="table">
             <thead><tr><th>Aluno</th><th>Situação</th><th>Enviado</th><th>Respondeu</th><th></th></tr></thead>
@@ -256,7 +256,7 @@ function Checkins({ d, reload }) {
                   <td className="nowrap">{r.sent_at ? `${local(r.sent_at)}${r.channel === 'email' ? ' · e-mail' : ' · WhatsApp'}` : '—'}</td>
                   <td className="nowrap">{r.answered_at ? local(r.answered_at) : '—'}</td>
                   <td className="nowrap">
-                    {r.wa ? <button className="btn sm primary" onClick={() => sendWa(r)}>💬 Enviar pelo WhatsApp</button>
+                    {r.wa ? <button className="btn sm primary" onClick={() => sendWa(r)}>Enviar pelo WhatsApp</button>
                       : r.status === 'erro' || (r.status === 'manual' && !r.wa) ? <span className="small muted">{r.status === 'manual' ? 'sem telefone' : ''}</span> : null}
                   </td>
                 </tr>
@@ -266,7 +266,7 @@ function Checkins({ d, reload }) {
           {count('manual') > 0 && <p className="small muted">Enquanto o WhatsApp não estiver conectado ao sistema, o botão abre a conversa com a mensagem e o link já escritos: é só apertar enviar.</p>}
         </>
       )}
-      <p className="small muted" style={{ marginTop: 8 }}>Cada envio gera um link novo do check-in para o aluno; o link do mês anterior deixa de valer. Quando o aluno responde, você recebe o aviso ✅ no sino 🔔.</p>
+      <p className="small muted" style={{ marginTop: 8 }}>Cada envio gera um link novo do check-in para o aluno; o link do mês anterior deixa de valer. Quando o aluno responde, você recebe o aviso no sino 🔔.</p>
     </div>
   );
 }

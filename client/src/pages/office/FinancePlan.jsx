@@ -172,7 +172,7 @@ export default function FinancePlan({ business }) {
         {input('despesaMax', 'Aumento máximo das despesas', '%')}
         {input('margem', 'Margem mínima desejada', '%')}
         {input('reserva', 'Reserva de caixa', 'meses')}
-        {can(user, 'estrategia', 'cadastrar') && <button className="btn primary" onClick={createGoals}>🎯 Criar estas metas de {base + 1}</button>}
+        {can(user, 'estrategia', 'cadastrar') && <button className="btn primary" onClick={createGoals}>Criar estas metas de {base + 1}</button>}
       </div>
 
       <Loading state={state}>

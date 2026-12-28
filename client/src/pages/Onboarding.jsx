@@ -60,7 +60,7 @@ export default function Onboarding() {
   return (
     <div className="stack">
       <PageHead title={only ? `Onboarding — ${bizName(biz)}` : 'Onboarding Equipe'} sub="Cada colaborador entende a função, as responsabilidades e exatamente o que fazer, como fazer e quando entregar." />
-      <Tabs tabs={[['tarefas', '📋 Trilhas e tarefas'], ['equipe', '👥 Equipe'], ...(only ? [] : [['minhas', '✅ Minhas tarefas']]), ...(biz === 'gfit' ? [['app', '📱 Onboarding do app']] : []), ...(isCompany ? [['clientes', '✉️ Onboarding de clientes']] : []), ...(only && biz === 'gika' && canCrm ? [['crm', '💼 CRM e Vendas']] : [])]} value={view} onChange={setView} />
+      <Tabs tabs={[['tarefas', 'Trilhas e tarefas'], ['equipe', 'Equipe'], ...(only ? [] : [['minhas', 'Minhas tarefas']]), ...(biz === 'gfit' ? [['app', 'Onboarding do app']] : []), ...(isCompany ? [['clientes', 'Onboarding de clientes']] : []), ...(only && biz === 'gika' && canCrm ? [['crm', 'CRM e Vendas']] : [])]} value={view} onChange={setView} />
       {!only && <BusinessTabs value={biz} onChange={(v) => { setBusiness(v); const n = new URLSearchParams(params); n.delete('trilha'); n.set('empresa', v); setParams(n, { replace: true }); }} include={COMPANIES} />}
 
       {view === 'app' && <AppOnboarding />}
@@ -72,7 +72,7 @@ export default function Onboarding() {
         <>
       <div className="tour-cta">
         <div>
-          <div style={{ fontWeight: 700, fontSize: 15 }}>👉 Tour guiado — {bizName(biz)}</div>
+          <div style={{ fontWeight: 700, fontSize: 15 }}>Tour guiado — {bizName(biz)}</div>
           <div style={{ opacity: 0.85 }}>A setinha te leva página por página, mostra onde clicar no menu e o que fazer em cada tela.</div>
         </div>
         <button className="btn" onClick={startCompanyTour}>▶ Iniciar tour</button>
@@ -290,12 +290,12 @@ function TaskCard({ task: t, track, user, defaultOpen, onEdit, reload }) {
           <div className="row small" style={{ gap: 6, marginTop: 6, flexWrap: 'wrap' }}>
             <Badge tone={STATUS_TONE[t.status]}>{optionLabel(ONBOARDING_STATUS, t.status)}</Badge>
             <Badge tone={t.priority === 'alta' ? 'danger' : t.priority === 'media' ? 'warn' : ''}>Prioridade {optionLabel(PRIORITIES, t.priority).toLowerCase()}</Badge>
-            <Badge tone={isLate(t) ? 'danger' : ''}>{isLate(t) ? '⚠ Atrasada · ' : '📅 '}Prazo {br(t.due_date)}</Badge>
+            <Badge tone={isLate(t) ? 'danger' : ''}>{isLate(t) ? 'Atrasada · ' : ''}Prazo {br(t.due_date)}</Badge>
             <span className="muted">· {optionLabel(NOTE_AREAS, t.sector)} · Responsável: {t.employee_id_label || t.responsible || '—'}{items.length ? ` · Checklist ${checked.size}/${items.length}` : ''}</span>
           </div>
         </div>
         <div className="row">
-          {canShow && <button className="btn sm primary" onClick={showOnScreen} title="A setinha leva até a página e mostra cada passo">👉 Mostrar na tela</button>}
+          {canShow && <button className="btn sm primary" onClick={showOnScreen} title="A setinha leva até a página e mostra cada passo">Mostrar na tela</button>}
           <button className="btn sm ghost" onClick={onEdit}>Editar</button>
         </div>
       </div>
@@ -324,25 +324,25 @@ function TaskCard({ task: t, track, user, defaultOpen, onEdit, reload }) {
           )}
           <div className="grid g2">
             <label className="field">
-              <span>❓ Dúvidas</span>
+              <span>Dúvidas</span>
               <textarea rows={3} placeholder="Escreva aqui o que não ficou claro…" value={notes.doubts} onChange={(e) => setNotes({ ...notes, doubts: e.target.value })} />
             </label>
             <label className="field">
-              <span>💬 Observações e feedback</span>
+              <span>Observações e feedback</span>
               <textarea rows={3} placeholder="Sugestões, dificuldades, o que poderia melhorar…" value={notes.feedback} onChange={(e) => setNotes({ ...notes, feedback: e.target.value })} />
             </label>
           </div>
           <div className="row" style={{ flexWrap: 'wrap' }}>
             {(notes.doubts !== (t.doubts || '') || notes.feedback !== (t.feedback || '')) && <button className="btn sm" onClick={() => save(notes, 'Dúvidas e feedback salvos.')}>Salvar dúvidas e feedback</button>}
             {t.status === 'pendente' && <button className="btn sm" onClick={() => save({ status: 'andamento' })}>Começar</button>}
-            {(t.status === 'pendente' || t.status === 'andamento') && <button className="btn sm primary" onClick={finish}>✓ Marcar como feita</button>}
+            {(t.status === 'pendente' || t.status === 'andamento') && <button className="btn sm primary" onClick={finish}>Marcar como feita</button>}
             {t.status === 'aguardando' && (isAdmin ? (
               <>
-                <button className="btn sm primary" onClick={confirm}>✓ Confirmar conclusão</button>
+                <button className="btn sm primary" onClick={confirm}>Confirmar conclusão</button>
                 <button className="btn sm" onClick={() => save({ status: 'andamento' }, 'Tarefa devolvida para ajustes.')}>Devolver para ajustes</button>
               </>
             ) : <span className="small muted">Aguardando a confirmação de {track.mentor || 'quem acompanha'}.</span>)}
-            {isDone(t) && <span className="small" style={{ color: 'var(--ok)' }}>✓ Concluída{t.confirmed_by ? ` · confirmada por ${t.confirmed_by}` : ''}{t.confirmed_at ? ` em ${br(t.confirmed_at.slice(0, 10))}` : ''}</span>}
+            {isDone(t) && <span className="small" style={{ color: 'var(--ok)' }}>Concluída{t.confirmed_by ? ` · confirmada por ${t.confirmed_by}` : ''}{t.confirmed_at ? ` em ${br(t.confirmed_at.slice(0, 10))}` : ''}</span>}
             {isDone(t) && isAdmin && <button className="btn sm ghost" onClick={() => save({ status: 'andamento', confirmed_by: null, confirmed_at: null })}>Reabrir</button>}
           </div>
         </div>

@@ -1,4 +1,4 @@
-// Sino 🔔 do topo: avisos do sistema (lembretes, alunos que responderam, resumo da manhã).
+// Sino do topo: avisos do sistema (lembretes, alunos que responderam, resumo da manhã).
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { api } from '../api.js';

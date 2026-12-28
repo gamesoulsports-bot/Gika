@@ -66,7 +66,7 @@ const GROUP_ICON = { escritorio: <Icon d={ICONS.building} />, gika: <BizMark val
 // Menu organizado por seções dentro de cada empresa. [permissão, rótulo, link, ícone]
 const MENU = {
   escritorio: [
-    ['Visão geral', [['ceo', 'CEO 360', '/', 'grid'], ['agentes', 'Agentes de IA', '/agentes', 'bot']]],
+    ['Visão geral', [['ceo', 'CEO 360', '/', 'grid']]],
     ['Gestão', [['estrategia', 'Estratégia', '/estrategia', 'target'], ['financeiro', 'Financeiro', '/financeiro', 'wallet'], ['marketing', 'Marketing', '/marketing', 'megaphone'], ['processos', 'Processos', '/processos', 'clipboard'], ['documentos', 'Documentos', '/documentos', 'file']]],
     ['Rotina', [['agenda', 'Agenda', '/agenda', 'calendar'], ['reunioes', 'Reuniões', '/reunioes', 'meeting'], ['tarefas', 'Checklists', '/tarefas', 'check']]],
     ['Pessoas', [['cultura', 'Cultura & Pessoas', '/cultura', 'heart'], ['onboarding', 'Onboarding Equipe', '/onboarding', 'userplus']]],
@@ -90,7 +90,7 @@ const MENU = {
     ['Gestão', [['financeiro', 'Financeiro', '/financeiro?empresa=gamesoul&so=1', 'wallet'], ['processos', 'Processos e Operação', '/processos?empresa=gamesoul&so=1', 'clipboard'], ['documentos', 'Documentos', '/documentos?empresa=gamesoul&so=1', 'file'], ['onboarding', 'Onboarding e Integração', '/onboarding?empresa=gamesoul&so=1', 'userplus']]],
   ],
   sistema: [
-    ['Administração', [['usuarios', 'Painel administrativo', '/admin', 'admin'], ['automacoes', 'Automações', '/automacoes', 'zap'], ['seguranca', 'Segurança e LGPD', '/seguranca', 'shield']]],
+    ['Administração', [['usuarios', 'Painel administrativo', '/admin', 'admin'], ['automacoes', 'Automações', '/automacoes', 'zap'], ['agentes', 'Assistentes', '/agentes', 'bot'], ['seguranca', 'Segurança e LGPD', '/seguranca', 'shield']]],
     ['Arquivos', [['documentacao', 'Documentação e Links', '/documentacao', 'file'], ['acessos', 'Acessos (cofre)', '/acessos', 'lock']]],
   ],
 };
@@ -165,7 +165,7 @@ function Shell({ user, logout }) {
           <div className="logo">ECOSSISTEMA GIKA 360<span>Gika Treinadora · GFIT Trainer · Game Soul Sports</span></div>
         </div>
         <nav aria-label="Módulos">
-          {MODULE_GROUPS.map(([g, glabel]) => {
+          {MODULE_GROUPS.filter(([g]) => g !== 'escritorio').map(([g, glabel]) => { // Escritório 360 fica no menu de cima
             const secs = (MENU[g] || []).map(([t, list]) => [t, list.filter(([mod]) => can(user, mod))]).filter(([, list]) => list.length);
             const foot = MENU_FOOT[g] && can(user, 'configuracoes');
             if (!secs.length && !foot) return null;
@@ -210,6 +210,18 @@ function Shell({ user, logout }) {
           <strong>{activeItem?.label || current?.label || ''}</strong>
           <NoticeBell />
         </div>
+        {(() => {
+          const items = (MENU.escritorio || []).flatMap(([, list]) => list).filter(([mod]) => can(user, mod));
+          if (!items.length) return null;
+          return (
+            <nav className="top-nav" aria-label="Escritório 360">
+              <span className="top-nav-title"><Icon d={ICONS.building} size={16} />Escritório 360</span>
+              {items.map(([, label, to]) => (
+                <Link key={to} to={to} className={activeItem?.g === 'escritorio' && activeItem?.to === to ? 'on' : ''}>{label}</Link>
+              ))}
+            </nav>
+          );
+        })()}
         <div className="content">
           <Suspense fallback={<div className="empty">Carregando…</div>}>
             <Routes>

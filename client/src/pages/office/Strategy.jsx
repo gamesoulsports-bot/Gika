@@ -32,7 +32,7 @@ function Goals({ business }) {
                   <div key={g.id} className="clickable" onClick={() => setEditing(g)} style={{ cursor: 'pointer' }}>
                     <div className="spread small">
                       <span><BizTag value={g.business} /> <strong>{g.title}</strong>{g.target ? <span className="muted"> — {g.target}</span> : null}</span>
-                      <span className="muted">{optionLabel(GF.status.options, g.status)}{g.due_date ? ` · até ${br(g.due_date)}` : ''} · {Math.round(g.progress || 0)}% <button className="btn sm ghost edit-btn" title="Editar" onClick={(e) => { e.stopPropagation(); setEditing(g); }}>✎</button></span>
+                      <span className="muted">{optionLabel(GF.status.options, g.status)}{g.due_date ? ` · até ${br(g.due_date)}` : ''} · {Math.round(g.progress || 0)}% <button className="btn sm ghost edit-btn" title="Editar" onClick={(e) => { e.stopPropagation(); setEditing(g); }}>Editar</button></span>
                     </div>
                     <Progress value={g.progress} />
                   </div>
@@ -89,7 +89,7 @@ function BusinessModels({ business }) {
                 <div className="grid g3">
                   {rows.map((m) => (
                     <div key={m.id} className="card clickable" style={{ padding: 12, cursor: 'pointer' }} onClick={() => setEditing(m)}>
-                      <div className="spread"><strong>{m.name}</strong><button className="btn sm ghost edit-btn" title="Editar" onClick={(e) => { e.stopPropagation(); setEditing(m); }}>✎</button></div>
+                      <div className="spread"><strong>{m.name}</strong><button className="btn sm ghost edit-btn" title="Editar" onClick={(e) => { e.stopPropagation(); setEditing(m); }}>Editar</button></div>
                       {m.essence && <div style={{ color: BIZ_COLOR[m.business], fontWeight: 600 }}>= {m.essence}</div>}
                       {m.essence_note && <div className="small muted">({m.essence_note})</div>}
                     </div>
@@ -146,7 +146,7 @@ export default function Strategy() {
     <div>
       <PageHead title="Estratégia" sub="Planejamento do ano, modelo de negócio, metas, indicadores e ideias de cada empresa." />
       <BusinessTabs value={business} onChange={setBusiness} />
-      <Tabs tabs={[['planejamento', 'Planejamento'], ['financeiro', '💰 Planejamento financeiro'], ['modelo', 'Modelo de negócio'], ['melhorias', 'Melhorias'], ['metas', 'Metas e planejamento'], ['indicadores', 'Indicadores'], ['ideias', 'Banco de ideias'], ['anotacoes', 'Anotações estratégicas']]} value={tab} onChange={setTab} />
+      <Tabs tabs={[['planejamento', 'Planejamento'], ['financeiro', 'Planejamento financeiro'], ['modelo', 'Modelo de negócio'], ['melhorias', 'Melhorias'], ['metas', 'Metas e planejamento'], ['indicadores', 'Indicadores'], ['ideias', 'Banco de ideias'], ['anotacoes', 'Anotações estratégicas']]} value={tab} onChange={setTab} />
       {tab === 'planejamento' && <StrategicPlan business={business} />}
       {tab === 'financeiro' && <FinancePlan business={business} />}
       {tab === 'modelo' && <BusinessModels business={business} />}

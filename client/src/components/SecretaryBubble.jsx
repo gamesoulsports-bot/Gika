@@ -19,14 +19,14 @@ export function MemoryModal({ onClose }) {
     load();
   };
   return (
-    <Modal title="🧠 O que a Sol sabe sobre você" onClose={onClose}>
-      <p className="muted small">Quando você conta algo duradouro (rotina, preferências, pessoas próximas), a Sol guarda aqui para lembrar nas próximas conversas. Só você vê esta lista. Para ela aprender algo, é só dizer, por exemplo: "Sol, lembra que eu treino às 6h".</p>
+    <Modal title="Memória da assistente" onClose={onClose}>
+      <p className="muted small">Informações guardadas pela assistente para as próximas conversas. Visível só para você.</p>
       {!items ? <div className="muted">Carregando…</div>
         : !items.length ? <div className="muted" style={{ padding: '12px 0' }}>Ela ainda não guardou nada. Vá conversando que ela aprende.</div>
         : (
           <ul className="mem-list">
             {items.map((m) => (
-              <li key={m.id}><span className="grow">{m.text}</span><button className="btn sm ghost danger" title="Esquecer" aria-label="Esquecer" onClick={() => del(m)}>🗑</button></li>
+              <li key={m.id}><span className="grow">{m.text}</span><button className="btn sm ghost danger" title="Esquecer" aria-label="Esquecer" onClick={() => del(m)}>Excluir</button></li>
             ))}
           </ul>
         )}
@@ -78,12 +78,12 @@ export default function SecretaryBubble({ user }) {
       {started && (
         <section className={`sec-panel ${open ? 'open' : ''}`} aria-label="Secretária Pessoal" aria-hidden={!open}>
           <header className="sec-head">
-            <span className="sec-avatar" aria-hidden="true">👩‍💼{ai?.status?.configured && <i className="sec-online" />}</span>
+            <span className="sec-avatar" aria-hidden="true"><Icon d={ICONS.chat} size={18} />{ai?.status?.configured && <i className="sec-online" />}</span>
             <div className="grow">
-              <strong>Sol · sua secretária</strong>
-              <span>{ai?.status?.configured ? 'Online' : 'IA desligada'}</span>
+              <strong>Assistente</strong>
+              <span>{ai?.status?.configured ? 'Disponível' : 'Desligada'}</span>
             </div>
-            <button className="sec-hbtn" title="O que a Sol sabe sobre você" onClick={() => setMemOpen(true)}>🧠</button>
+            <button className="sec-hbtn" title="Memória da assistente" onClick={() => setMemOpen(true)}><Icon d={ICONS.note} size={16} /></button>
             <button className="sec-hbtn" title="Minimizar" aria-label="Minimizar" onClick={() => setOpen(false)}>—</button>
           </header>
           <div className="sec-body">
@@ -94,15 +94,15 @@ export default function SecretaryBubble({ user }) {
                 <>
                   {!ai.status.configured && (
                     <div className="sec-off">
-                      <div>A IA ainda não está ligada, então a Sol ainda não consegue responder.</div>
+                      <div>A assistente ainda não está ligada.</div>
                       {user.role === 'admin'
-                        ? <button className="btn primary sm" onClick={() => setKeyModal(true)}>⚡ Ligar a IA</button>
+                        ? <button className="btn primary sm" onClick={() => setKeyModal(true)}>Ligar a IA</button>
                         : <div className="small muted">Peça para a administradora ligar a IA.</div>}
                     </div>
                   )}
                   <div className="sec-tabs" role="tablist">
-                    <button role="tab" aria-selected={tab === 'chat'} className={tab === 'chat' ? 'on' : ''} onClick={() => setTab('chat')}>💬 Conversa</button>
-                    <button role="tab" aria-selected={tab === 'semana'} className={tab === 'semana' ? 'on' : ''} onClick={() => setTab('semana')}>📝 Semana <WeekCount /></button>
+                    <button role="tab" aria-selected={tab === 'chat'} className={tab === 'chat' ? 'on' : ''} onClick={() => setTab('chat')}>Conversa</button>
+                    <button role="tab" aria-selected={tab === 'semana'} className={tab === 'semana' ? 'on' : ''} onClick={() => setTab('semana')}>Semana <WeekCount /></button>
                   </div>
                   <div className="sec-pane" hidden={tab !== 'chat'}><RoomChat agent={agent} ai={ai} onChanged={load} compact /></div>
                   {tab === 'semana' && <div className="sec-pane"><WeeklyTodos /></div>}
@@ -111,9 +111,8 @@ export default function SecretaryBubble({ user }) {
           </div>
         </section>
       )}
-      <button className={`sec-bubble ${open ? 'open' : ''}`} onClick={toggle} title={open ? 'Fechar a conversa com a Sol' : 'Falar com a Sol, sua secretária'} aria-label={open ? 'Fechar a conversa com a Sol' : 'Falar com a Sol, sua secretária'} aria-expanded={open}>
-        {open ? '✕' : <Icon d={ICONS.chat} size={22} />}
-        {!open && <span className="sec-bubble-tip">Fale com a Sol</span>}
+      <button className={`sec-bubble ${open ? 'open' : ''}`} onClick={toggle} title={open ? 'Fechar' : 'Assistente'} aria-label={open ? 'Fechar a assistente' : 'Abrir a assistente'} aria-expanded={open}>
+        {open ? '✕' : <Icon d={ICONS.chat} size={18} />}
       </button>
       {memOpen && <MemoryModal onClose={() => setMemOpen(false)} />}
       {keyModal && ai && <KeyModal status={ai.status} onClose={() => setKeyModal(false)} onSaved={() => { setKeyModal(false); load(); }} />}

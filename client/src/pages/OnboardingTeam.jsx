@@ -32,7 +32,7 @@ function EmployeeDetail({ emp, account, tasks, tracks, isAdmin, onClose, onChang
     try {
       const allDone = TEAM_STEPS.every(([s]) => next.includes(s));
       await data.update('employees', emp.id, { steps_done: next, ...(allDone && emp.status === 'integracao' ? { status: 'ativo' } : {}) });
-      if (allDone && emp.status === 'integracao') toast(`${emp.name} concluiu a integração e passou para Ativo. 🎉`);
+      if (allDone && emp.status === 'integracao') toast(`${emp.name} concluiu a integração e passou para Ativo.`);
       onChanged();
     } catch (e) {
       toast(e.message, 'error');
@@ -41,8 +41,8 @@ function EmployeeDetail({ emp, account, tasks, tracks, isAdmin, onClose, onChang
   return (
     <Modal title={emp.name} onClose={onClose} wide footer={
       <>
-        {canEdit && <button className="btn" style={{ marginRight: 'auto' }} onClick={onEdit}>✎ Editar cadastro</button>}
-        {isAdmin && <button className="btn" onClick={onAccess}>{account ? '🔐 Acesso e permissões' : '🔐 Dar acesso ao sistema'}</button>}
+        {canEdit && <button className="btn" style={{ marginRight: 'auto' }} onClick={onEdit}>Editar cadastro</button>}
+        {isAdmin && <button className="btn" onClick={onAccess}>{account ? 'Acesso e permissões' : 'Dar acesso ao sistema'}</button>}
         <button className="btn primary" onClick={onClose}>Fechar</button>
       </>
     }>
@@ -71,7 +71,7 @@ function EmployeeDetail({ emp, account, tasks, tracks, isAdmin, onClose, onChang
             <div className="spread"><span className="muted small">Tarefas com {emp.name.split(' ')[0]}</span><span className="small">{mine.filter(openTask).length} em aberto</span></div>
             {mine.length ? mine.slice(0, 8).map((t) => (
               <div key={t.id} className="spread small" style={{ padding: '4px 0', borderBottom: '1px solid var(--border)' }}>
-                <span>{t.status === 'concluida' ? '✅' : t.due_date && t.due_date < todayStr() ? '⏰' : '•'} {t.title}</span>
+                <span>{t.status === 'concluida' ? '✓' : t.due_date && t.due_date < todayStr() ? '!' : '•'} {t.title}</span>
                 <span className="muted">{optionLabel(ONBOARDING_STATUS, t.status)}{t.due_date ? ` · ${br(t.due_date)}` : ''}</span>
               </div>
             )) : <div className="muted small">Nenhuma tarefa atribuída ainda.</div>}
@@ -193,7 +193,7 @@ export default function OnboardingTeam({ biz, onOpenTrack, reloadAll }) {
                     <div className="team-head">
                       <div className="team-avatar">{initials(e.name)}</div>
                       <div style={{ minWidth: 0 }}>
-                        <strong>{e.name}</strong>{isOwnerEmp(e) && <span className="badge owner" style={{ marginLeft: 6 }}>👑 Proprietária</span>}
+                        <strong>{e.name}</strong>{isOwnerEmp(e) && <span className="badge owner" style={{ marginLeft: 6 }}>Proprietária</span>}
                         <div className="muted small">{e.job_title} · {optionLabel(SECTORS, e.sector)}</div>
                       </div>
                     </div>
@@ -307,7 +307,7 @@ export function MyTasks() {
     if (st === 'concluida') Object.assign(body, { confirmed_by: user.name, confirmed_at: new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 16) });
     try {
       await data.update('onboarding_tasks', t.id, body);
-      toast(st !== status ? 'Enviada para confirmação da administradora.' : st === 'concluida' ? 'Tarefa concluída. 🎉' : 'Tarefa movida.');
+      toast(st !== status ? 'Enviada para confirmação da administradora.' : st === 'concluida' ? 'Tarefa concluída.' : 'Tarefa movida.');
       reload();
     } catch (e) {
       toast(e.message, 'error');
@@ -353,7 +353,7 @@ export function MyTasks() {
         )}
         <div className="seg" style={{ marginLeft: 'auto' }}>
           <button className={mode === 'quadro' ? 'on' : ''} onClick={() => pickMode('quadro')}>▦ Quadro</button>
-          <button className={mode === 'lista' ? 'on' : ''} onClick={() => pickMode('lista')}>☰ Lista</button>
+          <button className={mode === 'lista' ? 'on' : ''} onClick={() => pickMode('lista')}>Lista</button>
         </div>
       </div>
       <Loading state={state}>
@@ -370,7 +370,7 @@ export function MyTasks() {
             <div className="tb-sum">
               <span><strong>{total}</strong> tarefa(s)</span>
               <span><strong>{list.filter((t) => t.status === 'andamento').length}</strong> em andamento</span>
-              {late > 0 && <span className="txt-danger"><strong>{late}</strong> atrasada(s) ⏰</span>}
+              {late > 0 && <span className="txt-danger"><strong>{late}</strong> atrasada(s)</span>}
               <span className="tb-prog"><Progress value={total ? Math.round((done / total) * 100) : 0} /> {total ? Math.round((done / total) * 100) : 0}% concluído</span>
             </div>
           );
@@ -386,14 +386,14 @@ export function MyTasks() {
                 <div className="muted small">{team ? (t.employee_id_label || t.responsible || 'Sem responsável') : t.track_id_label}</div>
                 <div className="tb-meta">
                   <Badge tone={pt}>{pl}</Badge>
-                  {t.due_date && <span className={isLate(t) ? 'txt-danger' : 'muted'}>📅 {br(t.due_date).slice(0, 5)}{isLate(t) ? ' ⏰' : ''}</span>}
-                  {steps > 0 && <span className="muted">☑ {ticked}/{steps}</span>}
+                  {t.due_date && <span className={isLate(t) ? 'txt-danger' : 'muted'}>{br(t.due_date).slice(0, 5)}{isLate(t) ? '' : ''}</span>}
+                  {steps > 0 && <span className="muted">{ticked}/{steps}</span>}
                 </div>
                 {canMove && (
                   <div className="tb-actions" onClick={(e) => e.stopPropagation()}>
                     {t.status === 'pendente' && <button className="btn sm" onClick={() => setStatus(t, 'andamento')}>▶ Começar</button>}
-                    {t.status === 'andamento' && <button className="btn sm primary" onClick={() => setStatus(t, isAdmin ? 'concluida' : 'aguardando')}>✓ Terminei</button>}
-                    {t.status === 'aguardando' && isAdmin && <button className="btn sm primary" onClick={() => setStatus(t, 'concluida')}>✓ Confirmar</button>}
+                    {t.status === 'andamento' && <button className="btn sm primary" onClick={() => setStatus(t, isAdmin ? 'concluida' : 'aguardando')}>Terminei</button>}
+                    {t.status === 'aguardando' && isAdmin && <button className="btn sm primary" onClick={() => setStatus(t, 'concluida')}>Confirmar</button>}
                     {t.status === 'concluida' && <button className="btn sm ghost" onClick={() => setStatus(t, 'andamento')}>↺ Reabrir</button>}
                   </div>
                 )}
@@ -431,7 +431,7 @@ export function MyTasks() {
                             <tr key={t.id} className={isLate(t) ? 'row-late' : ''}>
                               <td className="clickable" style={{ cursor: 'pointer' }} onClick={() => setEdit(t)}><strong style={t.status === 'concluida' ? { textDecoration: 'line-through', color: 'var(--muted)' } : null}>{t.title}</strong><div className="muted small">{t.track_id_label}</div></td>
                               {team && <td className="small">{t.employee_id_label || t.responsible || '—'}</td>}
-                              <td className={isLate(t) ? 'txt-danger' : ''}>{br(t.due_date)}{isLate(t) ? ' ⏰' : ''}</td>
+                              <td className={isLate(t) ? 'txt-danger' : ''}>{br(t.due_date)}{isLate(t) ? '' : ''}</td>
                               <td><Badge tone={pt}>{pl}</Badge></td>
                               <td>
                                 {canMove ? (
@@ -442,8 +442,8 @@ export function MyTasks() {
                               </td>
                               <td className="actions">
                                 {canMove && t.status === 'pendente' && <button className="btn sm" onClick={() => setStatus(t, 'andamento')}>▶ Começar</button>}
-                                {canMove && t.status === 'andamento' && <button className="btn sm primary" onClick={() => setStatus(t, isAdmin ? 'concluida' : 'aguardando')}>✓ Terminei</button>}
-                                {canMove && t.status === 'aguardando' && isAdmin && <button className="btn sm primary" onClick={() => setStatus(t, 'concluida')}>✓ Confirmar</button>}
+                                {canMove && t.status === 'andamento' && <button className="btn sm primary" onClick={() => setStatus(t, isAdmin ? 'concluida' : 'aguardando')}>Terminei</button>}
+                                {canMove && t.status === 'aguardando' && isAdmin && <button className="btn sm primary" onClick={() => setStatus(t, 'concluida')}>Confirmar</button>}
                               </td>
                             </tr>
                           );

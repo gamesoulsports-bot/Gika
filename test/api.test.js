@@ -409,7 +409,7 @@ test('Sol: memória, rotina que se repete, conexões e saudação', async () => 
   } } } }));
   await admin('PUT', '/agentes/key', { key: 'sk-ant-api03-' + 'z'.repeat(40) });
   const sol = (await admin('GET', '/agentes')).body.agents.find((a) => a.key === 'secretaria');
-  assert.equal(sol.short, 'Sol');
+  assert.equal(sol.short, 'Assistente');
   const ask = (text) => fetch(base + '/agentes/secretaria/ask', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'gika', cookie: admin.cookie() }, body: JSON.stringify({ text }) }).then((r) => r.text());
   const body = await ask('Lembra que eu treino às 6h e cria a rotina de beber água');
   const done = JSON.parse(body.match(/event: done\ndata: (.*)/)[1]);

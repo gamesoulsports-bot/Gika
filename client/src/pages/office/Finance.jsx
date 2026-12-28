@@ -60,7 +60,7 @@ function OpenList({ title, kind, block, today, onPaid, onEdit, onDelete, showBiz
                   <td className="right" style={{ whiteSpace: 'nowrap' }}>{money(x.amount)}</td>
                   <td className="actions" style={{ whiteSpace: 'nowrap' }}>
                     {canEdit && <button className="btn sm" onClick={() => onPaid(x)}>{kind === 'receita' ? 'Recebido' : 'Pago'}</button>}
-                    {canEdit && <button className="btn sm ghost" title="Editar" onClick={() => onEdit(x.id)}>✎</button>}
+                    {canEdit && <button className="btn sm ghost" title="Editar" onClick={() => onEdit(x.id)}>Editar</button>}
                     {canDel && <button className="btn sm ghost danger" title="Excluir" aria-label="Excluir" onClick={() => onDelete(x)}><TrashIcon /></button>}
                   </td>
                 </tr>
@@ -415,7 +415,7 @@ function Ledger({ month, business, rk, onChanged, onlyGroup = false }) {
                 <span>Saídas <strong className="money-neg">{money(saidas)}</strong></span>
                 <span>Saldo <strong className={entradas - saidas < 0 ? 'money-neg' : 'money-pos'}>{money(entradas - saidas)}</strong></span>
                 <span>Em aberto <strong>{money(open.reduce((a, r) => a + Number(r.amount || 0) * (r.kind === 'receita' ? 1 : -1), 0))}</strong> <span className="muted">({open.length})</span></span>
-                {late.length > 0 && <span className="money-neg">⚠ {late.length} atrasado(s)</span>}
+                {late.length > 0 && <span className="money-neg">{late.length} atrasado(s)</span>}
                 <span className="muted" style={{ marginLeft: 'auto' }}>{rows.length} lançamento(s)</span>
               </div>
               {picked.length > 0 && (
@@ -447,7 +447,7 @@ function Ledger({ month, business, rk, onChanged, onlyGroup = false }) {
                               <div>{r.description}</div>
                               <div className="small muted">
                                 {optionLabel(CATS, r.category) || 'Sem categoria'}
-                                {r.recurring ? ' · 🔁 todo mês' : ''}
+                                {r.recurring ? ' · todo mês' : ''}
                                 {r.student_id_label ? ` · aluno: ${r.student_id_label}` : ''}
                                 {(!business || consol) && <> · <BizTag value={r.business} /></>}
                               </div>
@@ -463,7 +463,7 @@ function Ledger({ month, business, rk, onChanged, onlyGroup = false }) {
                               )}
                             </td>
                             <td className="actions" style={{ whiteSpace: 'nowrap' }}>
-                              {canEdit && <button className="btn sm ghost" title="Editar" onClick={() => setEditing(r)}>✎</button>}
+                              {canEdit && <button className="btn sm ghost" title="Editar" onClick={() => setEditing(r)}>Editar</button>}
                               {canDel && <button className="btn sm ghost danger" title="Excluir" aria-label="Excluir" onClick={() => del(r)}><TrashIcon /></button>}
                             </td>
                           </tr>
@@ -491,7 +491,7 @@ function RecurringButton({ month, onDone }) {
       onDone();
     } catch (e) { toast(e.message, 'error'); }
   }
-  return <button className="btn" onClick={run} title="A virada é automática todo dia 1º. Use para trazer agora os recorrentes do mês anterior.">🔁 Trazer recorrentes</button>;
+  return <button className="btn" onClick={run} title="A virada é automática todo dia 1º. Use para trazer agora os recorrentes do mês anterior.">Trazer recorrentes</button>;
 }
 
 function Plans() {
@@ -610,7 +610,7 @@ function PayDebt({ debt: d, onClose, onDone }) {
       }
       const paidAmount = round2((d.paid_amount || 0) + val);
       await data.update('debts', d.id, { paid_amount: paidAmount, status: paidAmount >= (d.total || 0) ? 'quitada' : d.status });
-      toast(paidAmount >= (d.total || 0) ? `🎉 "${d.title}" quitada!` : `Pagamento de ${money(val)} registrado.`);
+      toast(paidAmount >= (d.total || 0) ? `"${d.title}" quitada!` : `Pagamento de ${money(val)} registrado.`);
       onDone();
     } catch (e) { toast(e.message, 'error'); setBusy(false); }
   };
@@ -705,7 +705,7 @@ function Debts() {
                 </div>
               </div>
               <p className="muted small" style={{ margin: '6px 0 12px' }}>Anote o que deve, para quem e como pretende pagar. A data para quitar é opcional. Em <strong>＋ Pagamento</strong>, o valor é descontado da dívida e entra como despesa paga nos lançamentos do Pessoal.</p>
-              {!list.length ? <div className="empty">{showDone ? 'Nenhuma dívida quitada ainda.' : 'Nenhuma dívida em aberto. 🎉'}</div> : (
+              {!list.length ? <div className="empty">{showDone ? 'Nenhuma dívida quitada ainda.' : 'Nenhuma dívida em aberto.'}</div> : (
                 <div className="debt-list">
                   {list.map((d) => {
                     const left = round2((d.total || 0) - (d.paid_amount || 0));
@@ -720,7 +720,7 @@ function Debts() {
                               <strong>{d.title}</strong>
                               <span className="badge">{DEBT_KIND[d.kind] || 'Outros'}</span>
                               {d.status !== 'quitada' && PRIO[d.priority] && <span className={`badge ${PRIO[d.priority][1]}`}>Prioridade {PRIO[d.priority][0].toLowerCase()}</span>}
-                              {d.status === 'quitada' && <span className="badge ok">✓ Quitada</span>}
+                              {d.status === 'quitada' && <span className="badge ok">Quitada</span>}
                             </div>
                             <div className="small muted">{d.creditor ? `Com: ${d.creditor} · ` : ''}{d.target_date ? <span className={late ? 'money-neg' : ''}>Quitar até {br(d.target_date)}{late ? ' (passou da data)' : ''}</span> : 'Sem data limite'}{months ? ` · no ritmo de ${money(d.monthly)}/mês: ~${months} mês(es)` : ''}</div>
                           </div>
@@ -737,7 +737,7 @@ function Debts() {
                           const before = round2((d.paid_amount || 0) - logged);
                           return (
                             <details className="debt-pays" open={d.payments.length > 0 && d.payments.length <= 3}>
-                              <summary>✓ Já pago: <strong>{money(d.paid_amount || 0)}</strong>{d.payments.length ? ` · ${d.payments.length} pagamento(s)` : ''}</summary>
+                              <summary>Já pago: <strong>{money(d.paid_amount || 0)}</strong>{d.payments.length ? ` · ${d.payments.length} pagamento(s)` : ''}</summary>
                               <ul>
                                 {d.payments.map((e) => <li key={e.id}><span>{br(e.paid_date || e.due_date)}</span><strong className="money-pos">{money(e.amount)}</strong></li>)}
                                 {before > 0 && <li className="muted"><span>Pago antes de cadastrar a dívida</span><strong>{money(before)}</strong></li>}
@@ -747,7 +747,7 @@ function Debts() {
                         })()}
                         <div className="row" style={{ gap: 6, marginTop: 10, justifyContent: 'flex-end' }}>
                           {d.status !== 'quitada' && canEdit && <button className="btn sm primary" onClick={() => pay(d)}>＋ Pagamento</button>}
-                          {canEdit && <button className="btn sm" onClick={() => setEditing(d)}>✎ Editar</button>}
+                          {canEdit && <button className="btn sm" onClick={() => setEditing(d)}>Editar</button>}
                         </div>
                       </div>
                     );
@@ -858,7 +858,7 @@ function Subscriptions({ business }) {
                           <td className="small">{stat[r.id]?.last_paid ? <>{br(stat[r.id].last_paid)}<div className="muted">{money(stat[r.id].last_amount)}</div></> : <span className="muted">—</span>}</td>
                           <td><span className={`badge ${r.status === 'ativa' ? 'ok' : r.status === 'pausada' ? 'warn' : ''}`}>{optionLabel(ENTITIES.subscriptions.fields.find((f) => f.name === 'status').options, r.status)}</span></td>
                           <td style={{ whiteSpace: 'nowrap' }} onClick={(e) => e.stopPropagation()}>
-                            {r.status === 'ativa' && canAdd && <button className="btn sm" onClick={() => pay(r)}>✓ Paguei</button>}
+                            {r.status === 'ativa' && canAdd && <button className="btn sm" onClick={() => pay(r)}>Paguei</button>}
                             {r.url && <a className="btn sm ghost" href={/^https?:/i.test(r.url) ? r.url : `https://${r.url}`} target="_blank" rel="noreferrer" title="Abrir o site">↗</a>}
                           </td>
                         </tr>

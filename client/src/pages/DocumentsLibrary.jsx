@@ -3,7 +3,7 @@ import { useSearchParams } from 'react-router-dom';
 import { BUSINESSES, NOTE_AREAS, optionLabel } from '@shared/schema.js';
 import { useAuth, can } from '../auth.js';
 import { data } from '../api.js';
-import { EntityForm, Loading, PageHead, useLoad } from '../components/ui.jsx';
+import { EntityForm, Loading, PageHead, useLoad, Ic } from '../components/ui.jsx';
 import { BusinessTabs, useBusiness } from '../components/office.jsx';
 import { DocumentsPanel } from './Documents.jsx';
 
@@ -57,7 +57,7 @@ function CompanyLinks({ business }) {
                     <tr key={l.id}>
                       <td>
                         <a className="doc-title" href={l.url} target="_blank" rel="noreferrer noopener" title="Abrir o link">
-                          <span className="doc-icon">🔗</span><strong>{l.title}</strong>
+                          <span className="doc-icon"><Ic n="link" /></span><strong>{l.title}</strong>
                         </a>
                         {l.notes && <div className="muted small">{l.notes}</div>}
                       </td>
@@ -68,7 +68,7 @@ function CompanyLinks({ business }) {
                       <td className="actions">
                         <div className="row-actions icon-actions">
                           <a className="btn sm icon-btn" href={l.url} target="_blank" rel="noreferrer noopener" title="Abrir" aria-label={`Abrir ${l.title}`}>↗</a>
-                          {canEdit && <button className="btn sm icon-btn" onClick={() => setEditing(l)} title="Editar" aria-label={`Editar ${l.title}`}>✎</button>}
+                          {canEdit && <button className="btn sm icon-btn" onClick={() => setEditing(l)} title="Editar" aria-label={`Editar ${l.title}`}>Editar</button>}
                         </div>
                       </td>
                     </tr>

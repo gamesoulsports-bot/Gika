@@ -24,7 +24,7 @@ export function DraftCard({ draft, connected }) {
   const phone = d.to.replace(/\D/g, '');
   return (
     <div className="draft">
-      <div className="spread small"><strong>{d.channel === 'email' ? '✉️ E-mail' : '💬 WhatsApp'} para {d.name || d.to}</strong>{state === 'enviado' && <span className="badge ok">Enviado</span>}</div>
+      <div className="spread small"><strong>{d.channel === 'email' ? 'E-mail' : 'WhatsApp'} para {d.name || d.to}</strong>{state === 'enviado' && <span className="badge ok">Enviado</span>}</div>
       <input value={d.to} disabled={state === 'enviado'} onChange={(e) => setD({ ...d, to: e.target.value })} placeholder={d.channel === 'email' ? 'E-mail' : 'Telefone com DDD'} />
       {d.channel === 'email' && <input value={d.subject} disabled={state === 'enviado'} onChange={(e) => setD({ ...d, subject: e.target.value })} placeholder="Assunto" />}
       <textarea rows={4} value={d.text} disabled={state === 'enviado'} onChange={(e) => setD({ ...d, text: e.target.value })} />
@@ -86,7 +86,7 @@ export function Inbox({ status }) {
         {convs.map((c) => (
           <div key={c.key} className={`agent-hist ${c.key === sel ? 'on' : ''}`}>
             <button className="grow" onClick={() => open(c)}>
-              {c.channel === 'email' ? '✉️' : '💬'} {c.name || c.contact} {c.unread > 0 && <span className="badge danger">{c.unread}</span>}
+              <span className="muted small">{c.channel === 'email' ? 'E-mail' : 'WhatsApp'} ·</span> {c.name || c.contact} {c.unread > 0 && <span className="badge danger">{c.unread}</span>}
               <span className="small muted">{(c.last.body || '').slice(0, 40)}</span>
             </button>
           </div>

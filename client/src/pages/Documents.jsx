@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { BUSINESSES, DOC_CATEGORIES, optionLabel } from '@shared/schema.js';
 import { api, qs, br } from '../api.js';
-import { EntityTable, Loading, Modal, PageHead, RefSelect, Tabs, TrashIcon, useLoad, useToast } from '../components/ui.jsx';
+import { EntityTable, Loading, Modal, PageHead, RefSelect, Tabs, TrashIcon, useLoad, useToast, Ic } from '../components/ui.jsx';
 import { BizTag, BusinessTabs, useBusiness } from '../components/office.jsx';
 import { useAuth } from '../auth.js';
 
@@ -115,7 +115,6 @@ export function Viewer({ doc, onClose }) {
   );
 }
 
-const ICON = (m = '') => (m === 'application/pdf' ? '📕' : m.startsWith('image/') ? '🖼️' : m.startsWith('video/') ? '🎬' : /sheet|excel|csv/.test(m) ? '📊' : /word|text/.test(m) ? '📝' : /presentation|powerpoint/.test(m) ? '📽️' : '📄');
 
 export function DocumentsPanel({ studentId, business, noStudents }) {
   const [viewing, setViewing] = useState(null);
@@ -155,7 +154,7 @@ export function DocumentsPanel({ studentId, business, noStudents }) {
                   <tr key={d.id}>
                     <td>
                       <button className="doc-title" onClick={() => (canView(d) ? setViewing(d) : (window.location.href = `/api/documents/${d.id}/file`))} title={canView(d) ? 'Abrir no sistema' : 'Este tipo de arquivo não abre no navegador: será baixado'}>
-                        <span className="doc-icon">{ICON(d.mime)}</span><strong>{d.title}</strong>
+                        <span className="doc-icon"><Ic n="file" /></span><strong>{d.title}</strong>
                       </button>
                       {d.notes && <div className="muted small">{d.notes}</div>}
                     </td>
@@ -168,10 +167,10 @@ export function DocumentsPanel({ studentId, business, noStudents }) {
                     <td className="actions">
                       <div className="row-actions icon-actions">
                         {canView(d)
-                          ? <button className="btn sm icon-btn" onClick={() => setViewing(d)} title="Abrir" aria-label="Abrir">👁</button>
+                          ? <button className="btn sm icon-btn" onClick={() => setViewing(d)} title="Abrir" aria-label="Abrir"><Ic n="eye" /></button>
                           : <span className="icon-btn-gap" />}
                         <a className="btn sm icon-btn" href={`/api/documents/${d.id}/file`} title="Baixar" aria-label="Baixar">⬇</a>
-                        <button className="btn sm icon-btn" onClick={() => setModal(d)} title="Editar" aria-label="Editar">✎</button>
+                        <button className="btn sm icon-btn" onClick={() => setModal(d)} title="Editar" aria-label="Editar">Editar</button>
                         <button className="btn sm icon-btn danger" onClick={() => del(d)} title="Excluir" aria-label="Excluir"><TrashIcon size={14} /></button>
                       </div>
                     </td>

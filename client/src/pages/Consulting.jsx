@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { CONSULTING_STEPS } from '@shared/schema.js';
 import { api, data, br } from '../api.js';
-import { EntityForm, EntityTable, Kpi, Loading, Modal, PageHead, Tabs, useLoad, useToast } from '../components/ui.jsx';
+import { EntityForm, EntityTable, Kpi, Loading, Modal, PageHead, Tabs, useLoad, useToast, Ic } from '../components/ui.jsx';
 import { StudentLinkModal } from './Protocols.jsx';
 
 function ReviewCheckins({ studentId, onClose, onDone }) {
@@ -100,7 +100,7 @@ function StudentCard({ c, compact, onSet, onCheckin, onReview, onEdit, onLink })
         </div>
         <div className="row" style={{ gap: 4 }}>
           {wa && !compact && <a className="btn sm ghost" href={wa} target="_blank" rel="noreferrer" title="Conversar no WhatsApp">WhatsApp</a>}
-          <button className="btn sm ghost" title="Link do check-in para enviar ao aluno" onClick={() => onLink(c)}>🔗</button>
+          <button className="btn sm ghost" title="Link do check-in para enviar ao aluno" onClick={() => onLink(c)}><Ic n="link" /></button>
           <button className="btn sm ghost" onClick={() => onEdit(c)}>Editar</button>
         </div>
       </div>
@@ -114,7 +114,7 @@ function StudentCard({ c, compact, onSet, onCheckin, onReview, onEdit, onLink })
         <div className="row" style={{ gap: 6 }}>
           {action}
           {c.step < CONSULTING_STEPS.length
-            ? <button className="btn sm primary" onClick={() => onSet(c, c.step + 1)} title={`Avançar para: ${CONSULTING_STEPS[c.step]}`}>✓ Concluir etapa</button>
+            ? <button className="btn sm primary" onClick={() => onSet(c, c.step + 1)} title={`Avançar para: ${CONSULTING_STEPS[c.step]}`}>Concluir etapa</button>
             : <button className="btn sm primary" onClick={() => onSet(c, 9)} title="Volta para os check-ins semanais">↻ Novo ciclo</button>}
         </div>
       </div>
@@ -189,9 +189,9 @@ function StudentRow({ c, onReview, onEdit, onLink }) {
       <td className="actions" onClick={stop}>
         <div className="cs-acts">
           {c.checkins_pending > 0 && <button className="btn sm" onClick={() => onReview(c.student_id)}>Analisar</button>}
-          {wa && <a className="icon-btn" href={wa} target="_blank" rel="noreferrer" title="WhatsApp">💬</a>}
-          <button className="icon-btn" title="Link do check-in para enviar ao aluno" onClick={() => onLink(c)}>🔗</button>
-          <button className="icon-btn" title="Editar (plano, data de renovação…)" onClick={() => onEdit(c)}>✎</button>
+          {wa && <a className="icon-btn" href={wa} target="_blank" rel="noreferrer" title="WhatsApp"><Ic n="chat" /></a>}
+          <button className="icon-btn" title="Link do check-in para enviar ao aluno" onClick={() => onLink(c)}><Ic n="link" /></button>
+          <button className="icon-btn" title="Editar (plano, data de renovação…)" onClick={() => onEdit(c)}>Editar</button>
         </div>
       </td>
     </tr>

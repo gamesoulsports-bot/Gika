@@ -190,7 +190,7 @@ function BulkSender() {
         {manualWa && withPhone.length > 0 && text.trim() && (
           <div className="stack" style={{ gap: 4 }}>
             <div className="small muted">WhatsApp não conectado: abra a conversa de cada aluno, com a mensagem já escrita, e aperte enviar.</div>
-            <div className="bulk-wa">{withPhone.map((s) => <a key={s.id} className="btn sm" href={waUrl(s)} target="_blank" rel="noreferrer">💬 {first(s)}</a>)}</div>
+            <div className="bulk-wa">{withPhone.map((s) => <a key={s.id} className="btn sm" href={waUrl(s)} target="_blank" rel="noreferrer">{first(s)}</a>)}</div>
           </div>
         )}
         {(manualWa || manualEm) && <div className="muted small">{manualWa && manualEm ? 'WhatsApp e e-mail' : manualWa ? 'O WhatsApp' : 'O e-mail'} ainda não {manualWa && manualEm ? 'estão conectados' : 'está conectado'} (aba Integrações). Conectando, o envio sai direto pelo sistema para todos de uma vez.</div>}
@@ -225,7 +225,7 @@ export default function Communication({ embedded }) {
   return (
     <div>
       {!embedded && <PageHead title="Comunicação e relacionamento" sub="WhatsApp Business, e-mail, contatos, feedbacks, solicitações e mensagens importantes." />}
-      <Tabs tabs={[['caixa', `Caixa de mensagens${unread ? ` (${unread})` : ''}`], ['registros', 'Registros'], ['alunos', '📣 Enviar para alunos'], ['onboarding', 'Onboarding de clientes'], ['checkin', 'Check-in'], ['integracoes', 'Integrações']]} value={tab} onChange={setTab} />
+      <Tabs tabs={[['caixa', `Caixa de mensagens${unread ? ` (${unread})` : ''}`], ['registros', 'Registros'], ['alunos', 'Enviar para alunos'], ['onboarding', 'Onboarding de clientes'], ['checkin', 'Check-in'], ['integracoes', 'Integrações']]} value={tab} onChange={setTab} />
       {tab === 'caixa' && <Loading state={ms}>{(st) => <Inbox status={st} />}</Loading>}
       {tab === 'registros' && <EntityTable entity="communications" createLabel="Novo registro" />}
       {tab === 'alunos' && <BulkSender />}

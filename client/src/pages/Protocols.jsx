@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 import { PROTOCOLS, SCORE_OPTIONS, answerText } from '@shared/protocols.js';
 import { api, data, br, todayStr } from '../api.js';
-import { Loading, Modal, TrashIcon, useLoad, useToast } from '../components/ui.jsx';
+import { Loading, Modal, TrashIcon, useLoad, useToast, Ic } from '../components/ui.jsx';
 import { can, useAuth } from '../auth.js';
 
 export function Question({ it, a, set }) {
@@ -106,7 +106,7 @@ export function ProtocolForm({ kind, student, initial, person, onClose, onSaved 
                 <h3>{sec.title}</h3>
                 {canSkip && (off
                   ? <button className="btn sm" onClick={() => toggleSec(sec.title)}>↺ Incluir de novo</button>
-                  : <button className="btn sm danger-ghost" title="Este teste não foi feito: tirar da ficha, do PDF/Word e do relatório de evolução" onClick={() => toggleSec(sec.title)}>🗑 Excluir este teste</button>)}
+                  : <button className="btn sm danger-ghost" title="Este teste não foi feito: tirar da ficha, do PDF/Word e do relatório de evolução" onClick={() => toggleSec(sec.title)}>Excluir este teste</button>)}
               </div>
               {off ? <div className="small muted">Teste excluído desta avaliação. Ele não aparece no PDF, no Word nem no relatório de evolução.</div> : sec.items.map((it) => (
                 <div key={it.id} className={`pt-q ${it.type === 'textarea' || it.type === 'choice' || it.type === 'multi' ? 'wide' : ''}`}>
@@ -134,7 +134,7 @@ function ProtocolView({ row, student, onClose, onEdit }) {
       footer={<>
         <a className="btn" href={`/api/reports/protocol/${row.id}/docx`}>⬇ Word</a>
         <a className="btn" href={`/api/reports/protocol/${row.id}/pdf`} target="_blank" rel="noreferrer">⬇ PDF</a>
-        <button className="btn primary" onClick={onEdit}>✎ Editar</button>
+        <button className="btn primary" onClick={onEdit}>Editar</button>
       </>}>
       <div className="stack" style={{ gap: 12 }}>
         <div className="small muted">{student.full_name}</div>
@@ -213,8 +213,8 @@ export function StudentLinkModal({ s: s0, kind: kind0 = 'anamnese', switchable =
       )}
       {switchable && (
         <div className="seg" style={{ marginBottom: 14 }}>
-          <button className={kind === 'anamnese' ? 'on' : ''} onClick={() => setKind('anamnese')}>📋 Anamnese</button>
-          <button className={kind === 'checkin' ? 'on' : ''} onClick={() => setKind('checkin')}>📲 Check-in semanal</button>
+          <button className={kind === 'anamnese' ? 'on' : ''} onClick={() => setKind('anamnese')}>Anamnese</button>
+          <button className={kind === 'checkin' ? 'on' : ''} onClick={() => setKind('checkin')}>Check-in semanal</button>
         </div>
       )}
       {err ? <div className="alert error">{err}</div> : !url ? <div className="muted">Gerando o link…</div> : (
@@ -251,8 +251,8 @@ export function ProtocolsPanel({ s, kinds, person }) {
       <div className="spread" style={{ marginBottom: 10, flexWrap: 'wrap', gap: 8 }}>
         <h2 style={{ margin: 0 }}>Protocolos de avaliação</h2>
         <div className="row" style={{ gap: 6 }}>
-          {kinds.includes('anamnese') && canEdit && <button className="btn sm" onClick={() => setLinkOpen('anamnese')} title="Gerar um link para o aluno preencher a anamnese">🔗 Link da anamnese</button>}
-          {kinds.includes('anamnese') && canEdit && <button className="btn sm" onClick={() => setLinkOpen('checkin')} title="Link para o aluno responder o check-in semanal">📲 Check-in semanal</button>}
+          {kinds.includes('anamnese') && canEdit && <button className="btn sm" onClick={() => setLinkOpen('anamnese')} title="Gerar um link para o aluno preencher a anamnese">Link da anamnese</button>}
+          {kinds.includes('anamnese') && canEdit && <button className="btn sm" onClick={() => setLinkOpen('checkin')} title="Link para o aluno responder o check-in semanal">Check-in semanal</button>}
           {kinds.map((k) => <button key={k} className="btn primary sm" onClick={() => setForm({ kind: k })}>＋ {PROTOCOLS[k].short}</button>)}
         </div>
       </div>
@@ -270,10 +270,10 @@ export function ProtocolsPanel({ s, kinds, person }) {
                     <td><button className="linkish" onClick={() => setView(r)}>{PROTOCOLS[r.kind]?.title}</button></td>
                     <td className="actions">
                       <div className="icon-actions">
-                        <button className="btn sm icon-btn" title="Abrir" onClick={() => setView(r)}>👁</button>
+                        <button className="btn sm icon-btn" title="Abrir" onClick={() => setView(r)}><Ic n="eye" /></button>
                         <a className="btn sm icon-btn" title="Baixar em Word" href={`/api/reports/protocol/${r.id}/docx`}>W</a>
                         <a className="btn sm icon-btn" title="Baixar em PDF" href={`/api/reports/protocol/${r.id}/pdf`} target="_blank" rel="noreferrer">PDF</a>
-                        {canEdit && <button className="btn sm icon-btn" title="Editar" onClick={() => setForm({ kind: r.kind, initial: r })}>✎</button>}
+                        {canEdit && <button className="btn sm icon-btn" title="Editar" onClick={() => setForm({ kind: r.kind, initial: r })}>Editar</button>}
                         {canEdit && <button className="btn sm icon-btn danger" title="Excluir" onClick={() => remove(r)}><TrashIcon /></button>}
                       </div>
                     </td>

@@ -2,7 +2,7 @@
 import { createContext, useContext, useState } from 'react';
 import { ENTITIES, optionLabel } from '@shared/schema.js';
 import { api, data } from '../api.js';
-import { EntityForm, EntityTable, Loading, Modal, Tabs, useLoad, useToast } from '../components/ui.jsx';
+import { EntityForm, EntityTable, Loading, Modal, Tabs, useLoad, useToast, Ic } from '../components/ui.jsx';
 
 const F = Object.fromEntries(ENTITIES.service_programs.fields.map((f) => [f.name, f]));
 const SF = Object.fromEntries(ENTITIES.program_steps.fields.map((f) => [f.name, f]));
@@ -82,7 +82,7 @@ function useSection(key) {
 function EditBtn({ k, title }) {
   const ctx = useContext(Ctx);
   if (!ctx) return null;
-  return <button className="btn sm ghost" onClick={() => ctx.edit(k, title)} title={`Editar ${title}`}>✎ Editar</button>;
+  return <button className="btn sm ghost" onClick={() => ctx.edit(k, title)} title={`Editar ${title}`}>Editar</button>;
 }
 function SectionEditor({ k, title, rows, custom, onClose, onSaved }) {
   const toast = useToast();
@@ -191,7 +191,7 @@ function Ficha({ p, plans, onEdit }) {
           <div className="sp-kicker">Gika Treinadora — Programa {String(p.number || '').padStart(2, '0')} · ficha oficial</div>
           <h2 style={{ margin: '2px 0 0' }}>{p.name}</h2>
         </div>
-        <button className="btn" onClick={onEdit}>✎ Editar ficha</button>
+        <button className="btn" onClick={onEdit}>Editar ficha</button>
       </div>
       {(p.is_not || p.is_text) && (
         <div className="sp-isnot">
@@ -217,7 +217,7 @@ function Ficha({ p, plans, onEdit }) {
         {block('Resultado esperado', p.expected, false)}
         {block('Renovação / próxima etapa', p.next_step, false)}
       </div>
-      {p.care && <div className="sp-care">⚠️ {p.care}</div>}
+      {p.care && <div className="sp-care">{p.care}</div>}
       <div className="small muted" style={{ marginTop: 10 }}>
         Planos ligados a este programa: {plans.length ? plans.map((pl) => pl.name).join(', ') : 'nenhum ainda (edite um plano na aba Planos e valores e escolha o programa de serviço).'}
       </div>
@@ -285,7 +285,7 @@ function Commercial() {
         <div className="sp-script">
           {SCRIPT.map(([t, m], i) => (
             <div key={`${t}${i}`} className="sp-msg">
-              <div className="sp-msg-h"><span>Etapa {i + 1} — {t}</span><button className="pf-ic" title="Copiar" onClick={() => { navigator.clipboard?.writeText(m); toast('Copiado'); }}>📋</button></div>
+              <div className="sp-msg-h"><span>Etapa {i + 1} — {t}</span><button className="pf-ic" title="Copiar" onClick={() => { navigator.clipboard?.writeText(m); toast('Copiado'); }}><Ic n="copy" /></button></div>
               <div className="sp-bubble">{m}</div>
             </div>
           ))}
@@ -332,8 +332,8 @@ function Steps() {
                       <div key={s.id} className={`sp-check ${s.done ? 'done' : ''}`}>
                         <button className={`pf-cb ${s.done ? 'on' : ''}`} onClick={() => toggle(s)} aria-label={s.done ? 'Desfazer' : 'Marcar como feito'}>{s.done ? '✓' : ''}</button>
                         <span className="grow">{s.text}</span>
-                        <button className="pf-ic sp-del" title="Editar" onClick={() => ren(s)}>✎</button>
-                        <button className="pf-ic sp-del" title="Apagar" onClick={() => del(s)}>🗑</button>
+                        <button className="pf-ic sp-del" title="Editar" onClick={() => ren(s)}>Editar</button>
+                        <button className="pf-ic sp-del" title="Apagar" onClick={() => del(s)}>Excluir</button>
                       </div>
                     ))}
                     {adding === k ? (

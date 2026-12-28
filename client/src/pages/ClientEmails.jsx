@@ -49,8 +49,8 @@ export default function ClientEmails({ biz }) {
               </div>
               {hasAud && (
                 <div className="seg" style={{ marginTop: 10 }}>
-                  <button className={aud === 'treinador' ? 'on' : ''} onClick={() => setAud('treinador')}>🏋️ Fluxo do treinador</button>
-                  <button className={aud === 'aluno' ? 'on' : ''} onClick={() => setAud('aluno')}>📱 Fluxo do aluno</button>
+                  <button className={aud === 'treinador' ? 'on' : ''} onClick={() => setAud('treinador')}>Fluxo do treinador</button>
+                  <button className={aud === 'aluno' ? 'on' : ''} onClick={() => setAud('aluno')}>Fluxo do aluno</button>
                 </div>
               )}
               {list.length ? (
@@ -83,8 +83,8 @@ export default function ClientEmails({ biz }) {
                 <div className="spread">
                   <h3 style={{ margin: 0 }}>{e.step}. {e.phase}</h3>
                   <div className="row" style={{ gap: 6 }}>
-                    <button className="btn sm" onClick={() => copy(e)}>📋 Copiar</button>
-                    {mayEdit && <button className="btn sm" onClick={() => setEdit(e)}>✎ Editar</button>}
+                    <button className="btn sm" onClick={() => copy(e)}>Copiar</button>
+                    {mayEdit && <button className="btn sm" onClick={() => setEdit(e)}>Editar</button>}
                   </div>
                 </div>
                 <div className="small muted" style={{ margin: '4px 0 10px' }}>{e.trigger_when}{e.goal ? ` · ${e.goal}` : ''}</div>

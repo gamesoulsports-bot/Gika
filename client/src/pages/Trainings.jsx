@@ -531,11 +531,11 @@ export function CheckinSender() {
 
 // Pastinhas da lista de programas: separa por situação (em montagem, entregues/ativos, vencidos, encerrados).
 const FOLDERS = [ // mesmos nomes do campo Status
-  ['ativos', '📁 Entregues / ativos', 'entregue'],
-  ['montagem', '📂 Em montagem', 'rascunho,revisao'],
-  ['vencidos', '⏰ Vencidos', 'vencido'],
-  ['encerrados', '🗄 Encerrados', 'encerrado'],
-  ['todos', '🗂 Todos', ''],
+  ['ativos', 'Entregues / ativos', 'entregue'],
+  ['montagem', 'Em montagem', 'rascunho,revisao'],
+  ['vencidos', 'Vencidos', 'vencido'],
+  ['encerrados', 'Encerrados', 'encerrado'],
+  ['todos', 'Todos', ''],
 ];
 function PlanFolders({ base = {}, onOpen, createLabel, emptyText }) {
   const [folder, setFolder] = useState(() => localStorage.getItem('plan_folder') || 'ativos');

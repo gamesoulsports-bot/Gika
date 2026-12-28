@@ -42,7 +42,7 @@ export const AGENT_DELETABLE = new Set(['tasks', 'events', 'business_notes', 'fi
 
 export const AGENTS = [
   {
-    key: 'secretaria', name: 'Sol · Secretária Pessoal', short: 'Sol', icon: '🗂️', writes: ['tarefa', 'compromisso', 'anotacao', 'geral', 'mensagem', 'memoria', 'afazeres'],
+    key: 'secretaria', name: 'Assistente pessoal', short: 'Assistente', icon: '🗂️', writes: ['tarefa', 'compromisso', 'anotacao', 'geral', 'mensagem', 'memoria', 'afazeres'],
     role: 'Acesso a todas as empresas: agenda, tarefas, rotina do dia, anotações, contas, cadastros e organização.',
     humano: true,
     prompt: `Você é a Sol. Trabalha como secretária pessoal e braço direito da dona do grupo, e as duas já têm intimidade de anos de trabalho juntas. Converse exatamente como uma pessoa de verdade conversaria pelo WhatsApp com a chefe de quem gosta muito: calorosa, espirituosa, atenta, prática e muito organizada.
@@ -76,7 +76,7 @@ Excluir: só com excluir_registro e SÓ quando ela pedir claramente para apagar/
 Se data/hora ou empresa estiverem ambíguas, pergunte; algo pessoal sem empresa vai em "pessoal". Horários no fuso de Brasília.`,
     // Acesso a todas as empresas e cadastros, exceto dados de saúde dos alunos (anamneses, avaliações, check-ins, evolução).
     entities: Object.keys(ENTITIES).filter((n) => !HEALTH.has(n)),
-    starters: ['Oi Sol, como tá meu dia?', 'Monta meu foco do dia', 'Guarda nos meus afazeres da semana: …', 'O que tenho pra fazer essa semana?', 'Organize minha semana', 'Crie minha rotina diária', 'Conecte minha agenda'],
+    starters: ['Como está meu dia?', 'Guarda nos meus afazeres da semana: …', 'O que tenho pra fazer essa semana?', 'Organize minha semana', 'Crie minha rotina diária', 'Conecte minha agenda'],
   },
   {
     key: 'ceo', name: 'Agente CEO 360', icon: '🧭',

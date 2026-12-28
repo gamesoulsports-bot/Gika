@@ -97,12 +97,12 @@ function TaskRow({ t, onPatch, onDelete }) {
     <div className={`o3-task ${done ? 'done' : ''}`} style={{ borderLeftColor: TS[t.status]?.color }}>
       <div className="o3-task-top">
         <strong>{t.title}</strong>
-        <button className="o3-icon" onClick={() => onDelete(t)} title="Excluir tarefa" aria-label="Excluir tarefa">🗑</button>
+        <button className="o3-icon" onClick={() => onDelete(t)} title="Excluir tarefa" aria-label="Excluir tarefa">Excluir</button>
       </div>
       <div className="o3-task-meta">
-        {t.project && <span className="o3-chip">📁 {t.project}</span>}
+        {t.project && <span className="o3-chip">{t.project}</span>}
         <span className={`o3-chip prio-${t.priority}`}>{PRIO[t.priority] || 'Média'}</span>
-        {t.due_date && <span className={`o3-chip ${late ? 'late' : ''}`}>📅 {br(t.due_date)}</span>}
+        {t.due_date && <span className={`o3-chip ${late ? 'late' : ''}`}>{br(t.due_date)}</span>}
       </div>
       <div className="o3-task-ctl">
         <select value={t.status} onChange={(e) => onPatch(t, { status: e.target.value })} aria-label="Situação">
@@ -114,8 +114,8 @@ function TaskRow({ t, onPatch, onDelete }) {
       </div>
       {!done && (
         <div className="o3-task-actions">
-          {t.status === 'a_fazer' || t.status === 'aguardando' ? <button className="o3-btn sm" onClick={() => onPatch(t, { status: 'em_andamento' })}>▶ Começar</button> : <button className="o3-btn sm" onClick={() => onPatch(t, { progress: Math.min(100, (Number(t.progress) || 0) + 25) })}>⏩ +25%</button>}
-          <button className="o3-btn sm ok" onClick={() => onPatch(t, { status: 'concluida' })}>✓ Concluir</button>
+          {t.status === 'a_fazer' || t.status === 'aguardando' ? <button className="o3-btn sm" onClick={() => onPatch(t, { status: 'em_andamento' })}>▶ Começar</button> : <button className="o3-btn sm" onClick={() => onPatch(t, { progress: Math.min(100, (Number(t.progress) || 0) + 25) })}>+25%</button>}
+          <button className="o3-btn sm ok" onClick={() => onPatch(t, { status: 'concluida' })}>Concluir</button>
         </div>
       )}
     </div>
@@ -145,7 +145,7 @@ function AgentPanel({ c, info, tasks, queue, projects, onClose, onPatch, onDelet
           <span className="o3-status" style={{ background: st.color }}>{st.icon} {st.label}</span>
           <span className="muted small">{info.task || 'Sem tarefa em andamento'}</span>
         </div>
-        <div className="o3-spec">⭐ <strong>Especialidade:</strong> {c.specialty}</div>
+        <div className="o3-spec"><strong>Especialidade:</strong> {c.specialty}</div>
         <XpBar xp={info.xp} />
         <div className="o3-mini-stats">
           <div><b>{open.length}</b><span>em aberto</span></div>
@@ -153,9 +153,9 @@ function AgentPanel({ c, info, tasks, queue, projects, onClose, onPatch, onDelet
           <div><b>{queue.length}</b><span>pendências</span></div>
         </div>
         <div className="o3-tabs">
-          <button className={tab === 'tarefas' ? 'on' : ''} onClick={() => setTab('tarefas')}>🗂 Tarefas ({open.length})</button>
+          <button className={tab === 'tarefas' ? 'on' : ''} onClick={() => setTab('tarefas')}>Tarefas ({open.length})</button>
           <button className={tab === 'nova' ? 'on' : ''} onClick={() => setTab('nova')}>＋ Atribuir</button>
-          <button className={tab === 'sistema' ? 'on' : ''} onClick={() => setTab('sistema')}>🔔 Sistema ({queue.length})</button>
+          <button className={tab === 'sistema' ? 'on' : ''} onClick={() => setTab('sistema')}>Sistema ({queue.length})</button>
         </div>
         {tab === 'tarefas' && (
           <div className="o3-list">
@@ -169,7 +169,7 @@ function AgentPanel({ c, info, tasks, queue, projects, onClose, onPatch, onDelet
         {tab === 'sistema' && (
           <div className="o3-list">
             {!c.queue && <div className="o3-empty">{c.name} não tem uma fila automática do sistema. As tarefas dela(e) vêm do que você atribui.</div>}
-            {c.queue && !queue.length && <div className="o3-empty">☕ Tudo em dia no setor.</div>}
+            {c.queue && !queue.length && <div className="o3-empty">Tudo em dia no setor.</div>}
             {queue.map((it, i) => (
               <Link key={i} to={it.link} className={`o3-q ${it.urgent ? 'urgent' : ''}`}>
                 <span>{it.urgent ? '🔴' : '🟡'}</span><span><b>{it.text}</b>{it.detail && <small>{it.detail}</small>}</span>
@@ -178,7 +178,7 @@ function AgentPanel({ c, info, tasks, queue, projects, onClose, onPatch, onDelet
           </div>
         )}
         <div className="o3-panel-actions">
-          <button className="o3-btn primary" onClick={() => (onChat ? onChat(c.ai) : nav(`/agentes?sala=${c.ai}`))}>💬 Conversar com a IA</button>
+          <button className="o3-btn primary" onClick={() => (onChat ? onChat(c.ai) : nav(`/agentes?sala=${c.ai}`))}>Conversar com a IA</button>
           <button className="o3-btn" onClick={() => nav(c.link)}>Abrir setor →</button>
         </div>
       </div>
@@ -229,7 +229,7 @@ function BoardPanel({ tasks, projects, onClose, onPatch, onCreate, onPickAgent }
                 return (
                   <div key={t.id} className="o3-card" style={{ borderTopColor: col.color }}>
                     <div className="o3-card-t">{t.title}</div>
-                    {t.project && <div className="o3-card-p">📁 {t.project}</div>}
+                    {t.project && <div className="o3-card-p">{t.project}</div>}
                     <div className="o3-card-bar"><i style={{ width: `${t.status === 'concluida' ? 100 : Number(t.progress) || 0}%`, background: col.color }} /></div>
                     <div className="o3-card-foot">
                       {c ? <button className="o3-who" onClick={() => onPickAgent(c.key)} title={`Abrir ${c.name}`}><Face c={c} size={24} />{c.name}</button> : <span className="muted small">{t.agent}</span>}
@@ -304,7 +304,7 @@ export default function Office3D({ embedded = false, roomPanel = null, onChat, o
         w = new OfficeWorld(mount.current, {
           onSelect: (k) => { setSel(k); setBoard(false); closeRoom.current?.(); },
           onBoard: () => { setBoard(true); setSel(null); closeRoom.current?.(); },
-          onMeetingRoom: () => pushFeed('🤝 Sala de reunião: clique em "Reunião agora" para chamar a equipe.'),
+          onMeetingRoom: () => pushFeed('Sala de reunião: clique em "Reunião agora" para chamar a equipe.'),
           onEvent: (t) => pushFeed(t),
           onTick: (m) => {
             const mm = Math.floor(m) % 1440;
@@ -378,9 +378,9 @@ export default function Office3D({ embedded = false, roomPanel = null, onChat, o
       const c = CH[t.agent];
       if (next.status === 'concluida' && t.status !== 'concluida') {
         world.current?.celebrate(t.agent, `+${XP_TASK} XP`);
-        pushFeed(`✅ ${c?.name || t.agent} concluiu "${t.title}" (+${XP_TASK} XP)`);
+        pushFeed(`${c?.name || t.agent} concluiu "${t.title}" (+${XP_TASK} XP)`);
         const after = levelOf(xpOf(all.filter((x) => x.agent === t.agent)));
-        if (after > before) setTimeout(() => pushFeed(`🎉 ${c?.name} subiu para o nível ${after}!`), 900);
+        if (after > before) setTimeout(() => pushFeed(`${c?.name} subiu para o nível ${after}!`), 900);
       } else if (next.status && next.status !== t.status) {
         pushFeed(`${TS[next.status]?.label === 'Trabalhando' ? '💻' : '🔁'} ${c?.name}: "${t.title}" → ${TS[next.status]?.label}`);
       }
@@ -393,7 +393,7 @@ export default function Office3D({ embedded = false, roomPanel = null, onChat, o
       const saved = await data.create('agent_tasks', f);
       setTasks((ts) => [saved, ...(ts || [])]);
       const c = CH[f.agent];
-      pushFeed(`📌 Nova tarefa para ${c?.name}: "${f.title}"`);
+      pushFeed(`Nova tarefa para ${c?.name}: "${f.title}"`);
       toast(`Tarefa atribuída a ${c?.name}.`);
       return true;
     } catch (e) {
@@ -425,22 +425,22 @@ export default function Office3D({ embedded = false, roomPanel = null, onChat, o
       <div className="o3-hud">
         {!embedded && <div className="o3-brand">
           <span className="o3-logo">🏢</span>
-          <div><b>Escritório Virtual de IA</b><span>🕒 {clock || '--:--'} · {CHARS.length} agentes · {SECTORS.length} setores</span></div>
+          <div><b>Escritório Virtual de IA</b><span>{clock || '--:--'} · {CHARS.length} agentes · {SECTORS.length} setores</span></div>
         </div>}
-        {embedded && <span className="o3-pill o3-clock">🕒 {clock || '--:--'}</span>}
+        {embedded && <span className="o3-pill o3-clock">{clock || '--:--'}</span>}
         <div className="o3-team">
           {counts.map((s) => <span key={s.key} className="o3-pill" title={s.label}><i style={{ background: s.color }} />{s.icon} {s.n}</span>)}
-          <span className="o3-pill">🗂 {openTasks} abertas</span>
-          <span className="o3-pill">✅ {doneTasks}</span>
+          <span className="o3-pill">{openTasks} abertas</span>
+          <span className="o3-pill">{doneTasks}</span>
           <div className="o3-teamxp"><span>Equipe</span><XpBar xp={teamXp} small /></div>
         </div>
         <div className="o3-ctrl">
           <div className="o3-speed" role="group" aria-label="Velocidade">
             {[[0, '⏸'], [1, '▶'], [2, '▶▶'], [3, '▶▶▶']].map(([v, l]) => <button key={v} className={speed === v ? 'on' : ''} onClick={() => setSpeed(v)} title={v ? `Velocidade ${v}x` : 'Pausar'}>{l}</button>)}
           </div>
-          {aiButton && <button className={`o3-btn ${aiButton.on ? '' : 'o3-ai-off'}`} onClick={aiButton.onClick} title={aiButton.on ? 'Configurar a IA' : 'Ligar a IA dos agentes'}>{aiButton.on ? '⚙ IA ligada' : '⚡ Ligar a IA'}</button>}
-          <button className="o3-btn" onClick={() => { setBoard(true); setSel(null); onCloseRoom?.(); }}>📋 Quadro</button>
-          <button className="o3-btn" onClick={() => world.current?.startMeeting()}>🤝 Reunião agora</button>
+          {aiButton && <button className={`o3-btn ${aiButton.on ? '' : 'o3-ai-off'}`} onClick={aiButton.onClick} title={aiButton.on ? 'Configurar a IA' : 'Ligar a IA dos agentes'}>{aiButton.on ? 'IA ligada' : 'Ligar a IA'}</button>}
+          <button className="o3-btn" onClick={() => { setBoard(true); setSel(null); onCloseRoom?.(); }}>Quadro</button>
+          <button className="o3-btn" onClick={() => world.current?.startMeeting()}>Reunião agora</button>
           <div className="o3-speed" role="group" aria-label="Zoom">
             <button onClick={() => world.current?.zoomBy(1 / 1.25)} title="Afastar">−</button>
             <button onClick={() => world.current?.zoomBy(1.25)} title="Aproximar">＋</button>
@@ -470,7 +470,7 @@ export default function Office3D({ embedded = false, roomPanel = null, onChat, o
         ))}
       </div>
 
-      {!sel && !board && !roomPanel && ready && <div className="o3-hint">🖱️ Arraste para girar · botão direito move · ＋/− ou Ctrl + rodinha aproximam · 🎯 volta reto</div>}
+      {!sel && !board && !roomPanel && ready && <div className="o3-hint">Arraste para girar · botão direito move · ＋/− ou Ctrl + rodinha aproximam · volta reto</div>}
 
       {roomPanel && <div className="o3-room">{roomPanel}</div>}
       {!roomPanel && c && tasks && (

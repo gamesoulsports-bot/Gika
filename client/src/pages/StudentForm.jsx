@@ -43,12 +43,12 @@ export default function StudentForm() {
           <div className="stack" style={{ gap: 8, textAlign: 'center' }}>
             {info?.kind === 'checkin' ? (
               <>
-                <h1>Check-in enviado! 💪</h1>
+                <h1>Check-in enviado!</h1>
                 <p>Obrigada{info?.first_name ? `, ${info.first_name}` : ''}! Vou analisar e te retorno com os ajustes do treino. Guarde este link: é o mesmo para os próximos check-ins.</p>
               </>
             ) : (
               <>
-                <h1>Ficha enviada! 🎉</h1>
+                <h1>Ficha enviada!</h1>
                 <p>Obrigada{info?.first_name ? `, ${info.first_name}` : ''}! Suas respostas já chegaram. Agora é só enviar as fotos pelo WhatsApp, e você recebe o seu protocolo de treino em até 7 dias.</p>
               </>
             )}

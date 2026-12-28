@@ -303,9 +303,9 @@ export function companyTourSteps(business, label, canOpen) {
   for (const [path, title, text, action] of pages) {
     const m = menuFor(path);
     if (m) steps.push({ menu: m.group, target: [`.sidebar a[href="${m.href}"]`, '.burger'], title: `Menu › ${m.label}`, text: `Para abrir "${m.label}", clique aqui no menu lateral.` });
-    steps.push({ path, target: action ? [`text:${action}`, '.content h1'] : '.content h1', title, text: action ? `${text}\n\n👉 Para cadastrar, clique em "${action}".` : text });
+    steps.push({ path, target: action ? [`text:${action}`, '.content h1'] : '.content h1', title, text: action ? `${text}\n\nPara cadastrar, clique em "${action}".` : text });
   }
-  steps.push({ path: `/onboarding?empresa=${business}`, target: ['.onb-tasks', '.content h1'], title: 'Pronto! Agora é com você', text: 'Aqui no Onboarding ficam as suas tarefas, em etapas. Em cada tarefa, clique em "👉 Mostrar na tela" que a setinha te leva até a página e mostra o passo a passo.' });
+  steps.push({ path: `/onboarding?empresa=${business}`, target: ['.onb-tasks', '.content h1'], title: 'Pronto! Agora é com você', text: 'Aqui no Onboarding ficam as suas tarefas, em etapas. Em cada tarefa, clique em "Mostrar na tela" que a setinha te leva até a página e mostra o passo a passo.' });
   return steps;
 }
 

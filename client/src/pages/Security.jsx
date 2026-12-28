@@ -17,20 +17,20 @@ const device = (ua = '') => {
   const br = /Edg\//.test(ua) ? 'Edge' : /Chrome\//.test(ua) ? 'Chrome' : /Firefox\//.test(ua) ? 'Firefox' : /Safari\//.test(ua) ? 'Safari' : '';
   return `${br ? br + ' · ' : ''}${os}`;
 };
-const levelName = (u) => (u.is_owner ? '👑 Proprietária' : u.role === 'admin' ? 'Administrador' : ACCESS_LEVELS.find((l) => l[0] === u.access_level)?.[1] || 'Personalizado');
+const levelName = (u) => (u.is_owner ? 'Proprietária' : u.role === 'admin' ? 'Administrador' : ACCESS_LEVELS.find((l) => l[0] === u.access_level)?.[1] || 'Personalizado');
 const ACTION = { create: 'Inclusão', update: 'Alteração', delete: 'Exclusão', export: 'Exportação', view: 'Consulta (dado sensível)', restore: 'Restauração', test: 'Teste', anonymize: 'Anonimização', login: 'Acesso' };
 const SEV_TONE = { alto: 'danger', aviso: 'warn', info: 'brand' };
 
 const TABS = [
-  ['geral', '🛡️ Visão geral'],
-  ['acessos', '👥 Usuários e acessos'],
-  ['sessoes', '🟢 Conectados agora'],
-  ['eventos', '🔑 Acessos e tentativas'],
-  ['auditoria', '📜 Auditoria'],
-  ['backups', '💾 Backups'],
-  ['lgpd', '⚖️ LGPD'],
-  ['incidentes', '🚨 Incidentes'],
-  ['config', '⚙️ Política e configurações'],
+  ['geral', 'Visão geral'],
+  ['acessos', 'Usuários e acessos'],
+  ['sessoes', 'Conectados agora'],
+  ['eventos', 'Acessos e tentativas'],
+  ['auditoria', 'Auditoria'],
+  ['backups', 'Backups'],
+  ['lgpd', 'LGPD'],
+  ['incidentes', 'Incidentes'],
+  ['config', 'Política e configurações'],
 ];
 
 export default function Security() {
@@ -95,7 +95,7 @@ function Overview({ go }) {
               </div>
               <div className="card">
                 <h2>Alertas de atividade suspeita</h2>
-                {!o.alerts.length && <div className="empty">Nenhuma atividade suspeita nos últimos 7 dias. 👍</div>}
+                {!o.alerts.length && <div className="empty">Nenhuma atividade suspeita nos últimos 7 dias.</div>}
                 <ul className="sec-alerts">
                   {o.alerts.map((a, i) => (
                     <li key={i} className={a.level}>
@@ -299,8 +299,8 @@ function Audit() {
           <button className="btn primary" onClick={verify}>Verificar integridade</button>
         </div>
         {chain && (chain.ok
-          ? <div className="alert ok" style={{ marginTop: 10 }}>✓ Histórico íntegro: {num(chain.checked)} registros conferidos, nenhum alterado.</div>
-          : <div className="alert danger" style={{ marginTop: 10 }}>⚠ O registro #{chain.broken_id} foi alterado fora do sistema. Abra um incidente de segurança.</div>)}
+          ? <div className="alert ok" style={{ marginTop: 10 }}>Histórico íntegro: {num(chain.checked)} registros conferidos, nenhum alterado.</div>
+          : <div className="alert danger" style={{ marginTop: 10 }}>O registro #{chain.broken_id} foi alterado fora do sistema. Abra um incidente de segurança.</div>)}
       </div>
       <div className="card flush">
         <div className="spread" style={{ padding: '14px 16px', borderBottom: '1px solid var(--border)' }}>
@@ -371,7 +371,7 @@ function Backups() {
                       <td className="small nowrap">{local(b.created_at)}<div className="muted">{b.by_user || 'automático'}</div></td>
                       <td className="small">{b.label}</td>
                       <td className="small">{b.size ? `${(b.size / 1048576).toFixed(1)} MB` : '—'}</td>
-                      <td className="small">{!b.tested_at ? <span className="badge warn">Não testado</span> : b.test_ok ? <span className="badge ok">✓ OK</span> : <span className="badge danger">Falhou</span>}{b.test_detail && <div className="muted">{b.test_detail}</div>}</td>
+                      <td className="small">{!b.tested_at ? <span className="badge warn">Não testado</span> : b.test_ok ? <span className="badge ok">OK</span> : <span className="badge danger">Falhou</span>}{b.test_detail && <div className="muted">{b.test_detail}</div>}</td>
                       <td className="nowrap">
                         {b.exists ? (
                           <div className="row" style={{ gap: 4, justifyContent: 'flex-end' }}>
@@ -393,7 +393,7 @@ function Backups() {
         <ol className="sec-plan">
           <li><strong>Falha ou erro de alguém:</strong> em Configurações → Backup, escolha o backup de antes do problema e restaure. O sistema guarda uma cópia do estado atual antes de restaurar.</li>
           <li><strong>Servidor perdido ou invadido:</strong> crie um novo site Node.js na Hostinger, publique o sistema, faça o primeiro acesso e restaure o arquivo <code>.gikabk</code> que você baixou (com a senha dele).</li>
-          <li><strong>Suspeita de invasão:</strong> bloqueie as contas suspeitas, encerre todas as sessões, troque as senhas do Cofre e da Hostinger e registre o incidente na aba 🚨 Incidentes.</li>
+          <li><strong>Suspeita de invasão:</strong> bloqueie as contas suspeitas, encerre todas as sessões, troque as senhas do Cofre e da Hostinger e registre o incidente na aba Incidentes.</li>
           <li><strong>Rotina:</strong> uma vez por mês, baixe um backup criptografado e guarde fora do servidor (pendrive, Google Drive). Confira aqui se o teste de restauração está ✓.</li>
         </ol>
       </div>

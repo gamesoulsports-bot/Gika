@@ -93,7 +93,20 @@ export const plain = (v) => (typeof v === 'string' ? v.replace(EMOJI_START, '') 
 export const Icon = ({ d, size = 18 }) => (
   <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{[].concat(d).map((x) => <path key={x} d={x} />)}</svg>
 );
+export const Ic = ({ n, size = 16 }) => <Icon d={ICONS[n]} size={size} />;
 export const ICONS = {
+  mic: ['M12 2a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3z', 'M19 10v1a7 7 0 0 1-14 0v-1', 'M12 18v4'],
+  phone: ['M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1 1 .4 1.9.7 2.8a2 2 0 0 1-.5 2.1L8 9.9a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.8.7a2 2 0 0 1 1.7 2z'],
+  volume: ['M11 5 6 9H2v6h4l5 4V5z', 'M15.5 8.5a5 5 0 0 1 0 7', 'M19 5a10 10 0 0 1 0 14'],
+  stop: ['M6 6h12v12H6z'],
+  link: ['M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7', 'M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7'],
+  eye: ['M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z', 'M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z'],
+  copy: ['M9 9h11v11H9z', 'M5 15H4V4h11v1'],
+  note: ['M4 4h16v12l-4 4H4z', 'M16 20v-4h4', 'M8 9h8', 'M8 13h5'],
+  clock: ['M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20z', 'M12 6v6l4 2'],
+  send: ['M22 2 11 13', 'M22 2l-7 20-4-9-9-4 20-7z'],
+  list: ['M8 6h13', 'M8 12h13', 'M8 18h13', 'M3 6h.01', 'M3 12h.01', 'M3 18h.01'],
+  mail: ['M4 4h16v16H4z', 'M22 6l-10 7L2 6'],
   building: ['M4 21V5a1 1 0 0 1 1-1h9a1 1 0 0 1 1 1v16', 'M15 9h4a1 1 0 0 1 1 1v11', 'M3 21h18', 'M8 8h3', 'M8 12h3', 'M8 16h3'],
   gear: ['M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z', 'M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z'],
   bell: ['M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9', 'M13.7 21a2 2 0 0 1-3.4 0'],
@@ -335,7 +348,7 @@ export function EntityForm({ entity, initial, fixed = {}, hide = [], onSaved, on
       footer={
         <>
           {isEdit && mayDelete && <button className="btn ghost danger" style={{ marginRight: 'auto' }} onClick={remove} disabled={saving} type="button">Excluir</button>}
-          {!maySave && <span className="muted small" style={{ marginRight: 'auto' }}>🔒 Você tem acesso só para consulta.</span>}
+          {!maySave && <span className="muted small" style={{ marginRight: 'auto' }}>Você tem acesso só para consulta.</span>}
           <button className="btn" onClick={onClose} type="button">{maySave ? 'Cancelar' : 'Fechar'}</button>
           {maySave && <button className="btn primary" onClick={submit} disabled={saving}>{saving ? 'Salvando…' : 'Salvar'}</button>}
         </>
@@ -477,10 +490,10 @@ export const TrashIcon = ({ size = 15 }) => (
 );
 
 /**
- * Botão ✎ para editar um registro de onde ele aparece (painéis, resumos, listas).
+ * Botão para editar um registro de onde ele aparece (painéis, resumos, listas).
  * Busca o registro completo e abre o formulário do próprio cadastro. Só aparece para quem pode editar.
  */
-export function EditButton({ entity, id, onSaved, label = '✎', title = 'Editar' }) {
+export function EditButton({ entity, id, onSaved, label = 'Editar', title = 'Editar' }) {
   const { user } = useAuth();
   const toast = useToast();
   const [row, setRow] = useState(null);

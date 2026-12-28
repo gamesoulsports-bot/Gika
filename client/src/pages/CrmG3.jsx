@@ -72,7 +72,7 @@ function Summary({ b, cfg, onChange }) {
         <a className="btn" href={open('/g3-tarefas')} target="_blank" rel="noreferrer">Tarefas</a>
         <span className="grow" />
         <button className="btn ghost sm" onClick={() => setRk((x) => x + 1)}>↻ Atualizar</button>
-        {cfg.canEdit && <button className="btn ghost sm" onClick={() => setEditing(true)}>⚙ Conexão</button>}
+        {cfg.canEdit && <button className="btn ghost sm" onClick={() => setEditing(true)}>Conexão</button>}
         {cfg.canEdit && <button className="btn ghost sm" onClick={disconnect}>Desconectar</button>}
       </div>
       <Loading state={st}>

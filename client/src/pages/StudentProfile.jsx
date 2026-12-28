@@ -175,12 +175,12 @@ function Assessments({ s, person }) {
   return (
     <div className="stack">
       <EntityTable entity="assessments" params={{ student_id: s.id, person }} reloadKey={rk} createLabel="Nova avaliação"
-        toolbar={<button className="btn" onClick={() => setAttach(true)} title="Anexar a avaliação pronta, sem digitar os resultados">📎 Anexar avaliação</button>}
+        toolbar={<button className="btn" onClick={() => setAttach(true)} title="Anexar a avaliação pronta, sem digitar os resultados">Anexar avaliação</button>}
         rowActions={(r) => (
           <>
             {r.file_link && (/\/api\/documents\/\d+\/file/.test(r.file_link)
-              ? <button className="btn sm ghost" title="Abrir o arquivo da avaliação" onClick={(e) => { e.stopPropagation(); openDoc(r.file_link); }}>📎 Arquivo</button>
-              : <a className="btn sm ghost" href={r.file_link} target="_blank" rel="noreferrer" title="Abrir o arquivo da avaliação" onClick={(e) => e.stopPropagation()}>📎 Arquivo</a>)}
+              ? <button className="btn sm ghost" title="Abrir o arquivo da avaliação" onClick={(e) => { e.stopPropagation(); openDoc(r.file_link); }}>Arquivo</button>
+              : <a className="btn sm ghost" href={r.file_link} target="_blank" rel="noreferrer" title="Abrir o arquivo da avaliação" onClick={(e) => e.stopPropagation()}>Arquivo</a>)}
             <a className="btn sm ghost" href={`/api/reports/assessment/${r.id}`} target="_blank" rel="noreferrer">PDF</a>
           </>
         )} />
@@ -247,8 +247,8 @@ function AttachAssessment({ s, person, onClose, onSaved }) {
           </label>
         </div>
         <div className="seg">
-          <button className={mode === 'arquivo' ? 'on' : ''} onClick={() => setMode('arquivo')}>📄 PDF ou Word</button>
-          <button className={mode === 'drive' ? 'on' : ''} onClick={() => setMode('drive')}>🔗 Link do Drive</button>
+          <button className={mode === 'arquivo' ? 'on' : ''} onClick={() => setMode('arquivo')}>PDF ou Word</button>
+          <button className={mode === 'drive' ? 'on' : ''} onClick={() => setMode('drive')}>Link do Drive</button>
         </div>
         {mode === 'arquivo'
           ? <input type="file" accept=".pdf,.doc,.docx,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document" onChange={(e) => setFile(e.target.files?.[0] || null)} />
@@ -335,7 +335,7 @@ function EvolutionSummary({ s, person }) {
       <div className="ev-items">{d.fisList.map((f, i) => (
         <div key={f.id} className="row" style={{ gap: 6 }}>
           <label><input type="checkbox" checked={!offFis.includes(f.id)} onChange={() => flip(setOffFis)(f.id)} /> Ficha de {br(f.date)}{i === 0 ? ' (1ª)' : ''}</label>
-          {canEd && <button className="linkish small" title="Editar as respostas desta avaliação física" onClick={() => editFicha(f)}>✎ editar</button>}
+          {canEd && <button className="linkish small" title="Editar as respostas desta avaliação física" onClick={() => editFicha(f)}>editar</button>}
           {canDel && <button className="linkish small" style={{ color: 'var(--danger)' }} title="Apagar esta avaliação física" onClick={() => delFicha(f)}>apagar</button>}
         </div>
       ))}</div>

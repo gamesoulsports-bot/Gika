@@ -212,11 +212,11 @@ export function AccessModal({ initial, employee, defaultBusiness = 'grupo', onCl
             <div className="adm-choice">
               <label className={`adm-opt ${f.mode === 'convite' ? 'on' : ''}`}>
                 <input type="radio" name="mode" checked={f.mode === 'convite'} onChange={() => setF((s) => ({ ...s, mode: 'convite' }))} />
-                <div><strong>✉️ Convite por e-mail</strong><div className="muted small">A pessoa recebe um link e cria a própria senha. Você nunca vê a senha dela. O link vale 7 dias.</div></div>
+                <div><strong>Convite por e-mail</strong><div className="muted small">A pessoa recebe um link e cria a própria senha. Você nunca vê a senha dela. O link vale 7 dias.</div></div>
               </label>
               <label className={`adm-opt ${f.mode === 'senha' ? 'on' : ''}`}>
                 <input type="radio" name="mode" checked={f.mode === 'senha'} onChange={() => setF((s) => ({ ...s, mode: 'senha' }))} />
-                <div><strong>🔑 Definir senha agora</strong><div className="muted small">Você cria a senha inicial e passa para a pessoa. Ela pode trocar em "Minha conta".</div></div>
+                <div><strong>Definir senha agora</strong><div className="muted small">Você cria a senha inicial e passa para a pessoa. Ela pode trocar em "Minha conta".</div></div>
               </label>
             </div>
             {f.mode === 'senha' && (
@@ -236,7 +236,7 @@ export function AccessModal({ initial, employee, defaultBusiness = 'grupo', onCl
           </section>
         )}
 
-        {initial?.is_owner && <div className="alert">👑 <strong>Conta da proprietária.</strong> Acesso total e permanente: nenhum outro administrador consegue alterar, bloquear ou remover esta conta. Para passar a propriedade, use “Tornar proprietária” na linha de outro administrador.</div>}
+        {initial?.is_owner && <div className="alert"><strong>Conta da proprietária.</strong> Acesso total e permanente: nenhum outro administrador consegue alterar, bloquear ou remover esta conta. Para passar a propriedade, use “Tornar proprietária” na linha de outro administrador.</div>}
         {!isAluno && !initial?.is_owner && (isEdit || f.give_access) && (
           <section>
             <h3 className="adm-h">{isEdit ? 'Nível de acesso' : '3. Nível de acesso'}</h3>
@@ -306,15 +306,15 @@ export function InviteResult({ result, name, phone, onClose }) {
     }
   };
   return (
-    <Modal title={isInvite ? '✉️ Convite criado' : '🔑 Link de nova senha'} onClose={onClose} footer={<button className="btn primary" onClick={onClose}>Concluir</button>}>
+    <Modal title={isInvite ? 'Convite criado' : 'Link de nova senha'} onClose={onClose} footer={<button className="btn primary" onClick={onClose}>Concluir</button>}>
       <div className="stack">
         {inv.emailed ? <div className="alert ok">E-mail enviado para a pessoa com o link.</div> : <div className="alert">{inv.email_error || 'O link não foi enviado por e-mail.'} Mande o link abaixo para {name}.</div>}
         <label className="field">Link de acesso (só funciona uma vez)
           <input readOnly value={inv.link} onFocus={(e) => e.target.select()} />
         </label>
         <div className="row">
-          <button className="btn" onClick={copy}>📋 Copiar link</button>
-          <a className="btn" href={wa} target="_blank" rel="noreferrer">💬 Enviar pelo WhatsApp</a>
+          <button className="btn" onClick={copy}>Copiar link</button>
+          <a className="btn" href={wa} target="_blank" rel="noreferrer">Enviar pelo WhatsApp</a>
         </div>
         <div className="muted small">Quem tiver este link consegue criar a senha da conta. Mande só para {name}. Ele vence em {isInvite ? '7 dias' : '24 horas'} e deixa de valer se você gerar outro.</div>
       </div>
@@ -407,7 +407,7 @@ function UsersTab({ state, onEdit }) {
                     const [st, stl, tone] = accessState(u);
                     return (
                       <tr key={u.id}>
-                        <td><strong>{u.name}</strong>{u.id === user.id && <span className="muted small"> (você)</span>}{u.is_owner && <div><span className="badge owner">👑 Proprietária</span></div>}</td>
+                        <td><strong>{u.name}</strong>{u.id === user.id && <span className="muted small"> (você)</span>}{u.is_owner && <div><span className="badge owner">Proprietária</span></div>}</td>
                         <td className="small">{u.email}<br /><span className="muted">{u.phone || ''}</span></td>
                         <td className="small">{u.job_title || '—'}<br /><span className="muted">{u.sector ? optionLabel(SECTORS, u.sector) : ''}</span></td>
                         <td className="small">{u.is_owner ? 'Proprietária · acesso total' : u.role === 'aluno' ? 'Aluno' : levelName(u.access_level)}</td>
@@ -416,8 +416,8 @@ function UsersTab({ state, onEdit }) {
                         <td className="small">{u.last_login_at ? brDateTime(u.last_login_at.replace(' ', 'T')) : '—'}</td>
                         <td className="actions">
                           <div className="adm-actions">
-                            {u.is_owner && u.id !== user.id ? <span className="muted small">🔒 Só a proprietária altera</span> : <button className="btn sm" onClick={() => onEdit(u)}>{u.is_owner ? 'Meu cadastro' : 'Permissões'}</button>}
-                            {user.is_owner && u.role === 'admin' && !u.is_owner && st === 'ativo' && <button className="btn sm ghost" onClick={() => makeOwner(u)} title="Passa a conta principal para esta pessoa">👑 Tornar proprietária</button>}
+                            {u.is_owner && u.id !== user.id ? <span className="muted small">Só a proprietária altera</span> : <button className="btn sm" onClick={() => onEdit(u)}>{u.is_owner ? 'Meu cadastro' : 'Permissões'}</button>}
+                            {user.is_owner && u.role === 'admin' && !u.is_owner && st === 'ativo' && <button className="btn sm ghost" onClick={() => makeOwner(u)} title="Passa a conta principal para esta pessoa">Tornar proprietária</button>}
                             {!u.is_owner && u.id !== user.id && st !== 'bloqueado' && <button className="btn sm" onClick={() => newLink(u)} title={u.invite_pending ? 'Gera um novo convite' : 'A pessoa define uma nova senha'}>{u.invite_pending ? 'Reenviar convite' : 'Link de nova senha'}</button>}
                             {!u.is_owner && u.id !== user.id && (st === 'bloqueado' ? <button className="btn sm" onClick={() => setActive(u, true)}>Reativar</button> : <button className="btn sm" onClick={() => setActive(u, false)}>Bloquear</button>)}
                             {!u.is_owner && u.id !== user.id && <button className="btn sm ghost danger" onClick={() => remove(u)}>Remover</button>}
@@ -543,7 +543,7 @@ export default function Admin() {
       {tab === 'equipes' && <TeamsTab users={list} employees={emps.data || []} />}
       {tab === 'matriz' && <MatrixTab users={list} onEdit={(u) => setModal(u)} />}
       {tab === 'historico' && <HistoryTab />}
-      <div className="muted small">🔒 As permissões valem no servidor: mesmo que alguém tente acessar um endereço direto, o sistema recusa o que não foi liberado. Ao mudar permissões, bloquear ou trocar a senha, a pessoa é desconectada na hora.</div>
+      <div className="muted small">As permissões valem no servidor: mesmo que alguém tente acessar um endereço direto, o sistema recusa o que não foi liberado. Ao mudar permissões, bloquear ou trocar a senha, a pessoa é desconectada na hora.</div>
       {modal && <AccessModal initial={modal.id ? modal : null} onClose={() => setModal(null)} onDone={() => { setModal(null); reload(); }} />}
     </div>
   );

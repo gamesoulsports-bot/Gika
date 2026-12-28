@@ -7,9 +7,9 @@ import ServicePrograms from './ServicePrograms.jsx';
 
 // Os planos separados em grupos: aula presencial, consultoria online e cursos.
 const GROUPS = [
-  ['presencial', '🏋️ Aula presencial', 'Personal no clube, na academia, em dupla e aulas avulsas.', ['presencial', 'performance', 'reabilitacao']],
-  ['online', '💻 Consultoria online', 'Planos de acompanhamento a distância.', ['online']],
-  ['curso', '🎓 Cursos', 'Cursos e formações (não contam como aluno de acompanhamento).', ['curso']],
+  ['presencial', 'Aula presencial', 'Personal no clube, na academia, em dupla e aulas avulsas.', ['presencial', 'performance', 'reabilitacao']],
+  ['online', 'Consultoria online', 'Planos de acompanhamento a distância.', ['online']],
+  ['curso', 'Cursos', 'Cursos e formações (não contam como aluno de acompanhamento).', ['curso']],
 ];
 const groupOf = (cat) => GROUPS.find((g) => g[3].includes(cat))?.[0] || 'presencial';
 

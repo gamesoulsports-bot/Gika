@@ -76,10 +76,10 @@ export default function ParaFechar() {
           <div className="stack" style={{ gap: 18, marginBottom: 18 }}>
             <div className="card pf-card">
               <div className="spread">
-                <div><h3 style={{ margin: 0 }}>✅ Tarefas da semana</h3><div className="small muted">Anote o que precisa fazer e acompanhe o que já foi feito. {total ? `${feitas} de ${total} feitas.` : ''}</div></div>
+                <div><h3 style={{ margin: 0 }}>Tarefas da semana</h3><div className="small muted">{total ? `${feitas} de ${total} concluídas` : 'Nenhuma tarefa'}</div></div>
                 <div className="row">
-                  <button className="btn" onClick={askSol} title="Peça para a Sol anotar, organizar a semana ou montar seu foco do dia">👩‍💼 Falar com a Sol</button>
-                  <button className="btn primary" onClick={() => setAdding((v) => !v)}>+ Anotar</button>
+                  <button className="btn" onClick={askSol} title="Abrir a assistente">Assistente</button>
+                  <button className="btn primary" onClick={() => setAdding((v) => !v)}>+ Nova tarefa</button>
                 </div>
               </div>
               {adding && (
@@ -113,9 +113,9 @@ export default function ParaFechar() {
                   </div>
                   <Tag value={it.business} />
                   {it.link && <Link className="btn sm" to={it.link}>{it.action || 'Abrir'}</Link>}
-                  {it.source === 'sol' && <button className={`btn sm ghost ${it.note ? 'pf-has-note' : ''}`} onClick={() => setNoteEd(noteEd?.id === it.todo_id ? null : { id: it.todo_id, text: it.note || '' })} title={it.note ? 'Ver / editar a nota' : 'Adicionar uma nota'} aria-label="Nota">📝</button>}
-                  {it.source === 'sol' && <button className="btn sm ghost" onClick={() => setEditing({ kind: 'todo', id: it.todo_id, text: it.text })} title="Editar" aria-label="Editar">✎</button>}
-                  <button className="btn sm ghost danger" onClick={() => (it.source === 'sol' ? delTodo(it) : hideAuto(it))} title={it.source === 'sol' ? 'Apagar' : 'Tirar da lista'} aria-label="Apagar">🗑</button>
+                  {it.source === 'sol' && <button className={`btn sm ghost ${it.note ? 'pf-has-note' : ''}`} onClick={() => setNoteEd(noteEd?.id === it.todo_id ? null : { id: it.todo_id, text: it.note || '' })} title={it.note ? 'Ver / editar a nota' : 'Adicionar uma nota'} aria-label="Nota">Nota</button>}
+                  {it.source === 'sol' && <button className="btn sm ghost" onClick={() => setEditing({ kind: 'todo', id: it.todo_id, text: it.text })} title="Editar" aria-label="Editar">Editar</button>}
+                  <button className="btn sm ghost danger" onClick={() => (it.source === 'sol' ? delTodo(it) : hideAuto(it))} title={it.source === 'sol' ? 'Apagar' : 'Tirar da lista'} aria-label="Apagar">Excluir</button>
                 </div>
               ))}
             </div>

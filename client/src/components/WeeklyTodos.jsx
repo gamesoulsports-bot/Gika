@@ -95,7 +95,7 @@ export default function WeeklyTodos() {
       </div>
       <div className="wk-list">
         {!list.length && (
-          <div className="wk-empty">{tab === 'feito' ? 'Nada concluído ainda.' : <>Nada aqui. 🌿<br />Escreva acima ou peça pra Sol: <em>"anota: pagar o IPVA na quarta"</em>.</>}</div>
+          <div className="wk-empty">{tab === 'feito' ? 'Nada concluído ainda.' : 'Nenhuma tarefa.'}</div>
         )}
         {list.map((it) => {
           const sub = [it.carried && !it.done ? 'ficou da semana passada' : null, it.day ? DAY_LABEL[it.day] : null, it.amount != null ? money(it.amount) : null, it.priority === 'contas' ? it.note || null : null].filter(Boolean).join(' · ');
@@ -109,14 +109,14 @@ export default function WeeklyTodos() {
                   <>
                     <div>{it.text}</div>
                     {sub && <div className="wk2-sub">{sub}</div>}
-                    {it.note && it.priority !== 'contas' && <div className="wk2-note">📝 {it.note}</div>}
+                    {it.note && it.priority !== 'contas' && <div className="wk2-note">{it.note}</div>}
                   </>
                 )}
               </div>
               {editing !== it.id && (
                 <span className="wk2-act">
-                  <button title="Editar" aria-label={`Editar ${it.text}`} onClick={() => { setEditing(it.id); setDraft(it.text); }}>✎</button>
-                  <button title="Apagar" aria-label={`Apagar ${it.text}`} onClick={() => del(it)}>🗑</button>
+                  <button title="Editar" aria-label={`Editar ${it.text}`} onClick={() => { setEditing(it.id); setDraft(it.text); }}>Editar</button>
+                  <button title="Apagar" aria-label={`Apagar ${it.text}`} onClick={() => del(it)}>Excluir</button>
                 </span>
               )}
             </div>

@@ -68,7 +68,7 @@ export function Desk({ agent, selected, onSelect, away = false, innerRef }) {
     const t = setInterval(() => setI((x) => (x + 1) % agent.items.length), 3800 + Math.random() * 1500);
     return () => clearInterval(t);
   }, [agent.items.length]);
-  const say = busy ? agent.items[i % agent.items.length].text : away ? 'Fui dar uma volta 🚶' : 'Tudo em dia ☕';
+  const say = busy ? agent.items[i % agent.items.length].text : away ? 'Fui dar uma volta' : 'Tudo em dia';
   return (
     <button ref={innerRef} className={`desk ${busy ? 'busy' : 'idle'} ${urgent ? 'urgent' : ''} ${selected ? 'selected' : ''} ${away ? 'away' : ''}`} onClick={onSelect} aria-label={`${agent.name}, ${agent.role}: ${agent.items.length} tarefa(s)`}>
       <div className="bubble" key={say}>{say}</div>

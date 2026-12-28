@@ -6,7 +6,7 @@ import { useMsgStatus } from '../components/Messaging.jsx';
 import Communication from './Communication.jsx';
 import ClientEmails from './ClientEmails.jsx';
 import { useAuth, can } from '../auth.js';
-import { Badge, EntityForm, EntityTable, Loading, Modal, PageHead, RefSelect, Tabs, useLoad, useToast, invalidateRefs } from '../components/ui.jsx';
+import { Badge, EntityForm, EntityTable, Loading, Modal, PageHead, RefSelect, Tabs, useLoad, useToast, invalidateRefs, Ic } from '../components/ui.jsx';
 
 function ConvertModal({ lead, onClose, onDone }) {
   const toast = useToast();
@@ -174,7 +174,7 @@ function Kanban({ reloadKey, onOpen, bump }) {
                 <div key={l.id} className={`kcard ${alerted.has(l.id) ? 'alerted' : ''}`} draggable onDragStart={(e) => e.dataTransfer.setData('text/plain', String(l.id))} onClick={() => onOpen(l.id)}>
                   <div className="spread" style={{ gap: 6, alignItems: 'flex-start' }}>
                     <div className="t">{l.name}</div>
-                    {waUrl(l.phone) && <a className="kcard-wa" href={waUrl(l.phone)} target="_blank" rel="noreferrer" title="Conversar no WhatsApp" onClick={(e) => e.stopPropagation()}>💬</a>}
+                    {waUrl(l.phone) && <a className="kcard-wa" href={waUrl(l.phone)} target="_blank" rel="noreferrer" title="Conversar no WhatsApp" onClick={(e) => e.stopPropagation()}><Ic n="chat" /></a>}
                   </div>
                   <div className="muted">{optionLabel(SOURCES, l.source)}{l.modality_interest ? ` · ${optionLabel(CATEGORIES, l.modality_interest)}` : ''}</div>
                   {l.next_action && <div style={{ marginTop: 4 }}>→ {l.next_action}{l.next_contact_date ? ` (${br(l.next_contact_date)})` : ''}</div>}
@@ -249,8 +249,8 @@ function WaBanner() {
   const ms = useMsgStatus();
   const st = ms.data;
   if (!st) return null;
-  if (st.whatsapp.connected) return <div className="wa-banner ok">💬 WhatsApp da Gika conectado{st.whatsapp.displayPhone ? ` (${st.whatsapp.displayPhone})` : ''}{st.whatsapp.autoLead ? ': quem mandar mensagem e ainda não for aluno nem lead entra sozinho em Novo lead.' : '.'}</div>;
-  return <div className="wa-banner">💬 Conecte o WhatsApp da Gika para os contatos que mandarem mensagem entrarem sozinhos aqui no funil. <Link to="/comunicacao?tab=integracoes">Conectar WhatsApp →</Link></div>;
+  if (st.whatsapp.connected) return <div className="wa-banner ok">WhatsApp da Gika conectado{st.whatsapp.displayPhone ? ` (${st.whatsapp.displayPhone})` : ''}{st.whatsapp.autoLead ? ': quem mandar mensagem e ainda não for aluno nem lead entra sozinho em Novo lead.' : '.'}</div>;
+  return <div className="wa-banner">Conecte o WhatsApp da Gika para os contatos que mandarem mensagem entrarem sozinhos aqui no funil. <Link to="/comunicacao?tab=integracoes">Conectar WhatsApp →</Link></div>;
 }
 
 const BIZ_LABEL = { gika: 'Gika Treinadora', gfit: 'GFIT Trainer', gamesoul: 'Game Soul Sports' };
@@ -280,7 +280,7 @@ export default function Crm({ embedded = false }) {
         </PageHead>
       )}
       {biz === 'gika' && <WaBanner />}
-      <Tabs tabs={[['lista', 'Lista'], ...(canCom ? [['comunicacao', '💬 Comunicação']] : [])]} value={view} onChange={setView} />
+      <Tabs tabs={[['lista', 'Lista'], ...(canCom ? [['comunicacao', 'Comunicação']] : [])]} value={view} onChange={setView} />
       {view === 'lista' && <EntityTable key={biz} entity="leads" params={{ business: biz }} reloadKey={rk} onRowClick={(r) => setOpen(r.id)} canCreate={false} />}
       {view === 'comunicacao' && biz === 'gika' && <Communication embedded />}
       {view === 'comunicacao' && biz !== 'gika' && (

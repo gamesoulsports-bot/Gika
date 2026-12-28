@@ -35,11 +35,11 @@ function RoomPanel({ room, people, aiAgent, ai, focus, setFocus, onClose, onMin,
             </button>
           );
         })}
-        {aiAgent && <div className="ro-mate ai"><span className="ro-face ai">✨</span><span className="ro-mate-txt"><strong>{aiAgent.name}</strong><span>Inteligência artificial</span></span></div>}
+        {aiAgent && <div className="ro-mate ai"><span className="ro-face ai">IA</span><span className="ro-mate-txt"><strong>{aiAgent.name}</strong><span>Inteligência artificial</span></span></div>}
       </div>
       <div className="sec-tabs ro-tabs" role="tablist">
-        {aiAgent && <button role="tab" aria-selected={view === 'chat'} className={view === 'chat' ? 'on' : ''} onClick={() => setView('chat')}>💬 Conversa</button>}
-        <button role="tab" aria-selected={view === 'fila'} className={view === 'fila' ? 'on' : ''} onClick={() => setView('fila')}>📋 Fila {total > 0 && <span className="ro-count">{total}</span>}</button>
+        {aiAgent && <button role="tab" aria-selected={view === 'chat'} className={view === 'chat' ? 'on' : ''} onClick={() => setView('chat')}>Conversa</button>}
+        <button role="tab" aria-selected={view === 'fila'} className={view === 'fila' ? 'on' : ''} onClick={() => setView('fila')}>Fila {total > 0 && <span className="ro-count">{total}</span>}</button>
       </div>
       {view === 'fila' && (
         <div className="ro-queue">
@@ -47,7 +47,7 @@ function RoomPanel({ room, people, aiAgent, ai, focus, setFocus, onClose, onMin,
           {shown.map((a) => (
             <div key={a.key} className="ro-q">
               <div className="ro-q-head"><strong>{a.name}</strong> · <span className="muted">{a.role}</span><Link className="small" to={a.link} style={{ marginLeft: 'auto' }}>Abrir setor →</Link></div>
-              {!a.items.length && <div className="ro-ok">☕ Tudo em dia</div>}
+              {!a.items.length && <div className="ro-ok">Tudo em dia</div>}
               {a.items.map((it, n) => (
                 <Link key={n} to={it.link} className={`ro-item ${it.urgent ? 'urgent' : ''}`}>
                   <span className={`lamp ${it.urgent ? 'red' : 'amber'}`} />
@@ -61,7 +61,7 @@ function RoomPanel({ room, people, aiAgent, ai, focus, setFocus, onClose, onMin,
       {view === 'chat' && aiAgent && (
         <>
           {!ai.status.configured && (
-            <div className="sec-off ro-off"><div>A IA ainda não está ligada, então o agente ainda não consegue responder.</div>{isAdmin ? <button className="btn primary sm" onClick={openKey}>⚡ Ligar a IA</button> : <div className="small muted">Peça para a administradora ligar a IA.</div>}</div>
+            <div className="sec-off ro-off"><div>A IA ainda não está ligada, então o agente ainda não consegue responder.</div>{isAdmin ? <button className="btn primary sm" onClick={openKey}>Ligar a IA</button> : <div className="small muted">Peça para a administradora ligar a IA.</div>}</div>
           )}
           <RoomChat agent={aiAgent} ai={ai} onChanged={onChanged} compact />
         </>
@@ -108,7 +108,7 @@ export default function Agents() {
         <button className="ao-min" onClick={toggleHero} title={heroMin ? 'Expandir' : 'Minimizar'} aria-label={heroMin ? 'Expandir' : 'Minimizar'}>{heroMin ? '▾' : '—'}</button>
         {heroMin ? (
           <div className="ao-mini">
-            <strong>{hello}, {user.name.split(' ')[0]} 👋</strong>
+            <strong>{hello}, {user.name.split(' ')[0]}</strong>
             <span>{working}/{od.agents.length} com pendências</span><span>{total} na fila</span><span className={urgent ? 'hot' : ''}>{urgent} urgentes</span>
             <span className={`ao-ia ${ad.status.configured ? 'on' : ''}`}>IA {ad.status.configured ? 'ligada' : 'desligada'}</span>
           </div>
@@ -116,7 +116,7 @@ export default function Agents() {
           <>
             <div>
               <div className="ao-kicker">Agentes de IA · Gika, GFIT, Game Soul e Grupo</div>
-              <h1>{hello}, {user.name.split(' ')[0]} 👋</h1>
+              <h1>{hello}, {user.name.split(' ')[0]}</h1>
               <div className="ao-sub">Abra uma sala para ver a fila e conversar com a IA, ou clique num personagem no escritório.</div>
             </div>
             <div className="ao-stats">
@@ -139,8 +139,8 @@ export default function Agents() {
           })}
           <span className="grow" />
           <button className="btn sm" onClick={() => { office.reload(); ai.reload(); }}>↻ Atualizar</button>
-          {user.role === 'admin' && <button className="btn sm" onClick={() => setKeyModal(true)}>{ad.status.configured ? '⚙ Configurar IA' : '⚡ Ligar a IA'}</button>}
-          {user.role === 'admin' && <a className="btn sm" href="https://console.anthropic.com/settings/billing" target="_blank" rel="noreferrer">💳 Créditos da IA ↗</a>}
+          {user.role === 'admin' && <button className="btn sm" onClick={() => setKeyModal(true)}>{ad.status.configured ? 'Configurar IA' : 'Ligar a IA'}</button>}
+          {user.role === 'admin' && <a className="btn sm" href="https://console.anthropic.com/settings/billing" target="_blank" rel="noreferrer">Créditos da IA ↗</a>}
         </div>
       </div>
 

@@ -57,7 +57,7 @@ export function ChecklistOverview({ onClose }) {
   if (q.trim()) rows = rows.filter((s) => s.full_name.toLowerCase().includes(q.trim().toLowerCase()));
   const complete = (d?.students || []).filter((s) => s.done === s.total).length;
   return (
-    <Modal title="📋 Checklist de documentos dos alunos" onClose={onClose} wide>
+    <Modal title="Checklist de documentos dos alunos" onClose={onClose} wide>
       {!d ? <div className="muted">Carregando…</div> : (
         <>
           <div className="st-toolbar" style={{ padding: '0 0 10px' }}>
@@ -88,7 +88,7 @@ export function ChecklistOverview({ onClose }) {
                 ))}
               </tbody>
             </table>
-            {!rows.length && <div className="empty">{only === 'faltando' ? 'Todos os alunos estão com o checklist completo. 🎉' : 'Nenhum aluno neste filtro.'}</div>}
+            {!rows.length && <div className="empty">{only === 'faltando' ? 'Todos os alunos estão com o checklist completo.' : 'Nenhum aluno neste filtro.'}</div>}
           </div>
           <div className="small muted" style={{ marginTop: 8 }}>
             <span className="ck-dot auto sm">✓</span> já está no sistema · <span className="ck-dot on sm">✓</span> marcado à mão · <span className="ck-dot sm" /> falta (clique para marcar)

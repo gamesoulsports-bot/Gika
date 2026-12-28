@@ -7,10 +7,10 @@ import { useAuth, can } from '../auth.js';
 import { EntityForm, Loading, useLoad, useToast } from '../components/ui.jsx';
 
 const SECTIONS = [
-  ['cadastro', '🔐', 'Cadastro e acesso', 'Para todo mundo: treinador e aluno.'],
-  ['treinador', '🏋️', 'Treinador', 'Do primeiro acesso até publicar o treino.'],
-  ['aluno', '📱', 'Aluno', 'Do convite até acompanhar os treinos.'],
-  ['suporte', '🛟', 'Suporte', 'Quando algo der errado ou surgir dúvida.'],
+  ['cadastro', '', 'Cadastro e acesso', 'Para todo mundo: treinador e aluno.'],
+  ['treinador', '', 'Treinador', 'Do primeiro acesso até publicar o treino.'],
+  ['aluno', '', 'Aluno', 'Do convite até acompanhar os treinos.'],
+  ['suporte', '', 'Suporte', 'Quando algo der errado ou surgir dúvida.'],
 ];
 
 const TIMELINE = [['Imediato', 'Boas-vindas'], ['Mesmo dia', 'Configure sua conta'], ['2º dia', 'Aprenda a usar a GFIT'], ['3º dia', 'Seu 1º resultado'], ['5º dia', 'Precisa de ajuda? + 20% Game Soul']];
@@ -31,17 +31,17 @@ function AutomationFlow() {
           <p className="muted small" style={{ margin: '4px 0 0' }}>Depois do cadastro, o perfil é identificado e cada um segue o seu fluxo, com 5 e-mails nos primeiros 5 dias.</p>
         </div>
         <div className="row" style={{ gap: 6 }}>
-          <Link className="btn sm" to="/crm?aba=comunicacao&tab=onboarding">✉️ Ver os e-mails</Link>
-          <Link className="btn sm" to="/automacoes">⚙️ Ligar a automação</Link>
+          <Link className="btn sm" to="/crm?aba=comunicacao&tab=onboarding">Ver os e-mails</Link>
+          <Link className="btn sm" to="/automacoes">Ligar a automação</Link>
         </div>
       </div>
       <div className="aob-tree">
-        <div className="aob-node">📝 Cadastro GFIT</div>
+        <div className="aob-node">Cadastro GFIT</div>
         <div className="aob-arrow" aria-hidden="true">↓</div>
-        <div className="aob-node">🔎 Identificar o perfil<span>treinador ou aluno</span></div>
+        <div className="aob-node">Identificar o perfil<span>treinador ou aluno</span></div>
         <div className="aob-branch">
-          <div className="aob-leaf"><strong>🏋️ Fluxo do treinador</strong><ul><li>Configurar</li><li>Cadastrar aluno</li><li>Publicar treinos</li></ul></div>
-          <div className="aob-leaf"><strong>📱 Fluxo do aluno</strong><ul><li>Acessar</li><li>Localizar</li><li>Realizar treinos</li></ul></div>
+          <div className="aob-leaf"><strong>Fluxo do treinador</strong><ul><li>Configurar</li><li>Cadastrar aluno</li><li>Publicar treinos</li></ul></div>
+          <div className="aob-leaf"><strong>Fluxo do aluno</strong><ul><li>Acessar</li><li>Localizar</li><li>Realizar treinos</li></ul></div>
         </div>
       </div>
       <div className="aob-two">
@@ -91,7 +91,7 @@ export default function AppOnboarding() {
                   <p className="muted small" style={{ margin: '4px 0 0' }}>O caminho de quem começa a usar o app, em 4 etapas. Clique num passo para ver o "como fazer", copie para mandar ao treinador ou ao aluno, e ajuste os textos no ✎.</p>
                 </div>
                 <div className="row" style={{ gap: 6 }}>
-                  <button className="btn sm" onClick={() => copy(`Onboarding GFIT Trainer\n\n${all}`, 'Onboarding completo')}>📋 Copiar tudo</button>
+                  <button className="btn sm" onClick={() => copy(`Onboarding GFIT Trainer\n\n${all}`, 'Onboarding completo')}>Copiar tudo</button>
                   {mayEdit && <button className="btn sm primary" onClick={() => setEdit({})}>+ Novo passo</button>}
                 </div>
               </div>
@@ -135,8 +135,8 @@ export default function AppOnboarding() {
                               {s.guide ? <div className="pre">{s.guide}</div> : <div className="muted small">Sem passo a passo ainda.</div>}
                               {s.media_url && <a href={s.media_url} target="_blank" rel="noopener noreferrer" className="small">▶ Ver vídeo / print</a>}
                               <div className="row" style={{ gap: 6, marginTop: 8 }}>
-                                <button className="btn sm" onClick={() => copy(`${s.title}\n${s.guide || ''}`, 'Passo')}>📋 Copiar</button>
-                                {mayEdit && <button className="btn sm" onClick={() => setEdit(s)}>✎ Editar</button>}
+                                <button className="btn sm" onClick={() => copy(`${s.title}\n${s.guide || ''}`, 'Passo')}>Copiar</button>
+                                {mayEdit && <button className="btn sm" onClick={() => setEdit(s)}>Editar</button>}
                               </div>
                             </div>
                           )}
@@ -160,7 +160,7 @@ export default function AppOnboarding() {
               <div className="aob-gifts">
                 {bySec('brinde').map((g) => (
                   <div key={g.id} className={`aob-giftcard ${g.active ? '' : 'off'}`}>
-                    <div className="spread"><strong>{g.title}</strong>{mayEdit && <button className="btn sm ghost" title="Editar" onClick={() => setEdit(g)}>✎</button>}</div>
+                    <div className="spread"><strong>{g.title}</strong>{mayEdit && <button className="btn sm ghost" title="Editar" onClick={() => setEdit(g)}>Editar</button>}</div>
                     {g.guide && <div className="pre small muted">{g.guide}</div>}
                   </div>
                 ))}
