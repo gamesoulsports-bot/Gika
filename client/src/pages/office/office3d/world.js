@@ -118,35 +118,23 @@ function labelSprite() {
   sp.userData.draw = (name, icon, text, color, selected) => {
     const g = c.getContext('2d');
     g.clearRect(0, 0, c.width, c.height);
-    g.shadowColor = 'rgba(0,0,0,.25)';
-    g.shadowBlur = 10;
-    g.shadowOffsetY = 3;
-    g.fillStyle = selected ? '#f3f4f6' : '#ffffff';
-    roundRect(g, 10, 8, 364, 96, 18);
+    g.fillStyle = selected ? '#000000' : 'rgba(21,23,26,.92)';
+    roundRect(g, 8, 14, 368, 88, 44);
     g.fill();
-    g.shadowColor = 'transparent';
-    g.strokeStyle = selected ? '#1f2328' : '#d6d6d2';
-    g.lineWidth = 3;
-    g.stroke();
-    g.fillStyle = '#ffffff';
-    g.beginPath();
-    g.moveTo(176, 102);
-    g.lineTo(192, 126);
-    g.lineTo(208, 102);
-    g.fill();
+    if (selected) { g.strokeStyle = '#ffffff'; g.lineWidth = 3; g.stroke(); }
     g.fillStyle = color;
     g.beginPath();
-    g.arc(46, 56, 11, 0, Math.PI * 2);
+    g.arc(50, 58, 10, 0, Math.PI * 2);
     g.fill();
     g.textBaseline = 'middle';
     g.textAlign = 'left';
-    g.fillStyle = '#111';
-    g.font = '600 31px sans-serif';
-    g.fillText(name, 74, 40);
-    g.fillStyle = '#555';
-    g.font = '24px sans-serif';
-    const t = text.length > 22 ? text.slice(0, 21) + '…' : text;
-    g.fillText(t, 74, 76);
+    g.fillStyle = '#ffffff';
+    g.font = '600 30px sans-serif';
+    g.fillText(name, 76, 44);
+    g.fillStyle = '#b9bcc2';
+    g.font = '22px sans-serif';
+    const t = text.length > 24 ? text.slice(0, 23) + '…' : text;
+    g.fillText(t, 76, 76);
     tex.needsUpdate = true;
   };
   return sp;
@@ -154,15 +142,17 @@ function labelSprite() {
 
 // ---------- Personagem ----------
 function buildPerson(look) {
+  // Personagem 3D estilizado em roupa social (blazer, camisa, gravata opcional), cabelo e rosto.
   const g = new THREE.Group();
-  const skin = mat(look.skin, { roughness: 0.6 });
-  const hairM = mat(look.hair, { roughness: 0.9 });
-  const shirt = mat(look.shirt, { roughness: 0.7 });
-  const pants = mat(look.pants || '#2b2f3a');
-  const shoes = mat('#151515');
+  const skin = mat(look.skin, { roughness: 0.55 });
+  const hairM = mat(look.hair, { roughness: 0.85 });
+  const jacket = mat(look.shirt, { roughness: 0.75 });
+  const shirtM = mat(look.inner || '#f4f2ee', { roughness: 0.7 });
+  const pants = mat(look.pants || '#2b2f3a', { roughness: 0.8 });
+  const shoes = mat(look.shoes || '#3a2a20', { roughness: 0.5 });
   const parts = {};
   const limb = (r, len, m) => {
-    const geo = new THREE.CapsuleGeometry(r, len, 4, 10);
+    const geo = new THREE.CapsuleGeometry(r, len, 6, 14);
     geo.translate(0, -len / 2 - r * 0.6, 0);
     const mesh = new THREE.Mesh(geo, m);
     mesh.castShadow = true;
@@ -171,10 +161,11 @@ function buildPerson(look) {
   // pernas (pivô no quadril)
   ['L', 'R'].forEach((s, i) => {
     const pivot = new THREE.Group();
-    pivot.position.set(i ? 0.11 : -0.11, 0.86, 0);
-    const leg = limb(0.085, 0.62, pants);
-    pivot.add(leg);
-    const shoe = box(0.14, 0.08, 0.24, shoes, 0, -0.82, 0.04);
+    pivot.position.set(i ? 0.1 : -0.1, 0.86, 0);
+    pivot.add(limb(0.08, 0.62, pants));
+    const shoe = new THREE.Mesh(new THREE.CapsuleGeometry(0.06, 0.14, 4, 10), shoes);
+    shoe.rotation.x = Math.PI / 2;
+    shoe.position.set(0, -0.83, 0.05);
     pivot.add(shoe);
     g.add(pivot);
     parts[`leg${s}`] = pivot;
@@ -182,47 +173,133 @@ function buildPerson(look) {
   const body = new THREE.Group();
   g.add(body);
   parts.body = body;
-  const torso = new THREE.Mesh(new THREE.CapsuleGeometry(0.22, 0.32, 6, 14), shirt);
-  torso.position.y = 1.16;
-  torso.scale.set(1, 1, 0.72);
+  // tronco: blazer + camisa à mostra + gravata
+  const torso = new THREE.Mesh(new THREE.CapsuleGeometry(0.21, 0.36, 8, 18), jacket);
+  torso.position.y = 1.17;
+  torso.scale.set(1.05, 1, 0.68);
   torso.castShadow = true;
   body.add(torso);
   parts.torso = torso;
+  const vee = new THREE.Mesh(new THREE.ConeGeometry(0.09, 0.3, 3), shirtM);
+  vee.rotation.set(Math.PI, 0, 0);
+  vee.position.set(0, 1.36, 0.135);
+  vee.scale.set(1, 1, 0.25);
+  body.add(vee);
+  const collar = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.1, 0.06, 14), shirtM);
+  collar.position.set(0, 1.49, 0);
+  body.add(collar);
+  if (look.tie) {
+    const tie = new THREE.Mesh(new THREE.BoxGeometry(0.045, 0.24, 0.02), mat(look.tie, { roughness: 0.5 }));
+    tie.position.set(0, 1.33, 0.15);
+    body.add(tie);
+  }
   ['L', 'R'].forEach((s, i) => {
     const pivot = new THREE.Group();
-    pivot.position.set(i ? 0.3 : -0.3, 1.38, 0);
-    pivot.add(limb(0.065, 0.42, shirt));
-    const hand = new THREE.Mesh(new THREE.SphereGeometry(0.07, 10, 8), skin);
+    pivot.position.set(i ? 0.28 : -0.28, 1.4, 0);
+    pivot.add(limb(0.062, 0.42, jacket));
+    const cuff = new THREE.Mesh(new THREE.CylinderGeometry(0.058, 0.058, 0.04, 10), shirtM);
+    cuff.position.y = -0.53;
+    pivot.add(cuff);
+    const hand = new THREE.Mesh(new THREE.SphereGeometry(0.062, 12, 10), skin);
     hand.position.y = -0.6;
     pivot.add(hand);
     body.add(pivot);
     parts[`arm${s}`] = pivot;
   });
+  // cabeça
   const head = new THREE.Group();
-  head.position.y = 1.66;
+  head.position.y = 1.7;
   body.add(head);
   parts.head = head;
-  const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.08, 0.14, 10), skin);
-  neck.position.y = -0.17;
+  const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.075, 0.14, 12), skin);
+  neck.position.y = -0.18;
   head.add(neck);
-  const skull = new THREE.Mesh(new THREE.SphereGeometry(0.2, 20, 16), skin);
+  const skull = new THREE.Mesh(new THREE.SphereGeometry(0.2, 28, 22), skin);
+  skull.scale.set(0.95, 1.05, 0.98);
   skull.castShadow = true;
   head.add(skull);
-  const cap = new THREE.Mesh(new THREE.SphereGeometry(0.215, 20, 12, 0, Math.PI * 2, 0, Math.PI * 0.55), hairM);
-  cap.position.y = 0.02;
-  cap.rotation.x = -0.25;
+  [-1, 1].forEach((sd) => {
+    const ear = new THREE.Mesh(new THREE.SphereGeometry(0.04, 10, 8), skin);
+    ear.position.set(sd * 0.19, -0.01, 0);
+    ear.scale.set(0.6, 1, 0.8);
+    head.add(ear);
+  });
+  // rosto: olhos, sobrancelhas, nariz e sorriso discreto
+  const white = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.3 });
+  const iris = new THREE.MeshStandardMaterial({ color: look.eyes || '#3b2a20', roughness: 0.3 });
+  const brow = mat(look.hair, { roughness: 0.9 });
+  [-0.068, 0.068].forEach((x) => {
+    const e = new THREE.Mesh(new THREE.SphereGeometry(0.03, 14, 12), white);
+    e.position.set(x, 0.015, 0.17);
+    e.scale.set(1, 1.1, 0.6);
+    head.add(e);
+    const p = new THREE.Mesh(new THREE.SphereGeometry(0.018, 12, 10), iris);
+    p.position.set(x, 0.013, 0.188);
+    head.add(p);
+    const b = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.012, 0.015), brow);
+    b.position.set(x, 0.065, 0.18);
+    b.rotation.z = x > 0 ? -0.12 : 0.12;
+    head.add(b);
+  });
+  const nose = new THREE.Mesh(new THREE.SphereGeometry(0.025, 10, 8), skin);
+  nose.position.set(0, -0.025, 0.195);
+  nose.scale.set(0.9, 1.1, 1);
+  head.add(nose);
+  const lip = new THREE.Mesh(new THREE.TorusGeometry(0.035, 0.007, 6, 14, Math.PI), mat('#8a4a3c'));
+  lip.position.set(0, -0.075, 0.178);
+  lip.rotation.z = Math.PI;
+  head.add(lip);
+  // cabelo
+  const hairStyle = look.style || (look.long ? 'long' : look.bun ? 'bun' : 'short');
+  const cap = new THREE.Mesh(new THREE.SphereGeometry(0.212, 26, 16, 0, Math.PI * 2, 0, Math.PI * 0.5), hairM);
+  cap.position.set(0, 0.02, -0.01);
+  cap.rotation.x = -0.32;
   cap.castShadow = true;
-  head.add(cap);
-  if (look.long) {
-    const back = box(0.36, 0.42, 0.14, hairM, 0, -0.08, -0.13);
-    head.add(back);
+  if (hairStyle === 'afro') {
+    const puff = new THREE.Mesh(new THREE.IcosahedronGeometry(0.27, 2), hairM);
+    puff.position.set(0, 0.08, -0.04);
+    puff.scale.set(1, 0.85, 0.95);
+    puff.castShadow = true;
+    head.add(puff);
+  } else {
+    head.add(cap);
   }
-  if (look.bun) {
-    const bun = new THREE.Mesh(new THREE.SphereGeometry(0.09, 12, 10), hairM);
-    bun.position.set(0, 0.2, -0.12);
+  if (hairStyle === 'side') {
+    const quiff = new THREE.Mesh(new THREE.SphereGeometry(0.12, 14, 10), hairM);
+    quiff.position.set(0.05, 0.17, 0.08);
+    quiff.scale.set(1.4, 0.55, 0.9);
+    head.add(quiff);
+  }
+  if (hairStyle === 'long' || hairStyle === 'bob') {
+    const len = hairStyle === 'long' ? 0.46 : 0.26;
+    const back = new THREE.Mesh(new THREE.CapsuleGeometry(0.16, len - 0.2, 6, 14), hairM);
+    back.position.set(0, -0.02 - (len - 0.26) / 2, -0.08);
+    back.scale.set(1.25, 1, 0.75);
+    back.castShadow = true;
+    head.add(back);
+    [-1, 1].forEach((sd) => {
+      const side = new THREE.Mesh(new THREE.CapsuleGeometry(0.05, len - 0.12, 4, 10), hairM);
+      side.position.set(sd * 0.17, -0.04 - (len - 0.26) / 2, 0.02);
+      head.add(side);
+    });
+  }
+  if (hairStyle === 'bun') {
+    const bun = new THREE.Mesh(new THREE.SphereGeometry(0.09, 14, 12), hairM);
+    bun.position.set(0, 0.16, -0.15);
     head.add(bun);
   }
-  g.userData.mats = [shirt];
+  if (look.glasses) {
+    const gm = new THREE.MeshStandardMaterial({ color: '#1d1d1f', roughness: 0.3 });
+    [-0.068, 0.068].forEach((x) => {
+      const r = new THREE.Mesh(new THREE.TorusGeometry(0.042, 0.006, 6, 18), gm);
+      r.position.set(x, 0.015, 0.198);
+      head.add(r);
+    });
+    const bridge = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.006, 0.006), gm);
+    bridge.position.set(0, 0.02, 0.2);
+    head.add(bridge);
+  }
+  g.userData.mats = [jacket];
   return { group: g, parts };
 }
 
@@ -587,20 +664,22 @@ export class OfficeWorld {
     g.add(box(2.2, 0.08, 1.1, top, 0, 0.76, 0));
     [[-1.02, -0.48], [1.02, -0.48], [-1.02, 0.48], [1.02, 0.48]].forEach(([x, z]) => g.add(box(0.06, 0.74, 0.06, legM, x, 0.37, z)));
     g.add(box(0.5, 0.55, 0.9, mat('#d4d6d9'), 0.75, 0.38, 0.05));
-    // monitor (de costas para a câmera, tela para o personagem)
+    // notebook aberto (tampa de costas para a câmera, tela para o personagem): deixa o rosto à mostra
     const monitor = new THREE.Group();
-    monitor.add(box(0.95, 0.58, 0.05, mat('#1f2328'), 0, 1.18, 0.28));
-    monitor.add(box(0.08, 0.32, 0.08, legM, 0, 0.94, 0.3));
-    monitor.add(box(0.36, 0.03, 0.22, legM, 0, 0.8, 0.3));
-    const screen = new THREE.Mesh(new THREE.PlaneGeometry(0.86, 0.49), new THREE.MeshBasicMaterial({ map: this.screens.aguardando, toneMapped: false }));
-    screen.position.set(0, 1.18, 0.25);
+    const alu = mat('#b9bcc1', { roughness: 0.35, metalness: 0.6 });
+    monitor.add(box(0.5, 0.02, 0.34, alu, 0, 0.81, 0.02));
+    const lid = new THREE.Group();
+    lid.position.set(0, 0.82, 0.19);
+    lid.rotation.x = 0.28;
+    lid.add(box(0.5, 0.32, 0.015, alu, 0, 0.16, 0));
+    const screen = new THREE.Mesh(new THREE.PlaneGeometry(0.46, 0.28), new THREE.MeshBasicMaterial({ map: this.screens.aguardando, toneMapped: false }));
+    screen.position.set(0, 0.16, -0.009);
     screen.rotation.y = Math.PI;
-    monitor.add(screen);
-    // brilho da tela visto de trás
-    const glow = new THREE.Mesh(new THREE.PlaneGeometry(1.25, 0.85), new THREE.MeshBasicMaterial({ color: '#7dd3fc', transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide }));
-    glow.position.set(0, 1.18, 0.33);
-    glow.rotation.y = Math.PI;
-    monitor.add(glow);
+    lid.add(screen);
+    const glow = new THREE.Mesh(new THREE.CircleGeometry(0.03, 16), new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0, depthWrite: false }));
+    glow.position.set(0, 0.17, 0.009);
+    lid.add(glow);
+    monitor.add(lid);
     g.add(monitor);
     g.add(box(0.6, 0.03, 0.2, mat('#e5e7eb'), -0.1, 0.81, -0.12));
     const mug = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.05, 0.13, 10), mat('#f4f4f2'));
@@ -682,8 +761,7 @@ export class OfficeWorld {
     CHARS.forEach((c) => {
       const { group, parts } = buildPerson(c.look);
       const label = labelSprite();
-      label.position.y = 2.75;
-      label.visible = false;
+      label.position.y = 2.55;
       group.add(label);
       const ring = new THREE.Mesh(new THREE.RingGeometry(0.42, 0.55, 32), new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0, depthWrite: false }));
       ring.rotation.x = -Math.PI / 2;
@@ -731,14 +809,12 @@ export class OfficeWorld {
   select(key) {
     if (this.selected && this.chars[this.selected]) {
       this.chars[this.selected].ring.material.opacity = 0;
-      this.chars[this.selected].label.visible = false;
       this.refreshLabel(this.chars[this.selected], false);
     }
     this.selected = key;
     const ch = this.chars[key];
     if (ch) {
       ch.ring.material.opacity = 0.7;
-      ch.label.visible = true;
       this.refreshLabel(ch, true);
       this.focusTarget = new THREE.Vector3(ch.pos.x, 0, ch.pos.y);
       this.focusZoom = Math.max(this.zoom(), 1.8);
@@ -880,7 +956,7 @@ export class OfficeWorld {
       this.goTo(ch, seat, 'Em reunião', '🤝', rnd(20, 30));
       picked.push(ch.c.name);
     }
-    if (picked.length >= 2) this.cb.onEvent?.(`🤝 Reunião de alinhamento: ${picked.join(', ')}`);
+    if (picked.length >= 2) this.cb.onEvent?.(`Reunião de alinhamento: ${picked.join(', ')}`);
   }
 
   update(dt) {
@@ -1033,7 +1109,6 @@ export class OfficeWorld {
   highlight(key, on) {
     const ch = this.chars[key];
     ch?.group.userData.mats?.forEach((m) => { m.emissive.set(on ? '#222' : '#000'); });
-    if (ch) ch.label.visible = on || this.selected === key;
   }
   pickAt(e) {
     const r = this.renderer.domElement.getBoundingClientRect();
