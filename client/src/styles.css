@@ -1551,3 +1551,4 @@ input, select, textarea { border-radius: 5px; }
 .top-nav { padding: 0 12px; }
 .top-nav-title { font-size: 0; gap: 0; padding-right: 10px; margin-right: 2px; }
 .top-nav a { padding: 14px 9px; font-size: 12px; letter-spacing: .02em; }
+.top-nav { justify-content: safe center; }

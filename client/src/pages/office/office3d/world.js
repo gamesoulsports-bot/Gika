@@ -113,7 +113,7 @@ function labelSprite() {
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
   const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false, depthTest: false }));
-  sp.scale.set(4.2, 1.49, 1);
+  sp.scale.set(3.5, 1.24, 1);
   sp.renderOrder = 10;
   sp.userData.draw = (name, icon, text, color, selected) => {
     const g = c.getContext('2d');
@@ -121,12 +121,12 @@ function labelSprite() {
     g.shadowColor = 'rgba(0,0,0,.25)';
     g.shadowBlur = 10;
     g.shadowOffsetY = 3;
-    g.fillStyle = selected ? '#fff4bf' : '#ffffff';
-    roundRect(g, 10, 8, 364, 96, 30);
+    g.fillStyle = selected ? '#f3f4f6' : '#ffffff';
+    roundRect(g, 10, 8, 364, 96, 18);
     g.fill();
     g.shadowColor = 'transparent';
-    g.strokeStyle = color;
-    g.lineWidth = 6;
+    g.strokeStyle = selected ? '#1f2328' : '#d6d6d2';
+    g.lineWidth = 3;
     g.stroke();
     g.fillStyle = '#ffffff';
     g.beginPath();
@@ -136,20 +136,17 @@ function labelSprite() {
     g.fill();
     g.fillStyle = color;
     g.beginPath();
-    g.arc(52, 56, 26, 0, Math.PI * 2);
+    g.arc(46, 56, 11, 0, Math.PI * 2);
     g.fill();
-    g.font = '30px sans-serif';
-    g.textAlign = 'center';
     g.textBaseline = 'middle';
-    g.fillText(icon, 52, 58);
     g.textAlign = 'left';
     g.fillStyle = '#111';
-    g.font = 'bold 32px sans-serif';
-    g.fillText(name, 92, 40);
+    g.font = '600 31px sans-serif';
+    g.fillText(name, 74, 40);
     g.fillStyle = '#555';
     g.font = '24px sans-serif';
     const t = text.length > 22 ? text.slice(0, 21) + '…' : text;
-    g.fillText(t, 92, 76);
+    g.fillText(t, 74, 76);
     tex.needsUpdate = true;
   };
   return sp;
@@ -225,24 +222,6 @@ function buildPerson(look) {
     bun.position.set(0, 0.2, -0.12);
     head.add(bun);
   }
-  const eyeM = new THREE.MeshBasicMaterial({ color: '#1c2529' });
-  [-0.07, 0.07].forEach((x) => {
-    const e = new THREE.Mesh(new THREE.SphereGeometry(0.026, 8, 8), eyeM);
-    e.position.set(x, 0.01, 0.185);
-    head.add(e);
-  });
-  const smile = new THREE.Mesh(new THREE.TorusGeometry(0.05, 0.012, 6, 12, Math.PI), eyeM);
-  smile.position.set(0, -0.07, 0.183);
-  smile.rotation.z = Math.PI;
-  head.add(smile);
-  if (look.glasses) {
-    const gm = new THREE.MeshBasicMaterial({ color: '#222' });
-    [-0.07, 0.07].forEach((x) => {
-      const r = new THREE.Mesh(new THREE.TorusGeometry(0.045, 0.009, 6, 16), gm);
-      r.position.set(x, 0.01, 0.19);
-      head.add(r);
-    });
-  }
   g.userData.mats = [shirt];
   return { group: g, parts };
 }
@@ -250,8 +229,8 @@ function buildPerson(look) {
 // ---------- Mobília ----------
 function plant(x, z, s = 1) {
   const g = new THREE.Group();
-  g.add(box(0.42 * s, 0.4 * s, 0.42 * s, mat('#c97b4a'), 0, 0.2 * s, 0));
-  const leaves = mat('#4f9a5b', { roughness: 0.9 });
+  g.add(box(0.42 * s, 0.4 * s, 0.42 * s, mat('#d9d6d0'), 0, 0.2 * s, 0));
+  const leaves = mat('#5d8a66', { roughness: 0.9 });
   for (let i = 0; i < 4; i++) {
     const l = new THREE.Mesh(new THREE.IcosahedronGeometry(0.3 * s, 0), leaves);
     l.position.set(rnd(-0.12, 0.12) * s, (0.62 + i * 0.16) * s, rnd(-0.12, 0.12) * s);
@@ -298,12 +277,12 @@ export class OfficeWorld {
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.05;
+    this.renderer.toneMappingExposure = 1.0;
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     el.appendChild(this.renderer.domElement);
 
     this.scene = new THREE.Scene();
-    this.scene.background = new THREE.Color('#f3ecd9');
+    this.scene.background = new THREE.Color('#efece7');
     // Vista reta (de frente, sem girar), centralizada no escritório inteiro.
     this.tilt = 0.86; // ângulo da câmera a partir da vertical
     this.home = new THREE.Vector3(4.5, 0, 1.6);
@@ -326,8 +305,8 @@ export class OfficeWorld {
     el.addEventListener('wheel', this.onWheelGate, { capture: true, passive: true });
     this.controls.update();
 
-    this.scene.add(new THREE.HemisphereLight('#fffaf0', '#c9b99a', 1.25));
-    const sun = new THREE.DirectionalLight('#fff3dc', 2.1);
+    this.scene.add(new THREE.HemisphereLight('#fff8ee', '#cbbfae', 1.3));
+    const sun = new THREE.DirectionalLight('#fff1dd', 1.75);
     sun.position.set(-14, 30, 18);
     sun.castShadow = true;
     sun.shadow.mapSize.set(2048, 2048);
@@ -382,10 +361,11 @@ export class OfficeWorld {
     const S = this.scene;
     // piso geral
     const floorTex = canvasTex(256, 256, (g, w, h) => {
-      g.fillStyle = '#e4d3b4';
+      g.fillStyle = '#d9c9b1';
       g.fillRect(0, 0, w, h);
-      g.strokeStyle = 'rgba(120,90,50,.18)';
-      g.lineWidth = 2;
+      for (let i = 0; i < 60; i++) { g.fillStyle = `rgba(120,90,60,${Math.random() * 0.05})`; g.fillRect(0, Math.random() * h, w, 1 + Math.random() * 2); }
+      g.strokeStyle = 'rgba(90,65,40,.14)';
+      g.lineWidth = 1.5;
       for (let i = 0; i <= 4; i++) {
         g.beginPath();
         g.moveTo(0, (i * h) / 4);
@@ -407,26 +387,26 @@ export class OfficeWorld {
     floor.receiveShadow = true;
     S.add(floor);
     // base (borda do "diorama")
-    const base = box(47.3, 0.6, 26.3, mat('#5b4a38'), 4.5, -0.55, 0);
-    S.add(base);
+    
 
     // paredes do fundo e da esquerda (estilo maquete: as da frente ficam abertas)
-    const wallM = mat('#f7f2e8');
-    const trim = mat('#d9cdb4');
+    const wallM = mat('#f6f6f4', { roughness: 0.9 });
+    const trim = mat('#d6d6d2');
     S.add(box(46.5, 3, 0.3, wallM, 4.5, 1.5, -12.9));
     S.add(box(0.3, 3, 25.5, wallM, -18.6, 1.5, 0));
     S.add(box(46.5, 0.15, 0.34, trim, 4.5, 3.05, -12.9));
     S.add(box(0.34, 0.15, 25.5, trim, -18.6, 3.05, 0));
     // janelas
-    const glass = new THREE.MeshStandardMaterial({ color: '#bfe3f5', emissive: '#9fd6f0', emissiveIntensity: 0.35, roughness: 0.1 });
+    const glass = new THREE.MeshStandardMaterial({ color: '#d9e4ea', emissive: '#e6eef2', emissiveIntensity: 0.25, roughness: 0.1 });
     for (let x = -14; x <= 26; x += 6.5) {
       const win = box(3.2, 1.5, 0.05, glass, x, 1.75, -12.72);
       win.castShadow = false;
       S.add(win);
-      S.add(box(3.4, 0.08, 0.12, trim, x, 0.98, -12.7));
+      S.add(box(3.4, 0.06, 0.1, mat('#2b2d31'), x, 0.98, -12.7));
+      S.add(box(3.4, 0.06, 0.1, mat('#2b2d31'), x, 2.52, -12.7));
     }
     // corredor (passadeira)
-    const runner = new THREE.Mesh(new THREE.PlaneGeometry(36, 2.4), mat('#c9a978', { roughness: 0.95 }));
+    const runner = new THREE.Mesh(new THREE.PlaneGeometry(36, 2.4), mat('#cbbfae', { roughness: 0.95, transparent: true, opacity: 0 }));
     runner.rotation.x = -Math.PI / 2;
     runner.position.set(0.5, 0.01, 0);
     runner.receiveShadow = true;
@@ -435,14 +415,19 @@ export class OfficeWorld {
     // setores
     this.desks = {};
     SECTORS.forEach((sec) => {
-      const rug = new THREE.Mesh(new THREE.PlaneGeometry(ZONE_W, ZONE_D), mat(sec.color, { roughness: 0.95 }));
+      const rug = new THREE.Mesh(new THREE.PlaneGeometry(ZONE_W, ZONE_D), mat('#d3cfc8', { roughness: 1 }));
       rug.rotation.x = -Math.PI / 2;
       rug.position.set(sec.x, 0.012, sec.z);
       rug.receiveShadow = true;
       S.add(rug);
       const back = sec.z < 0 ? sec.z - ZONE_D / 2 : sec.z + ZONE_D / 2;
+      const front = sec.z < 0 ? sec.z + ZONE_D / 2 : sec.z - ZONE_D / 2;
+      const stripe = new THREE.Mesh(new THREE.PlaneGeometry(ZONE_W, 0.12), mat(sec.accent, { roughness: 0.9 }));
+      stripe.rotation.x = -Math.PI / 2;
+      stripe.position.set(sec.x, 0.014, front);
+      S.add(stripe);
       // divisórias laterais baixas
-      const part = mat('#ffffff', { roughness: 0.4 });
+      const part = new THREE.MeshStandardMaterial({ color: '#dfe3e6', transparent: true, opacity: 0.55, roughness: 0.2 });
       [-1, 1].forEach((sd) => {
         const px = sec.x + sd * (ZONE_W / 2 + 0.45);
         if (px > 17.6) return;
@@ -452,18 +437,20 @@ export class OfficeWorld {
       });
       // placa do setor
       const sign = new THREE.Sprite(new THREE.SpriteMaterial({ map: canvasTex(512, 128, (g, w, h) => {
-        g.fillStyle = '#111';
-        roundRect(g, 4, 4, w - 8, h - 8, 40);
+        g.fillStyle = '#ffffff';
+        roundRect(g, 4, 4, w - 8, h - 8, 14);
         g.fill();
-        g.fillStyle = '#e8c547';
-        g.font = '60px sans-serif';
+        g.strokeStyle = '#d6d6d2';
+        g.lineWidth = 3;
+        g.stroke();
+        g.fillStyle = sec.accent;
+        g.fillRect(4, 4, 14, h - 8);
+        g.fillStyle = '#1f2328';
+        g.font = '600 52px sans-serif';
         g.textBaseline = 'middle';
-        g.fillText(sec.icon, 30, h / 2 + 4);
-        g.fillStyle = '#fff';
-        g.font = 'bold 56px sans-serif';
-        g.fillText(sec.label, 118, h / 2 + 3);
+        g.fillText(sec.label.toUpperCase(), 48, h / 2 + 3);
       }), transparent: true, depthWrite: false }));
-      sign.scale.set(4.4, 1.1, 1);
+      sign.scale.set(3.6, 0.9, 1);
       sign.position.set(sec.x - 3.4, 3.4, sec.z < 0 ? back + 0.6 : back - 0.6);
       S.add(sign);
       // mesas
@@ -474,12 +461,11 @@ export class OfficeWorld {
         const dz = sec.z + oz;
         this.addDesk(c, dx, dz, sec);
       });
-      S.add(plant(sec.x + (sec.x > 0 ? -5 : 5) * 0.98, sec.z < 0 ? back + 0.6 : back - 0.6, 1.1));
     });
 
     // sala de reunião
     const mr = { x0: 18.4, x1: 27, z0: -12.6, z1: -3.6 };
-    const mrFloor = new THREE.Mesh(new THREE.PlaneGeometry(mr.x1 - mr.x0, mr.z1 - mr.z0), mat('#d6d9e0', { roughness: 0.9 }));
+    const mrFloor = new THREE.Mesh(new THREE.PlaneGeometry(mr.x1 - mr.x0, mr.z1 - mr.z0), mat('#e3e5e8', { roughness: 0.9 }));
     mrFloor.rotation.x = -Math.PI / 2;
     mrFloor.position.set((mr.x0 + mr.x1) / 2, 0.013, (mr.z0 + mr.z1) / 2);
     mrFloor.receiveShadow = true;
@@ -492,22 +478,32 @@ export class OfficeWorld {
     S.add(box(2.2, 2.4, 0.08, glassWall, mr.x0 + 1.1, 1.2, mr.z1));
     S.add(box(4.6, 2.4, 0.08, glassWall, mr.x1 - 2.3, 1.2, mr.z1));
     S.add(box(0.1, 0.1, mr.z1 - mr.z0, frame, mr.x0, 2.4, (mr.z0 + mr.z1) / 2));
-    const table = box(4.6, 0.12, 2, mat('#7a5a3a', { roughness: 0.5 }), 23, 0.78, -8);
+    const table = box(4.6, 0.1, 2, mat('#cdb89c', { roughness: 0.55 }), 23, 0.78, -8);
     S.add(table);
     S.add(box(0.3, 0.72, 0.3, mat('#333'), 23, 0.36, -8));
     this.meetingSeats = [];
     [-1.6, 0, 1.6].forEach((ox) => [[-9.55, 0], [-6.45, Math.PI]].forEach(([z, ry]) => {
-      const ch = chair('#4b5563');
+      const ch = chair('#3a3f47');
       ch.position.set(23 + ox, 0, z + (ry ? 0.25 : -0.25));
       ch.rotation.y = ry;
       S.add(ch);
       this.meetingSeats.push({ p: v2(23 + ox, z), face: ry ? Math.PI : 0, sit: true, approach: [v2(21.6, 0), v2(21.6, -4.5), v2(23 + ox + 0.01, z + (ry ? 1.2 : -1.2) * 0)].slice(0, 2) });
     }));
+    const lampM = mat('#2b2d31', { roughness: 0.4 });
+    [-1.4, 1.4].forEach((ox) => {
+      S.add(box(0.02, 1.0, 0.02, lampM, 23 + ox, 2.6, -8));
+      const shade = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.32, 0.26, 20, 1, true), mat('#2b2d31', { side: THREE.DoubleSide }));
+      shade.position.set(23 + ox, 2.0, -8);
+      S.add(shade);
+      const bulb = new THREE.PointLight('#ffd9a8', 1.2, 4.5, 2);
+      bulb.position.set(23 + ox, 1.85, -8);
+      S.add(bulb);
+    });
     const tvTex = canvasTex(512, 256, (g, w, h) => {
       g.fillStyle = '#111';
       g.fillRect(0, 0, w, h);
-      g.fillStyle = '#e8c547';
-      g.font = 'bold 44px sans-serif';
+      g.fillStyle = '#ffffff';
+      g.font = '600 44px sans-serif';
       g.fillText('Reunião de alinhamento', 28, 70);
       g.fillStyle = '#ddd';
       g.font = '30px sans-serif';
@@ -516,7 +512,7 @@ export class OfficeWorld {
     S.add(box(3.6, 1.9, 0.08, new THREE.MeshBasicMaterial({ map: tvTex }), 23, 1.9, -12.7));
 
     // copa / lounge
-    const lounge = new THREE.Mesh(new THREE.PlaneGeometry(8.6, 8.8), mat('#efe0c6', { roughness: 0.95 }));
+    const lounge = new THREE.Mesh(new THREE.PlaneGeometry(8.6, 8.8), mat('#e9e6e0', { roughness: 0.95 }));
     lounge.rotation.x = -Math.PI / 2;
     lounge.position.set(22.7, 0.013, 8);
     lounge.receiveShadow = true;
@@ -524,26 +520,29 @@ export class OfficeWorld {
     const counter = box(1, 1, 3.2, mat('#ffffff'), 26.4, 0.5, 6.4);
     S.add(counter);
     S.add(box(0.5, 0.6, 0.45, mat('#222'), 26.4, 1.3, 5.6));
-    S.add(box(0.08, 0.15, 0.2, mat('#e8c547', { emissive: '#e8c547', emissiveIntensity: 0.6 }), 26.13, 1.4, 5.6));
+    S.add(box(0.08, 0.15, 0.2, mat('#9ca3af'), 26.13, 1.4, 5.6));
     S.add(box(0.5, 0.6, 0.45, mat('#9ca3af'), 26.4, 1.3, 7.2));
-    const sofaM = mat('#e8c547', { roughness: 0.85 });
+    const sofaM = mat('#8d9198', { roughness: 0.9 });
     S.add(box(3.4, 0.45, 1.1, sofaM, 22.6, 0.32, 11.3));
     S.add(box(3.4, 0.7, 0.3, sofaM, 22.6, 0.7, 11.8));
     S.add(box(0.3, 0.6, 1.1, sofaM, 20.75, 0.5, 11.3));
     S.add(box(0.3, 0.6, 1.1, sofaM, 24.45, 0.5, 11.3));
-    S.add(box(1.6, 0.4, 0.9, mat('#7a5a3a'), 22.6, 0.2, 9.4));
+    S.add(box(1.6, 0.4, 0.9, mat('#cdb89c'), 22.6, 0.2, 9.4));
+    const rugL = new THREE.Mesh(new THREE.PlaneGeometry(4.6, 3.2), mat('#bfb4a3', { roughness: 1 }));
+    rugL.rotation.x = -Math.PI / 2;
+    rugL.position.set(22.6, 0.016, 10.2);
+    S.add(rugL);
     const cooler = box(0.5, 1.3, 0.5, mat('#e5e7eb'), 19.4, 0.65, 11.6);
     S.add(cooler);
     S.add(box(0.42, 0.5, 0.42, new THREE.MeshStandardMaterial({ color: '#7cc4f5', transparent: true, opacity: 0.75 }), 19.4, 1.55, 11.6));
     S.add(plant(26.3, 11.6, 1.3));
-    S.add(plant(19.2, 4.2, 1));
     S.add(plant(-17.6, -11.8, 1.3));
     S.add(plant(-17.6, 11.6, 1.2));
     // estante
-    const shelfM = mat('#8b6a48');
+    const shelfM = mat('#cdb89c');
     S.add(box(3, 2.4, 0.5, shelfM, -15.5 + 21, 1.2, -12.5));
     for (let i = 0; i < 3; i++) for (let j = 0; j < 6; j++) {
-      S.add(box(0.3, 0.5, 0.35, mat(pick(['#e8c547', '#111', '#c2543a', '#3d6e9c', '#4f9a5b'])), 4.3 + j * 0.45, 0.55 + i * 0.72, -12.35));
+      S.add(box(0.3, 0.5, 0.35, mat(pick(['#2b2d31', '#6b7078', '#e5e5e2'])), 4.3 + j * 0.45, 0.55 + i * 0.72, -12.35));
     }
 
     this.coffeeSpots = [{ p: v2(25.5, 5.6), face: Math.PI / 2 }, { p: v2(25.5, 7.2), face: Math.PI / 2 }];
@@ -572,11 +571,11 @@ export class OfficeWorld {
   addDesk(c, dx, dz, sec) {
     const S = this.scene;
     const g = new THREE.Group();
-    const top = mat('#ffffff', { roughness: 0.35 });
-    const legM = mat('#3a3a3a');
+    const top = mat('#d9c7ab', { roughness: 0.5 });
+    const legM = mat('#2b2d31');
     g.add(box(2.2, 0.08, 1.1, top, 0, 0.76, 0));
     [[-1.02, -0.48], [1.02, -0.48], [-1.02, 0.48], [1.02, 0.48]].forEach(([x, z]) => g.add(box(0.06, 0.74, 0.06, legM, x, 0.37, z)));
-    g.add(box(0.5, 0.55, 0.9, mat(sec.accent || '#e8c547'), 0.75, 0.38, 0.05));
+    g.add(box(0.5, 0.55, 0.9, mat('#d4d6d9'), 0.75, 0.38, 0.05));
     // monitor (de costas para a câmera, tela para o personagem)
     const monitor = new THREE.Group();
     monitor.add(box(0.95, 0.58, 0.05, mat('#1f2328'), 0, 1.18, 0.28));
@@ -593,15 +592,18 @@ export class OfficeWorld {
     monitor.add(glow);
     g.add(monitor);
     g.add(box(0.6, 0.03, 0.2, mat('#e5e7eb'), -0.1, 0.81, -0.12));
-    const mug = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.05, 0.13, 10), mat(pick(['#e8c547', '#c2543a', '#3d6e9c', '#ffffff'])));
+    const mug = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.05, 0.13, 10), mat('#f4f4f2'));
     mug.position.set(-0.8, 0.86, 0.1);
     g.add(mug);
+    g.add(box(0.03, 0.42, 0.03, legM, -0.95, 1.0, 0.38));
+    g.add(box(0.22, 0.05, 0.12, legM, -0.88, 1.2, 0.33));
+    g.add(box(0.24, 0.02, 0.32, mat('#7b8794'), 0.3, 0.81, -0.28));
     const papers = box(0.35, 0.04, 0.26, mat('#ffffff'), 0.65, 0.82, -0.15);
     g.add(papers);
     g.position.set(dx, 0, dz);
     g.traverse((o) => { if (o.isMesh) { o.userData.charKey = c.key; this.pickables.push(o); } });
     S.add(g);
-    const ch = chair('#2f3640');
+    const ch = chair('#3a3f47');
     ch.position.set(dx, 0, dz - 0.95);
     S.add(ch);
     const side = dx > sec.x ? 1 : -1;
@@ -620,14 +622,14 @@ export class OfficeWorld {
     const g = this.boardCanvas.getContext('2d');
     const W = 1024;
     const H = 512;
-    g.fillStyle = '#fbfaf5';
+    g.fillStyle = '#ffffff';
     g.fillRect(0, 0, W, H);
-    g.fillStyle = '#111';
+    g.fillStyle = '#1f2328';
     g.fillRect(0, 0, W, 64);
-    g.fillStyle = '#e8c547';
-    g.font = 'bold 36px sans-serif';
+    g.fillStyle = '#ffffff';
+    g.font = '600 34px sans-serif';
     g.textBaseline = 'middle';
-    g.fillText('📋 Quadro de tarefas', 22, 33);
+    g.fillText('Quadro de tarefas', 22, 33);
     g.fillStyle = '#ddd';
     g.font = '24px sans-serif';
     g.textAlign = 'right';
@@ -636,8 +638,8 @@ export class OfficeWorld {
     const cw = (W - 24) / cols.length;
     cols.forEach((col, i) => {
       const x = 12 + i * cw;
-      g.fillStyle = '#efe9d8';
-      roundRect(g, x + 4, 76, cw - 8, H - 88, 14);
+      g.fillStyle = '#f0f0ee';
+      roundRect(g, x + 4, 76, cw - 8, H - 88, 10);
       g.fill();
       g.fillStyle = col.color;
       g.beginPath();
@@ -669,9 +671,10 @@ export class OfficeWorld {
     CHARS.forEach((c) => {
       const { group, parts } = buildPerson(c.look);
       const label = labelSprite();
-      label.position.y = 2.95;
+      label.position.y = 2.75;
+      label.visible = false;
       group.add(label);
-      const ring = new THREE.Mesh(new THREE.RingGeometry(0.42, 0.55, 32), new THREE.MeshBasicMaterial({ color: '#e8c547', transparent: true, opacity: 0, depthWrite: false }));
+      const ring = new THREE.Mesh(new THREE.RingGeometry(0.42, 0.55, 32), new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0, depthWrite: false }));
       ring.rotation.x = -Math.PI / 2;
       ring.position.y = 0.03;
       group.add(ring);
@@ -717,12 +720,14 @@ export class OfficeWorld {
   select(key) {
     if (this.selected && this.chars[this.selected]) {
       this.chars[this.selected].ring.material.opacity = 0;
+      this.chars[this.selected].label.visible = false;
       this.refreshLabel(this.chars[this.selected], false);
     }
     this.selected = key;
     const ch = this.chars[key];
     if (ch) {
-      ch.ring.material.opacity = 0.9;
+      ch.ring.material.opacity = 0.7;
+      ch.label.visible = true;
       this.refreshLabel(ch, true);
       this.focusTarget = new THREE.Vector3(ch.pos.x, 0, ch.pos.y);
       this.focusZoom = Math.max(this.zoom(), 1.8);
@@ -1016,7 +1021,8 @@ export class OfficeWorld {
 
   highlight(key, on) {
     const ch = this.chars[key];
-    ch?.group.userData.mats?.forEach((m) => { m.emissive.set(on ? '#444' : '#000'); });
+    ch?.group.userData.mats?.forEach((m) => { m.emissive.set(on ? '#222' : '#000'); });
+    if (ch) ch.label.visible = on || this.selected === key;
   }
   pickAt(e) {
     const r = this.renderer.domElement.getBoundingClientRect();

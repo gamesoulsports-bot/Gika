@@ -10,7 +10,7 @@ import { KeyModal, RoomChat } from '../../components/AgentChat.jsx';
 
 /** Painel lateral da sala: equipe, fila de cada bonequinho e conversa com a IA. */
 function RoomPanel({ room, people, aiAgent, ai, focus, setFocus, onClose, onMin, onChanged, isAdmin, openKey }) {
-  const [, label, icon] = room;
+  const [, label] = room;
   const [view, setView] = useState(aiAgent ? 'chat' : 'fila');
   const total = people.reduce((n, a) => n + a.items.length, 0);
   useEffect(() => { if (focus) setView('fila'); }, [focus]);
@@ -18,7 +18,7 @@ function RoomPanel({ room, people, aiAgent, ai, focus, setFocus, onClose, onMin,
   return (
     <aside className="ro-panel">
       <div className="ro-head">
-        <div className="ro-title"><span className="ro-icon">{icon}</span><div><h2>{label}</h2><div className="ro-sub">{aiAgent ? (ai.status.configured ? <><i className="ro-online" />Online</> : 'IA desligada') : `${people.length} na sala`}</div></div></div>
+        <div className="ro-title"><div><h2>{label}</h2><div className="ro-sub">{aiAgent ? (ai.status.configured ? <><i className="ro-online" />Online</> : 'IA desligada') : `${people.length} na sala`}</div></div></div>
         <div className="row" style={{ gap: 2 }}>
           <button className="btn sm ghost" onClick={onMin} aria-label="Minimizar" title="Minimizar">—</button>
           <button className="btn sm ghost" onClick={onClose} aria-label="Fechar" title="Fechar">✕</button>
@@ -128,12 +128,12 @@ export default function Agents() {
           </>
         )}
         <div className="ao-rooms">
-          {rooms.map(({ r: [key, label, icon], people }) => {
+          {rooms.map(({ r: [key, label], people }) => {
             const n = people.reduce((x, a) => x + a.items.length, 0);
             const hot = people.some((a) => a.items.some((i) => i.urgent));
             return (
               <button key={key} className={`ao-room ${sala === key ? 'on' : ''}`} onClick={() => openRoom(sala === key && !panelMin ? null : key)}>
-                <span>{icon}</span>{label}{n > 0 && <b className={hot ? 'hot' : ''}>{n}</b>}
+                {label}{n > 0 && <b className={hot ? 'hot' : ''}>{n}</b>}
               </button>
             );
           })}
@@ -152,7 +152,7 @@ export default function Agents() {
         ) : null} />
       {current && panelMin && (
         <button className="ro-dock" onClick={() => setPanelMin(false)} title="Abrir a sala">
-          <span>{current.r[2]}</span> Sala {current.r[1]} <b>▴</b>
+          Sala {current.r[1]} <b>▴</b>
           <i role="button" aria-label="Fechar" onClick={(e) => { e.stopPropagation(); openRoom(null); }}>✕</i>
         </button>
       )}

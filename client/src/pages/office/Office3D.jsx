@@ -21,36 +21,15 @@ const levelOf = (xp) => 1 + Math.floor(xp / XP_LEVEL);
 
 /** Rostinho do personagem (retratos da barra inferior e do painel). */
 function Face({ c, size = 44, status }) {
-  const l = c.look;
+  // Iniciais em círculo neutro (sem desenho de rosto).
   return (
-    <span className="o3-face" style={{ width: size, height: size, background: SEC[c.sector].color }}>
-      <svg viewBox="0 0 60 60" width={size} height={size} aria-hidden="true">
-        {l.long && <rect x="14" y="14" width="32" height="34" rx="12" fill={l.hair} />}
-        <rect x="12" y="46" width="36" height="20" rx="10" fill={l.shirt} />
-        <circle cx="30" cy="28" r="14" fill={l.skin} />
-        <path d="M16 26 Q17 12 30 12 Q43 12 44 26 Q37 18 30 19 Q23 18 16 26Z" fill={l.hair} />
-        {l.bun && <circle cx="30" cy="11" r="5" fill={l.hair} />}
-        <circle cx="25" cy="29" r="1.8" fill="#1c2529" />
-        <circle cx="35" cy="29" r="1.8" fill="#1c2529" />
-        {l.glasses && <g stroke="#222" strokeWidth="1.2" fill="none"><circle cx="25" cy="29" r="4" /><circle cx="35" cy="29" r="4" /></g>}
-        <path d="M25 35 Q30 39 35 35" stroke="#1c2529" strokeWidth="1.5" fill="none" strokeLinecap="round" />
-      </svg>
+    <span className="o3-face" style={{ width: size, height: size, background: '#e7e5e1', color: '#2b2d31', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontWeight: 600, fontSize: Math.round(size * 0.38), borderBottom: `2px solid ${SEC[c.sector].accent}` }}>
+      {c.name.slice(0, 2).toUpperCase()}
       {status && <i className="o3-dot" style={{ background: ST[status].color }} />}
     </span>
   );
 }
 
-function XpBar({ xp, small }) {
-  const lvl = levelOf(xp);
-  const pct = ((xp % XP_LEVEL) / XP_LEVEL) * 100;
-  return (
-    <div className={`o3-xp ${small ? 'small' : ''}`}>
-      <span className="o3-lvl">Nv {lvl}</span>
-      <span className="o3-xpbar"><i style={{ width: `${pct}%` }} /></span>
-      <span className="o3-xpn">{xp % XP_LEVEL}/{XP_LEVEL} XP</span>
-    </div>
-  );
-}
 
 function TaskForm({ agent, projects, onSave, compact }) {
   const [f, setF] = useState({ agent: agent || CHARS[0].key, title: '', project: '', priority: 'media', status: 'em_andamento', due_date: '' });
@@ -134,7 +113,7 @@ function AgentPanel({ c, info, tasks, queue, projects, onClose, onPatch, onDelet
       <div className="o3-panel-head" style={{ background: `linear-gradient(135deg, ${SEC[c.sector].accent}, #111 70%)` }}>
         <Face c={c} size={68} />
         <div className="grow">
-          <div className="o3-kicker">{SEC[c.sector].icon} {SEC[c.sector].label}</div>
+          <div className="o3-kicker">{SEC[c.sector].label}</div>
           <h2>{c.name}</h2>
           <div className="o3-role">{c.role}</div>
         </div>
@@ -142,11 +121,10 @@ function AgentPanel({ c, info, tasks, queue, projects, onClose, onPatch, onDelet
       </div>
       <div className="o3-panel-body">
         <div className="o3-status-line">
-          <span className="o3-status" style={{ background: st.color }}>{st.icon} {st.label}</span>
+          <span className="o3-status" style={{ background: st.color }}>{st.label}</span>
           <span className="muted small">{info.task || 'Sem tarefa em andamento'}</span>
         </div>
         <div className="o3-spec"><strong>Especialidade:</strong> {c.specialty}</div>
-        <XpBar xp={info.xp} />
         <div className="o3-mini-stats">
           <div><b>{open.length}</b><span>em aberto</span></div>
           <div><b>{done.length}</b><span>concluídas</span></div>
@@ -360,7 +338,6 @@ export default function Office3D({ embedded = false, roomPanel = null, onChat, o
   useEffect(() => { if (ready) world.current?.select(sel); }, [sel, ready]);
   const pickChar = (k) => { setSel(sel === k ? null : k); setBoard(false); if (k) onCloseRoom?.(); };
 
-  const teamXp = Object.values(info).reduce((n, i) => n + i.xp, 0);
   const counts = STATUS.map((s) => ({ ...s, n: Object.values(info).filter((i) => i.status === s.key).length }));
   const openTasks = (tasks || []).filter((t) => t.status !== 'concluida').length;
   const doneTasks = (tasks || []).filter((t) => t.status === 'concluida').length;
@@ -429,10 +406,9 @@ export default function Office3D({ embedded = false, roomPanel = null, onChat, o
         </div>}
         {embedded && <span className="o3-pill o3-clock">{clock || '--:--'}</span>}
         <div className="o3-team">
-          {counts.map((s) => <span key={s.key} className="o3-pill" title={s.label}><i style={{ background: s.color }} />{s.icon} {s.n}</span>)}
+          {counts.map((s) => <span key={s.key} className="o3-pill" title={s.label}><i style={{ background: s.color }} />{s.label} {s.n}</span>)}
           <span className="o3-pill">{openTasks} abertas</span>
           <span className="o3-pill">{doneTasks}</span>
-          <div className="o3-teamxp"><span>Equipe</span><XpBar xp={teamXp} small /></div>
         </div>
         <div className="o3-ctrl">
           <div className="o3-speed" role="group" aria-label="Velocidade">
@@ -457,7 +433,7 @@ export default function Office3D({ embedded = false, roomPanel = null, onChat, o
       <div className="o3-bar">
         {SECTORS.map((s) => (
           <div key={s.key} className="o3-bar-sec">
-            <span className="o3-bar-label">{s.icon} {s.label}</span>
+            <span className="o3-bar-label">{s.label}</span>
             <div className="o3-bar-people">
               {CHARS.filter((x) => x.sector === s.key).map((x) => (
                 <button key={x.key} className={`o3-portrait ${sel === x.key ? 'on' : ''}`} onClick={() => pickChar(x.key)} title={`${x.name} · ${x.role} · ${ST[info[x.key].status].label}`}>
