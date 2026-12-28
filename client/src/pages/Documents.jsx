@@ -52,7 +52,7 @@ function UploadModal({ studentId, business, initial, onClose, onDone }) {
             {VIS.filter(([k]) => k !== 'admin' || user.role === 'admin').map(([k, l]) => <option key={k} value={k}>{l}</option>)}
           </select>
           {errors.visibility && <span className="field-error">{errors.visibility}</span>}
-          <span className="small muted">{f.visibility === 'admin' ? 'Fica só no Escritório 360 → Documentação e Links, visível apenas para você. Não aparece nos Processos das empresas.' : 'Aparece para a equipe, inclusive na aba Documentos dos Processos da empresa.'}</span>
+          <span className="small muted">{f.visibility === 'admin' ? 'Fica só no Escritório 360 → Documentação e Links, visível apenas para você. Não aparece na página Documentos.' : 'Aparece para a equipe, na página Documentos da empresa (Gestão → Documentos).'}</span>
         </label>
         <label className="field full">Observações<textarea value={f.notes || ''} onChange={(e) => setF({ ...f, notes: e.target.value })} /></label>
       </div>

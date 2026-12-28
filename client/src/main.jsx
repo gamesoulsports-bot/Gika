@@ -51,6 +51,7 @@ const pages = {
   comunicacao: lazy(() => import('./pages/Communication.jsx')),
   processos: lazy(() => import('./pages/Processes.jsx')),
   indicadores: lazy(() => import('./pages/Indicators.jsx')),
+  documentos: lazy(() => import('./pages/DocumentsLibrary.jsx')),
   documentacao: lazy(() => import('./pages/Documents.jsx')),
   usuarios: lazy(() => import('./pages/Admin.jsx')),
   configuracoes: lazy(() => import('./pages/Settings.jsx')),
@@ -66,7 +67,7 @@ const GROUP_ICON = { escritorio: <Icon d={ICONS.building} />, gika: <BizMark val
 const MENU = {
   escritorio: [
     ['Visão geral', [['ceo', 'CEO 360', '/', 'grid'], ['agentes', 'Agentes de IA', '/agentes', 'bot']]],
-    ['Gestão', [['estrategia', 'Estratégia', '/estrategia', 'target'], ['financeiro', 'Financeiro', '/financeiro', 'wallet'], ['marketing', 'Marketing', '/marketing', 'megaphone'], ['processos', 'Processos', '/processos', 'clipboard']]],
+    ['Gestão', [['estrategia', 'Estratégia', '/estrategia', 'target'], ['financeiro', 'Financeiro', '/financeiro', 'wallet'], ['marketing', 'Marketing', '/marketing', 'megaphone'], ['processos', 'Processos', '/processos', 'clipboard'], ['documentos', 'Documentos', '/documentos', 'file']]],
     ['Rotina', [['agenda', 'Agenda', '/agenda', 'calendar'], ['reunioes', 'Reuniões', '/reunioes', 'meeting'], ['tarefas', 'Checklists', '/tarefas', 'check']]],
     ['Pessoas', [['cultura', 'Cultura & Pessoas', '/cultura', 'heart'], ['onboarding', 'Onboarding Equipe', '/onboarding', 'userplus']]],
   ],
@@ -74,19 +75,19 @@ const MENU = {
     ['Visão geral', [['dashboard', 'Dashboard Geral', '/gika', 'grid']]],
     ['Comercial', [['crm_g3', 'CRM Grupo G3', '/crm-g3?empresa=gika&so=1', 'funnel'], ['alunos', 'Gestão de Alunos', '/alunos', 'idcard'], ['programas', 'Programas e Serviços', '/programas', 'box']]],
     ['Operação', [['consultoria', 'Consultoria Online', '/consultoria', 'laptop'], ['treinamentos', 'Treinos e Avaliações', '/treinamentos', 'dumbbell'], ['agenda', 'Agenda e Atendimentos', '/agenda?empresa=gika&so=1', 'calendar']]],
-    ['Gestão', [['financeiro', 'Financeiro', '/financeiro?empresa=gika&so=1', 'wallet'], ['indicadores', 'Indicadores e Relatórios', '/indicadores', 'chart'], ['processos', 'Processos e Operação', '/processos?empresa=gika&so=1', 'clipboard'], ['onboarding', 'Onboarding e Integração', '/onboarding?empresa=gika&so=1', 'userplus']]],
+    ['Gestão', [['financeiro', 'Financeiro', '/financeiro?empresa=gika&so=1', 'wallet'], ['indicadores', 'Indicadores e Relatórios', '/indicadores', 'chart'], ['processos', 'Processos e Operação', '/processos?empresa=gika&so=1', 'clipboard'], ['documentos', 'Documentos', '/documentos?empresa=gika&so=1', 'file'], ['onboarding', 'Onboarding e Integração', '/onboarding?empresa=gika&so=1', 'userplus']]],
   ],
   gfit: [
     ['Visão geral', [['gfit', 'Dashboard Geral', '/gfit', 'grid']]],
     ['Comercial', [['crm_g3', 'CRM Grupo G3', '/crm-g3?empresa=gfit&so=1', 'funnel'], ['gfit_comercial', 'Funil Comercial', '/gfit-comercial', 'funnel'], ['gfit_clientes', 'Gestão de Assinantes', '/gfit-assinantes', 'idcard']]],
     ['Operação', [['gfit_produto', 'Produto e Roadmap', '/gfit-produto', 'rocket']]],
-    ['Gestão', [['financeiro', 'Financeiro', '/financeiro?empresa=gfit&so=1', 'wallet'], ['processos', 'Processos e Operação', '/processos?empresa=gfit&so=1', 'clipboard'], ['onboarding', 'Onboarding e Integração', '/onboarding?empresa=gfit&so=1', 'userplus']]],
+    ['Gestão', [['financeiro', 'Financeiro', '/financeiro?empresa=gfit&so=1', 'wallet'], ['processos', 'Processos e Operação', '/processos?empresa=gfit&so=1', 'clipboard'], ['documentos', 'Documentos', '/documentos?empresa=gfit&so=1', 'file'], ['onboarding', 'Onboarding e Integração', '/onboarding?empresa=gfit&so=1', 'userplus']]],
   ],
   gamesoul: [
     ['Visão geral', [['gamesoul', 'Dashboard Geral', '/gamesoul', 'grid']]],
     ['Comercial', [['crm_g3', 'CRM Grupo G3', '/crm-g3?empresa=gamesoul&so=1', 'funnel'], ['gs_pedidos', 'Pedidos', '/gamesoul-pedidos', 'cart']]],
     ['Operação', [['gs_produtos', 'Produtos e Estoque', '/gamesoul-produtos', 'box']]],
-    ['Gestão', [['financeiro', 'Financeiro', '/financeiro?empresa=gamesoul&so=1', 'wallet'], ['processos', 'Processos e Operação', '/processos?empresa=gamesoul&so=1', 'clipboard'], ['onboarding', 'Onboarding e Integração', '/onboarding?empresa=gamesoul&so=1', 'userplus']]],
+    ['Gestão', [['financeiro', 'Financeiro', '/financeiro?empresa=gamesoul&so=1', 'wallet'], ['processos', 'Processos e Operação', '/processos?empresa=gamesoul&so=1', 'clipboard'], ['documentos', 'Documentos', '/documentos?empresa=gamesoul&so=1', 'file'], ['onboarding', 'Onboarding e Integração', '/onboarding?empresa=gamesoul&so=1', 'userplus']]],
   ],
   sistema: [
     ['Administração', [['usuarios', 'Painel administrativo', '/admin', 'admin'], ['automacoes', 'Automações', '/automacoes', 'zap'], ['seguranca', 'Segurança e LGPD', '/seguranca', 'shield']]],
