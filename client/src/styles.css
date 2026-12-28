@@ -1610,3 +1610,11 @@ input, select, textarea { border-radius: 5px; }
 .sidebar nav .menu-group { padding: 2px 0; }
 .side-top .logo { font-size: 12px; padding-bottom: 6px; }
 .sidebar .user { padding-top: 8px; padding-bottom: 8px; font-size: 12px; }
+/* Ocupa toda a altura: a empresa aberta distribui os itens no espaço livre */
+.sidebar nav { display: flex; flex-direction: column; }
+.sidebar nav .menu-group.open:not(:first-child) { flex: 1 0 auto; display: flex; flex-direction: column; }
+.sidebar nav .menu-group.open:not(:first-child) .group-items.sectioned { flex: 1 0 auto; display: flex; flex-direction: column; justify-content: space-between; }
+.sidebar nav .menu-group.open:not(:first-child) .menu-sec { flex: 1 0 auto; display: flex; flex-direction: column; justify-content: space-evenly; max-height: 260px; }
+.sidebar nav a.mi { font-size: 13px; padding: 3px 10px; }
+.sidebar nav .group-btn { font-size: 13px; padding: 7px 8px; }
+.sidebar nav a.mi .mi-ic svg { width: 15px; height: 15px; }
