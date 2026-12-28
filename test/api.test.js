@@ -662,11 +662,13 @@ test('Dados de dezembro/2026 e planos foram carregados (sem duplicar)', async ()
   const models = (await admin('GET', '/data/business_models?limit=100')).body;
   assert.equal(models.length, 5);
   assert.equal((await admin('GET', '/data/business_models?business=gika')).body.length, 2);
-  const mel = (await admin('GET', '/data/ideas?category=processo&limit=100')).body;
-  assert.equal(mel.length, 7);
-  assert.equal(mel.filter((m) => m.business === 'gfit').length, 6);
+  // Melhorias das empresas foram para o Roadmap de cada uma.
+  const mel = (await admin('GET', '/data/product_items?type=melhoria&limit=100')).body;
+  assert.equal(mel.filter((m) => m.business === 'gfit' && /Banco de ideias/.test(m.description || '')).length, 6);
+  assert.equal((await admin('GET', '/data/ideas?business=gfit&limit=100')).body.length, 0);
   seed();
-  assert.equal((await admin('GET', '/data/ideas?category=processo&limit=100')).body.length, 7);
+  assert.equal((await admin('GET', '/data/ideas?business=gfit&limit=100')).body.length, 0);
+  assert.equal((await admin('GET', '/data/product_items?type=melhoria&limit=100')).body.filter((m) => m.business === 'gfit' && /Banco de ideias/.test(m.description || '')).length, 6);
   const runs = (await admin('GET', '/checklist-runs')).body.filter((l) => l.frequency === 'atendimento' && l.business === 'gika');
   assert.deepEqual(runs.map((l) => [l.stage, l.items.length]), [['venda', 13], ['pos_venda', 12], ['cancelamento', 10]]);
   const gf = (await admin('GET', '/checklist-runs')).body.filter((l) => l.frequency === 'atendimento' && l.business === 'gfit');

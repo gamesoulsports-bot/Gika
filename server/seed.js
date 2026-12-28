@@ -264,6 +264,21 @@ function upgrades() {
       setSetting('seed_version', 34);
     })();
   }
+  if (version < 35) {
+    db.transaction(() => {
+      // Banco de ideias, Melhorias e anotações de cada empresa passam para o Roadmap da empresa.
+      const CAT = { conteudo: 'Conteúdo', marketing: 'Marketing', produto: 'Produto / serviço', novos_negocios: 'Novos negócios', processo: 'Processo / melhoria' };
+      const ST = { nova: 'backlog', avaliando: 'backlog', aprovada: 'planejado', executada: 'publicado', descartada: 'backlog' };
+      const ins = db.prepare(`INSERT INTO product_items (business, type, title, priority, status, platform, description) VALUES (?, ?, ?, 'media', ?, 'todas', ?)`);
+      for (const i of db.prepare("SELECT * FROM ideas WHERE business IN ('gika','gfit','gamesoul')").all()) {
+        const desc = [i.description, `Veio do Banco de ideias da Estratégia (${CAT[i.category] || 'Outros'}).`, i.status === 'descartada' ? 'Estava marcada como descartada.' : null].filter(Boolean).join('\n');
+        ins.run(i.business, i.category === 'processo' ? 'melhoria' : 'ideia', i.title, ST[i.status] || 'backlog', desc);
+        db.prepare('DELETE FROM ideas WHERE id = ?').run(i.id);
+      }
+      db.prepare("UPDATE business_notes SET area = 'produto' WHERE area = 'estrategia' AND business IN ('gika','gfit','gamesoul')").run();
+      setSetting('seed_version', 35);
+    })();
+  }
 }
 
 // Primeiras tarefas da proprietária em "Minhas tarefas" (Onboarding Equipe). Liga o usuário dela a um cadastro na equipe se ainda não tiver.
@@ -598,7 +613,8 @@ function seedStrategy() {
   if (!db.prepare(`SELECT 1 FROM culture_items WHERE business = 'grupo' AND section = 'missao'`).get()) {
     create('culture_items', { business: 'grupo', section: 'missao', title: 'Missão do Ecossistema', content: mission, position: 0 }, SYS);
   }
-  const have = new Set(db.prepare(`SELECT title FROM ideas`).all().map((r) => normDesc(r.title)));
+  // Melhorias que já foram para o Roadmap da empresa não voltam para o Banco de ideias.
+  const have = new Set([...db.prepare(`SELECT title FROM ideas`).all(), ...db.prepare(`SELECT title FROM product_items`).all()].map((r) => normDesc(r.title)));
   for (const [business, title] of MELHORIAS) {
     if (!have.has(normDesc(title))) create('ideas', { business, category: 'processo', title, status: 'nova' }, SYS);
   }

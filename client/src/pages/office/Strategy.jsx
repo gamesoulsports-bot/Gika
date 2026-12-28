@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { ENTITIES, optionLabel } from '@shared/schema.js';
 import { br, data } from '../../api.js';
 import { EntityForm, EntityTable, Loading, PageHead, Tabs, useLoad } from '../../components/ui.jsx';
@@ -140,14 +140,17 @@ export default function Strategy() {
   const [business, setBusiness] = useBusiness();
   const [sp, setSp] = useSearchParams();
   const tab0 = sp.get('tab') || 'planejamento';
-  const tab = tab0 === 'anotacoes' ? 'planejamento' : tab0;
+  // Nas empresas, ideias e melhorias ficam no Roadmap de cada uma (Grupo e Pessoal seguem aqui).
+  const company = ['gika', 'gfit', 'gamesoul'].includes(business);
+  const tab = tab0 === 'anotacoes' || (company && (tab0 === 'ideias' || tab0 === 'melhorias')) ? 'planejamento' : tab0;
   const setTab = (t) => { const n = new URLSearchParams(sp); n.set('tab', t); setSp(n, { replace: true }); };
   const bp = business ? { business } : {};
   return (
     <div>
       <PageHead title="Estratégia" sub="Planejamento do ano, modelo de negócio, metas, indicadores e ideias de cada empresa." />
       <BusinessTabs value={business} onChange={setBusiness} />
-      <Tabs tabs={[['planejamento', 'Planejamento'], ['financeiro', 'Planejamento financeiro'], ['modelo', 'Modelo de negócio'], ['melhorias', 'Melhorias'], ['metas', 'Metas e planejamento'], ['indicadores', 'Indicadores'], ['ideias', 'Banco de ideias']]} value={tab} onChange={setTab} />
+      <Tabs tabs={[['planejamento', 'Planejamento'], ['financeiro', 'Planejamento financeiro'], ['modelo', 'Modelo de negócio'], ...(company ? [] : [['melhorias', 'Melhorias']]), ['metas', 'Metas e planejamento'], ['indicadores', 'Indicadores'], ...(company ? [] : [['ideias', 'Banco de ideias']])]} value={tab} onChange={setTab} />
+      {company && <div className="small muted" style={{ margin: '-4px 0 12px' }}>As ideias e melhorias desta empresa ficam no <Link to={`/gfit-produto?empresa=${business}`}>Roadmap</Link>.</div>}
       {tab === 'planejamento' && <StrategicPlan business={business} />}
       {tab === 'financeiro' && <FinancePlan business={business} />}
       {tab === 'modelo' && <BusinessModels business={business} />}
