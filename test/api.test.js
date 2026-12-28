@@ -712,7 +712,7 @@ test('Dados de dezembro/2026 e planos foram carregados (sem duplicar)', async ()
   const tp2 = (await admin('POST', '/data/training_plans', { student_id: st.id, name: 'Kanban', status: 'vencido' })).body;
   const dk2 = (await admin('GET', '/dashboard')).body;
   assert.equal(dk2.pendencies.plansToUpdate.find((x) => x.id === tp2.id).expired, true);
-  assert.equal((await admin('PUT', `/data/training_plans/${tp2.id}`, { status: 'revisao' })).status, 200);
+  assert.equal((await admin('PUT', `/data/training_plans/${tp2.id}`, { status: 'rascunho' })).status, 200);
   const venda = runs[0];
   assert.equal((await admin('PUT', `/checklist-runs/${venda.id}`, { period_key: venda.period_key, done: [0, 1] })).status, 200);
   assert.deepEqual((await admin('GET', '/checklist-runs')).body.find((l) => l.id === venda.id).done, [0, 1]);
@@ -1293,7 +1293,7 @@ test('Envio para vários alunos: validações e canal desconectado', async () =>
 
 test('Treinos: exercícios e observações ficam separados do Planejamento estratégico', async () => {
   const st = (await admin('POST', '/data/students', { full_name: 'Aluno Treino Obs', category: 'presencial', status: 'ativo' })).body;
-  const plan = (await admin('POST', '/data/training_plans', { student_id: st.id, name: 'Treino Obs', status: 'revisao' })).body;
+  const plan = (await admin('POST', '/data/training_plans', { student_id: st.id, name: 'Treino Obs', status: 'rascunho' })).body;
   const ex = (await admin('POST', '/data/exercises', { name: 'Exercício Obs', category: 'forca' })).body;
   const item = await admin('POST', '/data/plan_exercises', { plan_id: plan.id, exercise_id: ex.id, week: 1, day_label: 'Treino A', sets: '3', reps: '10' });
   assert.equal(item.status, 201);

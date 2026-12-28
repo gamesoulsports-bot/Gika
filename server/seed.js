@@ -250,6 +250,13 @@ function upgrades() {
       setSetting('seed_version', 33);
     })();
   }
+  if (version < 34) {
+    db.transaction(() => {
+      // Status do treino igual às pastinhas: "Esperando aprovação" passa a ser "Em montagem".
+      db.prepare("UPDATE training_plans SET status = 'rascunho' WHERE status = 'revisao'").run();
+      setSetting('seed_version', 34);
+    })();
+  }
 }
 
 // Primeiras tarefas da proprietária em "Minhas tarefas" (Onboarding Equipe). Liga o usuário dela a um cadastro na equipe se ainda não tiver.

@@ -530,21 +530,20 @@ export function CheckinSender() {
 }
 
 // Pastinhas da lista de programas: separa por situação (em montagem, entregues/ativos, vencidos, encerrados).
-const FOLDERS = [ // mesmos nomes e mesma ordem do campo Status
-  ['rascunho', '📂 Em andamento', 'rascunho'],
-  ['revisao', '⏳ Esperando aprovação', 'revisao'],
-  ['entregue', '📁 Ativo', 'entregue'],
-  ['vencido', '⏰ Vencido', 'vencido'],
-  ['encerrado', '🗄 Encerrado', 'encerrado'],
+const FOLDERS = [ // mesmos nomes do campo Status
+  ['ativos', '📁 Entregues / ativos', 'entregue'],
+  ['montagem', '📂 Em montagem', 'rascunho,revisao'],
+  ['vencidos', '⏰ Vencidos', 'vencido'],
+  ['encerrados', '🗄 Encerrados', 'encerrado'],
   ['todos', '🗂 Todos', ''],
 ];
 function PlanFolders({ base = {}, onOpen, createLabel, emptyText }) {
-  const [folder, setFolder] = useState(() => localStorage.getItem('plan_folder2') || 'entregue');
+  const [folder, setFolder] = useState(() => localStorage.getItem('plan_folder') || 'ativos');
   const [rk] = useState(0);
   const all = useLoad(() => data.list('training_plans', base), [rk, folder, JSON.stringify(base)]);
   const rows = all.data || [];
   const count = (st) => (st ? rows.filter((r) => st.split(',').includes(r.status)).length : rows.length);
-  const pick = (k) => { setFolder(k); localStorage.setItem('plan_folder2', k); };
+  const pick = (k) => { setFolder(k); localStorage.setItem('plan_folder', k); };
   const cur = FOLDERS.find((f) => f[0] === folder) || FOLDERS[0];
   return (
     <div className="stack">

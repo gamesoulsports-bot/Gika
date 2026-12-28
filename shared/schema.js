@@ -457,7 +457,7 @@ export const ENTITIES = {
       { name: 'start_date', label: 'Início', type: 'date', default: 'today', list: true },
       { name: 'end_date', label: 'Término', type: 'date' },
       { name: 'review_date', label: 'Vencimento do treino', type: 'date', list: true },
-      { name: 'status', label: 'Status', type: 'select', options: [['rascunho', 'Em andamento'], ['revisao', 'Esperando aprovação'], ['entregue', 'Ativo'], ['vencido', 'Vencido'], ['encerrado', 'Encerrado']], required: true, default: 'rascunho', list: true, filter: true },
+      { name: 'status', label: 'Status', type: 'select', options: [['entregue', 'Entregue / ativo'], ['rascunho', 'Em montagem'], ['vencido', 'Vencido'], ['encerrado', 'Encerrado']], required: true, default: 'rascunho', list: true, filter: true },
       { name: 'delivered_at', label: 'Entregue em', type: 'date' },
       { name: 'notes', label: 'Observações', type: 'textarea' },
     ],
