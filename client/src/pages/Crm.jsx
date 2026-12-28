@@ -255,22 +255,30 @@ function WaBanner() {
 
 const BIZ_LABEL = { gika: 'Gika Treinadora', gfit: 'GFIT Trainer', gamesoul: 'Game Soul Sports' };
 
-export default function Crm() {
+export default function Crm({ embedded = false }) {
+  const ABA = embedded ? 'crm_aba' : 'aba'; // dentro do Onboarding, não briga com a aba da página
   const [params, setParams] = useSearchParams();
   const biz = BIZ_LABEL[params.get('empresa')] ? params.get('empresa') : 'gika';
   const { user } = useAuth();
   const canCom = can(user, 'comunicacao');
-  const [view, setView0] = useState(() => (params.get('aba') === 'comunicacao' && canCom ? 'comunicacao' : 'lista'));
-  const setView = (v) => { setView0(v); const n = new URLSearchParams(params); if (v === 'comunicacao') n.set('aba', v); else n.delete('aba'); setParams(n, { replace: true }); };
+  const [view, setView0] = useState(() => (params.get(ABA) === 'comunicacao' && canCom ? 'comunicacao' : 'lista'));
+  const setView = (v) => { setView0(v); const n = new URLSearchParams(params); if (v === 'comunicacao') n.set(ABA, v); else n.delete(ABA); setParams(n, { replace: true }); };
   const [open, setOpen] = useState(params.get('lead') ? Number(params.get('lead')) : null);
   const [creating, setCreating] = useState(false);
   const [rk, setRk] = useState(0);
   const bump = () => setRk((x) => x + 1);
   return (
     <div>
-      <PageHead title={biz === 'gika' ? 'CRM e funil comercial' : `CRM e Comercial — ${BIZ_LABEL[biz]}`} sub={`Acompanhamento de potenciais clientes${biz === 'gika' ? '' : ` da ${BIZ_LABEL[biz]}`}, do primeiro contato ao fechamento.`}>
-        <button className="btn primary" onClick={() => setCreating(true)}>+ Novo lead</button>
-      </PageHead>
+      {embedded ? (
+        <div className="row" style={{ justifyContent: 'space-between', margin: '4px 0 8px' }}>
+          <div className="muted small">Leads da {BIZ_LABEL[biz]}, do primeiro contato ao fechamento, e a comunicação com os alunos.</div>
+          <button className="btn primary" onClick={() => setCreating(true)}>+ Novo lead</button>
+        </div>
+      ) : (
+        <PageHead title={biz === 'gika' ? 'CRM e funil comercial' : `CRM e Comercial — ${BIZ_LABEL[biz]}`} sub={`Acompanhamento de potenciais clientes${biz === 'gika' ? '' : ` da ${BIZ_LABEL[biz]}`}, do primeiro contato ao fechamento.`}>
+          <button className="btn primary" onClick={() => setCreating(true)}>+ Novo lead</button>
+        </PageHead>
+      )}
       {biz === 'gika' && <WaBanner />}
       <Tabs tabs={[['lista', 'Lista'], ...(canCom ? [['comunicacao', '💬 Comunicação']] : [])]} value={view} onChange={setView} />
       {view === 'lista' && <EntityTable key={biz} entity="leads" params={{ business: biz }} reloadKey={rk} onRowClick={(r) => setOpen(r.id)} canCreate={false} />}

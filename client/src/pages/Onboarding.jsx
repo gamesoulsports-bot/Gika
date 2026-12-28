@@ -1,4 +1,5 @@
 import ClientEmails from './ClientEmails.jsx';
+import Crm from './Crm.jsx';
 import { useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { BUSINESSES, NOTE_AREAS, ONBOARDING_STAGES, ONBOARDING_STATUS, PRIORITIES, SYSTEM_PAGES, optionLabel } from '@shared/schema.js';
@@ -45,9 +46,11 @@ export default function Onboarding() {
     setParams(n, { replace: true });
   };
   const isCompany = ['gika', 'gfit', 'gamesoul'].includes(biz);
-  const view = (only ? ['equipe', 'app', 'clientes'] : ['equipe', 'minhas', 'app', 'clientes']).includes(params.get('aba')) && (params.get('aba') !== 'app' || biz === 'gfit') && (params.get('aba') !== 'clientes' || isCompany) ? params.get('aba') : 'tarefas';
+  const canCrm = can(user, 'crm');
+  const view = (only ? ['equipe', 'app', 'clientes', 'crm'] : ['equipe', 'minhas', 'app', 'clientes']).includes(params.get('aba')) && (params.get('aba') !== 'crm' || (biz === 'gika' && canCrm)) && (params.get('aba') !== 'app' || biz === 'gfit') && (params.get('aba') !== 'clientes' || isCompany) ? params.get('aba') : 'tarefas';
   const setView = (v) => {
     const n = new URLSearchParams(params);
+    n.delete('crm_aba');
     if (v === 'tarefas') n.delete('aba');
     else n.set('aba', v);
     setParams(n, { replace: true });
@@ -57,11 +60,12 @@ export default function Onboarding() {
   return (
     <div className="stack">
       <PageHead title={only ? `Onboarding — ${bizName(biz)}` : 'Onboarding Equipe'} sub="Cada colaborador entende a função, as responsabilidades e exatamente o que fazer, como fazer e quando entregar." />
-      <Tabs tabs={[['tarefas', '📋 Trilhas e tarefas'], ['equipe', '👥 Equipe'], ...(only ? [] : [['minhas', '✅ Minhas tarefas']]), ...(biz === 'gfit' ? [['app', '📱 Onboarding do app']] : []), ...(isCompany ? [['clientes', '✉️ Onboarding de clientes']] : [])]} value={view} onChange={setView} />
+      <Tabs tabs={[['tarefas', '📋 Trilhas e tarefas'], ['equipe', '👥 Equipe'], ...(only ? [] : [['minhas', '✅ Minhas tarefas']]), ...(biz === 'gfit' ? [['app', '📱 Onboarding do app']] : []), ...(isCompany ? [['clientes', '✉️ Onboarding de clientes']] : []), ...(only && biz === 'gika' && canCrm ? [['crm', '💼 CRM e Vendas']] : [])]} value={view} onChange={setView} />
       {!only && <BusinessTabs value={biz} onChange={(v) => { setBusiness(v); const n = new URLSearchParams(params); n.delete('trilha'); n.set('empresa', v); setParams(n, { replace: true }); }} include={COMPANIES} />}
 
       {view === 'app' && <AppOnboarding />}
       {view === 'clientes' && <ClientEmails biz={biz} />}
+      {view === 'crm' && <Crm embedded />}
       {view === 'equipe' && <OnboardingTeam biz={biz} reloadAll={reload} onOpenTrack={(row) => { const n = new URLSearchParams(params); n.delete('aba'); n.set('trilha', row.id); n.set('empresa', row.business); setParams(n, { replace: true }); if (row.business !== biz) setBusiness(row.business); }} />}
       {view === 'minhas' && <MyTasks />}
       {view === 'tarefas' && (

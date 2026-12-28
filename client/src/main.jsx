@@ -72,7 +72,7 @@ const MENU = {
   ],
   gika: [
     ['Visão geral', [['dashboard', 'Dashboard Geral', '/gika', 'grid']]],
-    ['Comercial', [['crm', 'CRM e Vendas', '/crm', 'users'], ['crm_g3', 'CRM Grupo G3', '/crm-g3?empresa=gika&so=1', 'funnel'], ['alunos', 'Gestão de Alunos', '/alunos', 'idcard'], ['programas', 'Programas e Serviços', '/programas', 'box']]],
+    ['Comercial', [['crm_g3', 'CRM Grupo G3', '/crm-g3?empresa=gika&so=1', 'funnel'], ['alunos', 'Gestão de Alunos', '/alunos', 'idcard'], ['programas', 'Programas e Serviços', '/programas', 'box']]],
     ['Operação', [['consultoria', 'Consultoria Online', '/consultoria', 'laptop'], ['treinamentos', 'Treinos e Avaliações', '/treinamentos', 'dumbbell'], ['agenda', 'Agenda e Atendimentos', '/agenda?empresa=gika&so=1', 'calendar']]],
     ['Gestão', [['financeiro', 'Financeiro', '/financeiro?empresa=gika&so=1', 'wallet'], ['indicadores', 'Indicadores e Relatórios', '/indicadores', 'chart'], ['processos', 'Processos e Operação', '/processos?empresa=gika&so=1', 'clipboard'], ['onboarding', 'Onboarding e Integração', '/onboarding?empresa=gika&so=1', 'userplus']]],
   ],
