@@ -1,3 +1,4 @@
+import ClientEmails from './ClientEmails.jsx';
 import { useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { BUSINESSES, NOTE_AREAS, ONBOARDING_STAGES, ONBOARDING_STATUS, PRIORITIES, SYSTEM_PAGES, optionLabel } from '@shared/schema.js';
@@ -43,7 +44,8 @@ export default function Onboarding() {
     n.set('trilha', id);
     setParams(n, { replace: true });
   };
-  const view = (only ? ['equipe', 'app'] : ['equipe', 'minhas', 'app']).includes(params.get('aba')) && (params.get('aba') !== 'app' || biz === 'gfit') ? params.get('aba') : 'tarefas';
+  const isCompany = ['gika', 'gfit', 'gamesoul'].includes(biz);
+  const view = (only ? ['equipe', 'app', 'clientes'] : ['equipe', 'minhas', 'app', 'clientes']).includes(params.get('aba')) && (params.get('aba') !== 'app' || biz === 'gfit') && (params.get('aba') !== 'clientes' || isCompany) ? params.get('aba') : 'tarefas';
   const setView = (v) => {
     const n = new URLSearchParams(params);
     if (v === 'tarefas') n.delete('aba');
@@ -55,10 +57,11 @@ export default function Onboarding() {
   return (
     <div className="stack">
       <PageHead title={only ? `Onboarding — ${bizName(biz)}` : 'Onboarding Equipe'} sub="Cada colaborador entende a função, as responsabilidades e exatamente o que fazer, como fazer e quando entregar." />
-      <Tabs tabs={[['tarefas', '📋 Trilhas e tarefas'], ['equipe', '👥 Equipe'], ...(only ? [] : [['minhas', '✅ Minhas tarefas']]), ...(biz === 'gfit' ? [['app', '📱 Onboarding do app']] : [])]} value={view} onChange={setView} />
+      <Tabs tabs={[['tarefas', '📋 Trilhas e tarefas'], ['equipe', '👥 Equipe'], ...(only ? [] : [['minhas', '✅ Minhas tarefas']]), ...(biz === 'gfit' ? [['app', '📱 Onboarding do app']] : []), ...(isCompany ? [['clientes', '✉️ Onboarding de clientes']] : [])]} value={view} onChange={setView} />
       {!only && <BusinessTabs value={biz} onChange={(v) => { setBusiness(v); const n = new URLSearchParams(params); n.delete('trilha'); n.set('empresa', v); setParams(n, { replace: true }); }} include={COMPANIES} />}
 
       {view === 'app' && <AppOnboarding />}
+      {view === 'clientes' && <ClientEmails biz={biz} />}
       {view === 'equipe' && <OnboardingTeam biz={biz} reloadAll={reload} onOpenTrack={(row) => { const n = new URLSearchParams(params); n.delete('aba'); n.set('trilha', row.id); n.set('empresa', row.business); setParams(n, { replace: true }); if (row.business !== biz) setBusiness(row.business); }} />}
       {view === 'minhas' && <MyTasks />}
       {view === 'tarefas' && (

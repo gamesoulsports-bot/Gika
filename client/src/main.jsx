@@ -78,13 +78,13 @@ const MENU = {
   ],
   gfit: [
     ['Visão geral', [['gfit', 'Dashboard Geral', '/gfit', 'grid']]],
-    ['Comercial', [['crm', 'CRM e Vendas', '/crm?empresa=gfit&so=1', 'users'], ['crm_g3', 'CRM Grupo G3', '/crm-g3?empresa=gfit&so=1', 'funnel'], ['gfit_comercial', 'Funil Comercial', '/gfit-comercial', 'funnel'], ['gfit_clientes', 'Gestão de Assinantes', '/gfit-assinantes', 'idcard']]],
+    ['Comercial', [['crm_g3', 'CRM Grupo G3', '/crm-g3?empresa=gfit&so=1', 'funnel'], ['gfit_comercial', 'Funil Comercial', '/gfit-comercial', 'funnel'], ['gfit_clientes', 'Gestão de Assinantes', '/gfit-assinantes', 'idcard']]],
     ['Operação', [['gfit_produto', 'Produto e Roadmap', '/gfit-produto', 'rocket']]],
     ['Gestão', [['financeiro', 'Financeiro', '/financeiro?empresa=gfit&so=1', 'wallet'], ['processos', 'Processos e Operação', '/processos?empresa=gfit&so=1', 'clipboard'], ['onboarding', 'Onboarding e Integração', '/onboarding?empresa=gfit&so=1', 'userplus']]],
   ],
   gamesoul: [
     ['Visão geral', [['gamesoul', 'Dashboard Geral', '/gamesoul', 'grid']]],
-    ['Comercial', [['crm', 'CRM e Vendas', '/crm?empresa=gamesoul&so=1', 'users'], ['crm_g3', 'CRM Grupo G3', '/crm-g3?empresa=gamesoul&so=1', 'funnel'], ['gs_pedidos', 'Pedidos', '/gamesoul-pedidos', 'cart']]],
+    ['Comercial', [['crm_g3', 'CRM Grupo G3', '/crm-g3?empresa=gamesoul&so=1', 'funnel'], ['gs_pedidos', 'Pedidos', '/gamesoul-pedidos', 'cart']]],
     ['Operação', [['gs_produtos', 'Produtos e Estoque', '/gamesoul-produtos', 'box']]],
     ['Gestão', [['financeiro', 'Financeiro', '/financeiro?empresa=gamesoul&so=1', 'wallet'], ['processos', 'Processos e Operação', '/processos?empresa=gamesoul&so=1', 'clipboard'], ['onboarding', 'Onboarding e Integração', '/onboarding?empresa=gamesoul&so=1', 'userplus']]],
   ],
