@@ -529,6 +529,36 @@ export function CheckinSender() {
   );
 }
 
+// Pastinhas da lista de programas: separa por situação (em montagem, entregues/ativos, vencidos, encerrados).
+const FOLDERS = [
+  ['ativos', '📁 Entregues / ativos', 'entregue'],
+  ['montagem', '📂 Em montagem', 'rascunho,revisao'],
+  ['vencidos', '⏰ Vencidos', 'vencido'],
+  ['encerrados', '🗄 Encerrados', 'encerrado'],
+  ['todos', '🗂 Todos', ''],
+];
+function PlanFolders({ base = {}, onOpen, createLabel, emptyText }) {
+  const [folder, setFolder] = useState(() => localStorage.getItem('plan_folder') || 'ativos');
+  const [rk] = useState(0);
+  const all = useLoad(() => data.list('training_plans', base), [rk, folder, JSON.stringify(base)]);
+  const rows = all.data || [];
+  const count = (st) => (st ? rows.filter((r) => st.split(',').includes(r.status)).length : rows.length);
+  const pick = (k) => { setFolder(k); localStorage.setItem('plan_folder', k); };
+  const cur = FOLDERS.find((f) => f[0] === folder) || FOLDERS[0];
+  return (
+    <div className="stack">
+      <div className="pl-folders">
+        {FOLDERS.map(([k, label, st]) => (
+          <button key={k} className={`pl-folder ${folder === k ? 'on' : ''}`} onClick={() => pick(k)}>
+            <span>{label}</span><strong>{all.data ? count(st) : '…'}</strong>
+          </button>
+        ))}
+      </div>
+      <EntityTable key={`${folder}-${rk}`} entity="training_plans" params={{ ...base, ...(cur[2] ? { status: cur[2] } : {}) }} reloadKey={rk} onRowClick={onOpen} createLabel={createLabel} emptyText={folder === 'todos' ? emptyText : 'Nenhum treino nesta pasta.'} />
+    </div>
+  );
+}
+
 export default function Trainings() {
   const [params, setParams] = useSearchParams();
   const planId = params.get('plan');
@@ -539,9 +569,9 @@ export default function Trainings() {
     <div>
       <PageHead title="Treinamentos" sub="Montagem de programas individuais por dia, semana, fase, objetivo e ciclo, com a lista de programas e a lista de treinos personal." />
       <Tabs tabs={[['planos', 'Lista de programas'], ['personal', 'Lista de treinos personal'], ['checkin', 'Check-in']]} value={tab} onChange={setTab} />
-      {tab === 'planos' && <EntityTable entity="training_plans" onRowClick={(r) => setParams({ plan: r.id })} createLabel="Novo programa de treino" />}
+      {tab === 'planos' && <PlanFolders onOpen={(r) => setParams({ plan: r.id })} createLabel="Novo programa de treino" />}
       {tab === 'checkin' && <CheckinSender />}
-      {tab === 'personal' && <EntityTable entity="training_plans" params={{ student_category: 'presencial' }} onRowClick={(r) => setParams({ plan: r.id })} createLabel="Novo treino personal" emptyText="Nenhum treino de aluno presencial (personal) cadastrado." />}
+      {tab === 'personal' && <PlanFolders base={{ student_category: 'presencial' }} onOpen={(r) => setParams({ plan: r.id })} createLabel="Novo treino personal" emptyText="Nenhum treino de aluno presencial (personal) cadastrado." />}
       {ex && <ExerciseDetail ex={ex} onClose={() => setEx(null)} />}
     </div>
   );
