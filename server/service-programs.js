@@ -70,3 +70,20 @@ export function seedServicePrograms() {
   }
   for (const [stage, list] of Object.entries(STEPS)) list.forEach((text, i) => create('program_steps', { stage, text, position: i, done: false }));
 }
+
+// Liga os planos que ainda não têm programa de serviço: performance → Performance Esportiva (03);
+// demais planos de acompanhamento (presencial, reabilitação, online) → Corpo Forte e Sem Dor (01).
+// Cursos e aula avulsa ficam sem programa. Dá para trocar editando o plano.
+export function linkPlansToServicePrograms() {
+  const byNum = Object.fromEntries(db.prepare('SELECT id, number FROM service_programs').all().map((r) => [r.number, r.id]));
+  if (!byNum[1]) return 0;
+  const plans = db.prepare("SELECT id, name, category FROM programs WHERE service_program_id IS NULL AND COALESCE(category, '') != 'curso'").all();
+  const upd = db.prepare('UPDATE programs SET service_program_id = ? WHERE id = ?');
+  let n = 0;
+  for (const p of plans) {
+    if (/avuls/i.test(p.name || '')) continue;
+    const target = p.category === 'performance' ? byNum[3] : byNum[1];
+    if (target) { upd.run(target, p.id); n += 1; }
+  }
+  return n;
+}
