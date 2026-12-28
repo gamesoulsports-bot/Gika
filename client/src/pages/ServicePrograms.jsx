@@ -1,8 +1,8 @@
 // Programas de serviço da Gika Treinadora: uma metodologia, três aplicações.
-import { useState } from 'react';
+import { createContext, useContext, useState } from 'react';
 import { ENTITIES, optionLabel } from '@shared/schema.js';
-import { data } from '../api.js';
-import { EntityForm, EntityTable, Loading, Tabs, useLoad, useToast } from '../components/ui.jsx';
+import { api, data } from '../api.js';
+import { EntityForm, EntityTable, Loading, Modal, Tabs, useLoad, useToast } from '../components/ui.jsx';
 
 const F = Object.fromEntries(ENTITIES.service_programs.fields.map((f) => [f.name, f]));
 const SF = Object.fromEntries(ENTITIES.program_steps.fields.map((f) => [f.name, f]));
@@ -56,7 +56,67 @@ const CHANGE = [
   ['Conhecimento centralizado', 'Conhecimento replicável'], ['Crescimento pela agenda', 'Crescimento pela capacidade operacional'],
 ];
 
+// Seções editáveis: o texto padrão vem acima; o que você editar fica salvo no sistema.
+const DEFAULTS = { journey: JOURNEY, phases: PHASES, fixed: FIXED, eval: EVAL, report: REPORT.map((x) => [x]), script: SCRIPT, change: CHANGE, kpis: KPIS };
+const HINT = {
+  journey: 'Uma etapa por linha: Título | Descrição',
+  phases: 'Uma fase por linha: Semanas | Nome | item; item; item',
+  fixed: 'Uma linha por par: Preestabelecido | Individualizado',
+  eval: 'Uma avaliação por linha: Avaliação | Corpo forte | Força e performance | Performance esportiva',
+  report: 'Um item do relatório por linha',
+  script: 'Uma etapa por linha: Nome da etapa | Mensagem',
+  change: 'Uma linha por par: Hoje | Futuro',
+  kpis: 'Um indicador por linha: Indicador | O que queremos entender',
+};
+const Ctx = createContext(null);
+const toText = (rows) => rows.map((r) => r.map((c) => (Array.isArray(c) ? c.join('; ') : c)).join(' | ')).join('\n');
+const fromText = (key, txt) => txt.split('\n').map((l) => l.trim()).filter(Boolean).map((l) => {
+  const cols = l.split('|').map((x) => x.trim());
+  if (key === 'phases') return [cols[0] || '', cols[1] || '', String(cols[2] || '').split(';').map((x) => x.trim()).filter(Boolean)];
+  return cols;
+});
+function useSection(key) {
+  const ctx = useContext(Ctx);
+  return ctx?.content?.[key] || DEFAULTS[key];
+}
+function EditBtn({ k, title }) {
+  const ctx = useContext(Ctx);
+  if (!ctx) return null;
+  return <button className="btn sm ghost" onClick={() => ctx.edit(k, title)} title={`Editar ${title}`}>✎ Editar</button>;
+}
+function SectionEditor({ k, title, rows, custom, onClose, onSaved }) {
+  const toast = useToast();
+  const [txt, setTxt] = useState(toText(rows));
+  const save = async (value) => {
+    try { const d = await api(`/metodologia/${k}`, { method: 'PUT', body: { rows: value } }); toast(value === null ? 'Texto padrão restaurado.' : 'Salvo.'); onSaved(d); } catch (e) { toast(e.message, 'error'); }
+  };
+  return (
+    <Modal title={`Editar: ${title}`} onClose={onClose} wide footer={
+      <div className="row" style={{ justifyContent: 'space-between', width: '100%' }}>
+        {custom ? <button className="btn ghost" onClick={() => { if (window.confirm('Voltar ao texto padrão desta seção?')) save(null); }}>Restaurar padrão</button> : <span />}
+        <div className="row"><button className="btn" onClick={onClose}>Cancelar</button><button className="btn primary" onClick={() => save(fromText(k, txt))}>Salvar</button></div>
+      </div>
+    }>
+      <div className="small muted" style={{ marginBottom: 6 }}>{HINT[k]}</div>
+      <textarea className="sp-editor" rows={Math.min(22, Math.max(8, rows.length + 3))} value={txt} onChange={(e) => setTxt(e.target.value)} />
+    </Modal>
+  );
+}
+
 export default function ServicePrograms() {
+  const [content, setContent] = useState(null);
+  const [editing, setEditing] = useState(null);
+  const st = useLoad(() => api('/metodologia').then((d) => { setContent(d); return d; }), []);
+  const ctx = { content: content || st.data, edit: (k, title) => setEditing({ k, title }) };
+  return (
+    <Ctx.Provider value={ctx}>
+      <ServiceProgramsInner />
+      {editing && <SectionEditor k={editing.k} title={editing.title} rows={ctx.content?.[editing.k] || DEFAULTS[editing.k]} custom={!!ctx.content?.[editing.k]} onClose={() => setEditing(null)} onSaved={(d) => { setContent(d); setEditing(null); }} />}
+    </Ctx.Provider>
+  );
+}
+
+function ServiceProgramsInner() {
   const [tab, setTab] = useState('fichas');
   return (
     <div className="stack sp">
@@ -166,28 +226,29 @@ function Ficha({ p, plans, onEdit }) {
 }
 
 function Journey() {
+  const JOURNEY = useSection('journey'); const PHASES = useSection('phases'); const FIXED = useSection('fixed');
   return (
     <div className="stack">
       <div className="card">
-        <h3 style={{ marginTop: 0 }}>Jornada padrão do aluno</h3>
+        <div className="spread"><h3 style={{ margin: 0 }}>Jornada padrão do aluno</h3><EditBtn k="journey" title="Jornada padrão do aluno" /></div>
         <div className="small muted" style={{ marginBottom: 10 }}>Independentemente do programa, todo aluno percorre o mesmo caminho.</div>
         <div className="sp-journey">
-          {JOURNEY.map(([t, d], i) => <div key={t} className="sp-step"><span className="sp-step-n">{String(i + 1).padStart(2, '0')}</span><strong>{t}</strong><span>{d}</span></div>)}
+          {JOURNEY.map(([t, d], i) => <div key={`${t}${i}`} className="sp-step"><span className="sp-step-n">{String(i + 1).padStart(2, '0')}</span><strong>{t}</strong><span>{d}</span></div>)}
         </div>
       </div>
       <div className="card">
-        <h3 style={{ marginTop: 0 }}>Modelo de ciclo — 12 semanas</h3>
+        <div className="spread" style={{ marginBottom: 10 }}><h3 style={{ margin: 0 }}>Modelo de ciclo — 12 semanas</h3><EditBtn k="phases" title="Modelo de ciclo" /></div>
         <div className="sp-phases">
           {PHASES.map(([w, t, items], i) => (
-            <div key={t} className={`sp-phase ph${i}`}><div className="sp-phase-w">{w}</div><strong>{t}</strong><ul>{items.map((x) => <li key={x}>{x}</li>)}</ul></div>
+            <div key={`${t}${i}`} className={`sp-phase ph${i % 4}`}><div className="sp-phase-w">{w}</div><strong>{t}</strong><ul>{(items || []).map((x) => <li key={x}>{x}</li>)}</ul></div>
           ))}
         </div>
         <div className="small muted" style={{ marginTop: 10 }}>As fases são uma referência organizacional, não uma periodização obrigatória: ajuste conforme a resposta individual do aluno.</div>
       </div>
       <div className="card">
-        <h3 style={{ marginTop: 0 }}>O que é preestabelecido e o que é individualizado</h3>
+        <div className="spread" style={{ marginBottom: 8 }}><h3 style={{ margin: 0 }}>O que é preestabelecido e o que é individualizado</h3><EditBtn k="fixed" title="Preestabelecido × individualizado" /></div>
         <table className="table sp-table"><thead><tr><th>Preestabelecido pela Gika</th><th>Individualizado para o aluno</th></tr></thead>
-          <tbody>{FIXED.map(([a, b]) => <tr key={a}><td>{a}</td><td>{b}</td></tr>)}</tbody></table>
+          <tbody>{FIXED.map(([a, b], i) => <tr key={`${a}${i}`}><td>{a}</td><td>{b}</td></tr>)}</tbody></table>
         <div className="small muted" style={{ marginTop: 8 }}>Você não precisa inventar um novo serviço a cada matrícula: encaixa o aluno no programa correto e personaliza a aplicação.</div>
       </div>
     </div>
@@ -195,15 +256,16 @@ function Journey() {
 }
 
 function Evaluations() {
+  const EVAL = useSection('eval'); const REPORT = useSection('report').map((r) => r[0]);
   return (
     <div className="stack">
       <div className="card">
-        <h3 style={{ marginTop: 0 }}>Avaliações de cada programa</h3>
+        <div className="spread" style={{ marginBottom: 8 }}><h3 style={{ margin: 0 }}>Avaliações de cada programa</h3><EditBtn k="eval" title="Avaliações de cada programa" /></div>
         <table className="table sp-table"><thead><tr><th>Avaliação</th><th>Corpo forte</th><th>Força e performance</th><th>Performance esportiva</th></tr></thead>
-          <tbody>{EVAL.map((r) => <tr key={r[0]}>{r.map((c, i) => <td key={i} className={c === '✓' ? 'sp-yes' : ''}>{c}</td>)}</tr>)}</tbody></table>
+          <tbody>{EVAL.map((r, j) => <tr key={`${r[0]}${j}`}>{r.map((c, i) => <td key={i} className={c === '✓' ? 'sp-yes' : ''}>{c}</td>)}</tr>)}</tbody></table>
       </div>
       <div className="card">
-        <h3 style={{ marginTop: 0 }}>Entrega ao aluno: relatório de evolução</h3>
+        <div className="spread" style={{ marginBottom: 8 }}><h3 style={{ margin: 0 }}>Entrega ao aluno: relatório de evolução</h3><EditBtn k="report" title="Relatório de evolução" /></div>
         <div className="sp-chips">{REPORT.map((x) => <span key={x}>{x}</span>)}</div>
         <div className="small muted" style={{ marginTop: 8 }}>O resumo da evolução em PDF já está na ficha de cada aluno, em Acompanhamento e evolução.</div>
       </div>
@@ -213,15 +275,16 @@ function Evaluations() {
 
 function Commercial() {
   const toast = useToast();
+  const SCRIPT = useSection('script'); const CHANGE = useSection('change');
   const all = SCRIPT.map(([, t]) => t).join('\n\n');
   return (
     <div className="stack">
       <div className="card">
-        <div className="spread"><h3 style={{ margin: 0 }}>Roteiro de atendimento pelo WhatsApp</h3><button className="btn sm" onClick={() => { navigator.clipboard?.writeText(all); toast('Roteiro copiado'); }}>Copiar tudo</button></div>
+        <div className="spread"><h3 style={{ margin: 0 }}>Roteiro de atendimento pelo WhatsApp</h3><div className="row"><EditBtn k="script" title="Roteiro de atendimento" /><button className="btn sm" onClick={() => { navigator.clipboard?.writeText(all); toast('Roteiro copiado'); }}>Copiar tudo</button></div></div>
         <div className="small muted" style={{ margin: '4px 0 10px' }}>A conversa começa pelo objetivo, não por "quantas vezes por semana".</div>
         <div className="sp-script">
           {SCRIPT.map(([t, m], i) => (
-            <div key={t} className="sp-msg">
+            <div key={`${t}${i}`} className="sp-msg">
               <div className="sp-msg-h"><span>Etapa {i + 1} — {t}</span><button className="pf-ic" title="Copiar" onClick={() => { navigator.clipboard?.writeText(m); toast('Copiado'); }}>📋</button></div>
               <div className="sp-bubble">{m}</div>
             </div>
@@ -229,9 +292,9 @@ function Commercial() {
         </div>
       </div>
       <div className="card">
-        <h3 style={{ marginTop: 0 }}>O que muda no negócio</h3>
+        <div className="spread" style={{ marginBottom: 8 }}><h3 style={{ margin: 0 }}>O que muda no negócio</h3><EditBtn k="change" title="O que muda no negócio" /></div>
         <table className="table sp-table"><thead><tr><th>Hoje: venda de atendimento</th><th>Futuro: venda de programa</th></tr></thead>
-          <tbody>{CHANGE.map(([a, b]) => <tr key={a}><td>{a}</td><td><strong>{b}</strong></td></tr>)}</tbody></table>
+          <tbody>{CHANGE.map(([a, b], i) => <tr key={`${a}${i}`}><td>{a}</td><td><strong>{b}</strong></td></tr>)}</tbody></table>
       </div>
     </div>
   );
@@ -244,6 +307,7 @@ function Steps() {
   const [text, setText] = useState('');
   const state = useLoad(() => data.list('program_steps'), [rk]);
   const toggle = async (s) => { try { await data.update('program_steps', s.id, { ...s, done: !s.done }); setRk((x) => x + 1); } catch (e) { toast(e.message, 'error'); } };
+  const ren = async (s) => { const t = window.prompt('Editar item', s.text); if (!t || !t.trim() || t.trim() === s.text) return; try { await data.update('program_steps', s.id, { ...s, text: t.trim() }); setRk((x) => x + 1); } catch (e) { toast(e.message, 'error'); } };
   const del = async (s) => { if (!window.confirm(`Apagar "${s.text}"?`)) return; await data.remove('program_steps', s.id).catch((e) => toast(e.message, 'error')); setRk((x) => x + 1); };
   const add = async (e, stage, n) => { e.preventDefault(); if (!text.trim()) return; try { await data.create('program_steps', { stage, text: text.trim(), position: n, done: false }); setText(''); setAdding(null); setRk((x) => x + 1); } catch (er) { toast(er.message, 'error'); } };
   return (
@@ -268,6 +332,7 @@ function Steps() {
                       <div key={s.id} className={`sp-check ${s.done ? 'done' : ''}`}>
                         <button className={`pf-cb ${s.done ? 'on' : ''}`} onClick={() => toggle(s)} aria-label={s.done ? 'Desfazer' : 'Marcar como feito'}>{s.done ? '✓' : ''}</button>
                         <span className="grow">{s.text}</span>
+                        <button className="pf-ic sp-del" title="Editar" onClick={() => ren(s)}>✎</button>
                         <button className="pf-ic sp-del" title="Apagar" onClick={() => del(s)}>🗑</button>
                       </div>
                     ))}
@@ -286,11 +351,12 @@ function Steps() {
 }
 
 function Indicators() {
+  const KPIS = useSection('kpis');
   return (
     <div className="card">
-      <h3 style={{ marginTop: 0 }}>O que medir para saber se está funcionando</h3>
+      <div className="spread" style={{ marginBottom: 8 }}><h3 style={{ margin: 0 }}>O que medir para saber se está funcionando</h3><EditBtn k="kpis" title="Indicadores" /></div>
       <table className="table sp-table"><thead><tr><th>Indicador</th><th>O que queremos entender</th></tr></thead>
-        <tbody>{KPIS.map(([a, b]) => <tr key={a}><td><strong>{a}</strong></td><td>{b}</td></tr>)}</tbody></table>
+        <tbody>{KPIS.map(([a, b], i) => <tr key={`${a}${i}`}><td><strong>{a}</strong></td><td>{b}</td></tr>)}</tbody></table>
       <div className="small muted" style={{ marginTop: 8 }}>Principalmente receita por hora de trabalho e tempo administrativo: o objetivo não é só ter mais alunos, mas melhorar a eficiência da Gika. O ticket médio já aparece no Financeiro.</div>
     </div>
   );

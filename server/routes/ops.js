@@ -1,6 +1,6 @@
 import { protocolDocx, protocolPdf } from '../protocol-export.js';
 import express from 'express';
-import { db, audit, getSettings } from '../db.js';
+import { db, audit, getSettings, setSetting } from '../db.js';
 import { HttpError, create, update, getOne, today, registerStudentPayment } from '../crud.js';
 import { requireModule, requireRole, canAccess } from '../auth.js';
 import { dashboard, indicators, pendencies, addDays } from '../metrics.js';
@@ -467,6 +467,25 @@ r.post('/para-fechar/ocultar', (req, res) => {
   db.prepare('INSERT OR IGNORE INTO hidden_pending (user_id, key) VALUES (?, ?)').run(req.user.id, key);
   res.status(204).end();
 });
+// Metodologia dos programas de serviço: textos das seções (jornada, ciclo, tabelas, roteiro) editáveis.
+const SP_KEYS = ['journey', 'phases', 'fixed', 'eval', 'report', 'script', 'change', 'kpis'];
+const spContent = () => { try { return JSON.parse(getSettings().sp_content || '{}'); } catch { return {}; } };
+r.get('/metodologia', requireModule('programas', 'ver'), (req, res) => res.json(spContent()));
+r.put('/metodologia/:key', requireModule('programas', 'editar'), (req, res) => {
+  const key = req.params.key;
+  if (!SP_KEYS.includes(key)) throw new HttpError(400, 'Seção desconhecida.');
+  const rows = req.body?.rows;
+  const all = spContent();
+  if (rows === null) delete all[key];
+  else {
+    if (!Array.isArray(rows) || rows.length > 60) throw new HttpError(400, 'Conteúdo inválido.');
+    all[key] = rows.map((r0) => (Array.isArray(r0) ? r0 : [r0]).slice(0, 6).map((c) => (Array.isArray(c) ? c.slice(0, 20).map((x) => String(x).slice(0, 300)) : String(c ?? '').slice(0, 600))));
+  }
+  setSetting('sp_content', JSON.stringify(all));
+  audit({ user: req.user, entity: 'service_programs', action: 'update', summary: `Metodologia: seção "${key}" ${rows === null ? 'restaurada' : 'editada'}` });
+  res.json(all);
+});
+
 r.delete('/foco/:id', (req, res) => {
   removeFocus(req.user.id, id(req));
   res.status(204).end();
