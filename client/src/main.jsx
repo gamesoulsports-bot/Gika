@@ -214,7 +214,8 @@ function Shell({ user, logout }) {
             const secs = (MENU[g] || []).filter(([t]) => g !== 'escritorio' || t === 'Rotina').map(([t, list]) => [t, list.filter(([mod]) => can(user, mod))]).filter(([, list]) => list.length);
             const foot = MENU_FOOT[g] && can(user, 'configuracoes');
             if (!secs.length && !foot) return null;
-            const isOpen = g === tourGroup || (openGroups[g] ?? g === currentGroup);
+            const fixed = g === 'escritorio'; // Escritório 360 (Rotina) fica sempre aberto
+            const isOpen = fixed || g === tourGroup || (openGroups[g] ?? g === currentGroup);
             const link = ([mod, label, to, ic]) => (
               <Link key={to} to={to} className={`mi ${activeItem?.g === g && activeItem?.to === to ? 'active' : ''}`}>
                 <span className="mi-ic"><Icon d={ICONS[ic]} size={17} /></span>{label}
@@ -222,8 +223,8 @@ function Shell({ user, logout }) {
             );
             return (
               <div key={g} className={`menu-group ${isOpen ? 'open' : ''}`}>
-                <button className="group-btn" title={glabel} onClick={() => { if (collapsed) { toggleCollapsed(); toggleGroup(g, true); } else toggleGroup(g, !isOpen); }} aria-expanded={isOpen}>
-                  <span className="gi">{GROUP_ICON[g]}</span><span className="grow">{glabel}</span><span className="chev">▸</span>
+                <button className={`group-btn ${fixed ? 'fixed' : ''}`} title={collapsed ? glabel : undefined} onClick={() => { if (collapsed) { toggleCollapsed(); toggleGroup(g, true); } else if (!fixed) toggleGroup(g, !isOpen); }} aria-expanded={isOpen}>
+                  <span className="gi">{GROUP_ICON[g]}</span><span className="grow">{glabel}</span>{!fixed && <span className="chev">▸</span>}
                 </button>
                 {isOpen && (
                   <div className="group-items sectioned">
