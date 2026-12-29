@@ -1462,4 +1462,6 @@ test('Game Soul: troca e devolução mexe no pedido, no estoque e no Financeiro'
   await admin('PUT', `/data/gs_returns/${r2.id}`, { status: 'resolvida', product_ok: true });
   assert.equal(await stock(), 9);
   assert.equal((await admin('GET', `/data/gs_orders/${o2.id}`)).body.status, 'entregue');
+  const pdf = await admin('GET', `/gs-returns/${r.id}/pdf`);
+  assert.equal(pdf.status, 200);
 });

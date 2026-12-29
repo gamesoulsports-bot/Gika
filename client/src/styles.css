@@ -1657,3 +1657,4 @@ input, select, textarea { border-radius: 5px; }
 .rt-bar i { display: block; height: 8px; background: #e8c547; border-radius: 9px; margin-bottom: 2px; }
 @media (max-width: 900px) { .rt-kpis { grid-template-columns: 1fr 1fr; } .rt-grid { grid-template-columns: 1fr; } }
 .badge.red { background: #fde8e6; color: #b42318; }
+.rt-pdf-float { position: fixed; right: 24px; bottom: 24px; z-index: 1200; }

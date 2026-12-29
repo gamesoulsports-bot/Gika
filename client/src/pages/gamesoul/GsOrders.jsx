@@ -26,7 +26,7 @@ function Deadline({ r }) {
   return <span className={`small ${days < 0 ? 'rt-late' : days <= 2 ? 'rt-warn' : 'muted'}`}>{days < 0 ? `prazo vencido há ${-days} dia(s)` : days === 0 ? 'prazo vence hoje' : `faltam ${days} dia(s) do prazo`}</span>;
 }
 
-function Returns({ rk, onEdit }) {
+function Returns({ rk, onEdit, onNew }) {
   const year = todayStr().slice(0, 4);
   const month = todayStr().slice(0, 7);
   const state = useLoad(() => Promise.all([data.list('gs_returns', { limit: 500 }), data.list('gs_orders', { from: `${year}-01-01`, limit: 2000 })]), [rk]);
@@ -42,6 +42,7 @@ function Returns({ rk, onEdit }) {
         const max = Math.max(1, ...reasons.map(([, n]) => n));
         return (
           <div className="stack">
+            <div className="spread"><span className="small muted">Clique numa troca para editar. O PDF é o formulário pronto para imprimir ou enviar ao cliente.</span><button className="btn primary" onClick={onNew}>+ Nova troca / devolução</button></div>
             <div className="rt-kpis">
               <div><b>{open.length}</b><span>em aberto</span></div>
               <div><b>{doneYear.length}</b><span>resolvidas no ano</span></div>
@@ -58,6 +59,7 @@ function Returns({ rk, onEdit }) {
                       <Steps status={r.status} />
                     </div>
                     <Deadline r={r} />
+                    <a className="btn sm" href={`/api/gs-returns/${r.id}/pdf`} target="_blank" rel="noreferrer" onClick={(e) => e.stopPropagation()}>Baixar PDF</a>
                   </div>
                 ))}
               </div>
@@ -97,10 +99,12 @@ export default function GsOrders() {
             <>
               {NEXT[r.status] && <button className="btn sm" onClick={() => data.update('gs_orders', r.id, { status: NEXT[r.status][0] }).then(reload).catch((e) => toast(e.message, 'error'))}>{NEXT[r.status][1]}</button>}
               {['pago', 'enviado', 'entregue', 'em_troca'].includes(r.status) && <button className="btn sm rt-btn" onClick={() => startReturn(r)}>{r.status === 'em_troca' ? 'Ver troca' : 'Troca / devolução'}</button>}
+              {(() => { const t = rets.find((x) => x.order_id === r.id); return t ? <a className="btn sm" href={`/api/gs-returns/${t.id}/pdf`} target="_blank" rel="noreferrer">PDF</a> : null; })()}
             </>
           )} />
       )}
-      {tab === 'trocas' && <Returns rk={rk} onEdit={setForm} />}
+      {tab === 'trocas' && <Returns rk={rk} onEdit={setForm} onNew={() => setForm({ opened_at: todayStr(), deadline: addDays(todayStr(), 7), status: 'aberta' })} />}
+      {form?.id && <div className="rt-pdf-float"><a className="btn" href={`/api/gs-returns/${form.id}/pdf`} target="_blank" rel="noreferrer">Baixar PDF do formulário</a></div>}
       {form && <EntityForm entity="gs_returns" initial={form} onClose={() => setForm(null)} onSaved={() => { setForm(null); setRk((x) => x + 1); toast('Troca / devolução salva.'); }} />}
     </div>
   );
