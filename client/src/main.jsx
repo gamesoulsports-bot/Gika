@@ -12,12 +12,14 @@ const PrivacyPolicy = lazy(() => import('./pages/PrivacyPolicy.jsx'));
 const Security = lazy(() => import('./pages/Security.jsx'));
 const SecretaryBubble = lazy(() => import('./components/SecretaryBubble.jsx'));
 import NoticeBell from './components/NoticeBell.jsx';
+import { MobileNav, QuickAdd, SearchBox } from './components/TopTools.jsx';
+import { is50, setVersion } from './version.js';
 const StudentForm = lazy(() => import('./pages/StudentForm.jsx'));
 import { AuthCtx, can } from './auth.js';
 import './styles.css';
 
 const pages = {
-  ceo: lazy(() => import('./pages/office/Ceo.jsx')),
+  ceo: is50 ? lazy(() => import('./pages/office/Ceo.jsx')) : lazy(() => import('./pages/office/Home.jsx')),
   escritorio_virtual: () => <Navigate to="/agentes?tab=escritorio" replace />,
   agentes: lazy(() => import('./pages/office/Agents.jsx')),
   automacoes: lazy(() => import('./pages/Automations.jsx')),
@@ -94,6 +96,10 @@ const MENU = {
     ['Arquivos', [['documentacao', 'Documentação e Links', '/documentacao', 'file'], ['acessos', 'Acessos (cofre)', '/acessos', 'lock']]],
   ],
 };
+// Versão nova: o menu do Escritório 360 fica inteiro na lateral, em uma lista só (na 5.0 ele se dividia com a barra de cima).
+if (!is50) {
+  MENU.escritorio = [['', [['ceo', 'Início', '/', 'grid'], ['agenda', 'Agenda', '/agenda', 'calendar'], ['financeiro', 'Financeiro', '/financeiro', 'wallet'], ['marketing', 'Marketing', '/marketing', 'megaphone'], ['estrategia', 'Estratégia', '/estrategia', 'target'], ['processos', 'Processos', '/processos', 'clipboard'], ['tarefas', 'Checklists', '/tarefas', 'check'], ['reunioes', 'Reuniões', '/reunioes', 'meeting'], ['documentos', 'Documentos', '/documentos', 'file'], ['cultura', 'Cultura & Pessoas', '/cultura', 'heart'], ['onboarding', 'Onboarding Equipe', '/onboarding', 'userplus'], ['agentes', 'Assistentes', '/agentes', 'bot']]]];
+}
 const MENU_FOOT = { sistema: true }; // Configurações no fim do grupo
 
 /** Engrenagem ao lado do sino: Administração, Arquivos e Configurações (antes no grupo Sistema do menu lateral). */
@@ -110,8 +116,7 @@ function SystemMenu({ user, activeTo }) {
   }, [open]);
   const secs = (MENU.sistema || []).map(([t, list]) => [t, list.filter(([mod]) => can(user, mod))]).filter(([, list]) => list.length);
   const conf = can(user, 'configuracoes');
-  if (!secs.length && !conf) return null;
-  const item = ([, label, to, ic]) => (
+    const item = ([, label, to, ic]) => (
     <Link key={to} to={to} className={`sys-item ${activeTo === to ? 'on' : ''}`}><Icon d={ICONS[ic]} size={16} />{label}</Link>
   );
   return (
@@ -122,6 +127,7 @@ function SystemMenu({ user, activeTo }) {
           {secs.map(([t, list]) => (
             <div key={t} className="sys-sec"><div className="sys-sec-title">{t}</div>{list.map(item)}</div>
           ))}
+          <div className="sys-sec"><button className="sys-item" onClick={() => setVersion(is50 ? 'nova' : '5.0')}><Icon d={ICONS.clock} size={16} />{is50 ? 'Usar a versão nova' : 'Voltar para a versão 5.0'}</button></div>
           {conf && <div className="sys-sec sys-foot">{item(['configuracoes', 'Configurações', '/configuracoes', 'gear'])}</div>}
         </div>
       )}
@@ -167,9 +173,12 @@ function Shell({ user, logout }) {
     }
     return best;
   })();
+  const urlBiz = new URLSearchParams(loc.search).get('empresa');
   const shortcutGroup = Object.entries(MENU_SHORTCUTS).find(([, list]) => list.some(([, , to]) => isShortcut(to)))?.[0];
   const routeGroup = MODULES.find((m) => (m.path === '/' ? loc.pathname === '/' : loc.pathname === m.path || loc.pathname.startsWith(m.path + '/')))?.group;
   const currentGroup = activeItem?.g || shortcutGroup || routeGroup;
+  // Cor da empresa que está na tela (vem da página ou do ?empresa=…).
+  const brand = ['gika', 'gfit', 'gamesoul'].find((b) => b === urlBiz) || ['gika', 'gfit', 'gamesoul'].find((b) => b === currentGroup) || 'grupo';
   const [openGroups, setOpenGroups] = useState(() => {
     try {
       const o = JSON.parse(localStorage.getItem('gika_menu') || '{}');
@@ -203,7 +212,7 @@ function Shell({ user, logout }) {
   }, [currentGroup]);
   const current = MODULES.find((m) => (m.path === '/' ? loc.pathname === '/' : loc.pathname === m.path || loc.pathname.startsWith(m.path + '/')));
   return (
-    <div className={`layout ${collapsed ? 'menu-collapsed' : ''}`}>
+    <div className={`layout ${collapsed ? 'menu-collapsed' : ''} ${is50 ? '' : 'v6'}`} data-empresa={is50 ? undefined : brand}>
       <aside className={`sidebar ${open ? 'open' : ''}`}>
         <div className="side-top">
           <button className="side-toggle" onClick={toggleCollapsed} title={collapsed ? 'Mostrar o menu' : 'Esconder o menu'} aria-label={collapsed ? 'Mostrar o menu' : 'Esconder o menu'}>☰</button>
@@ -211,7 +220,7 @@ function Shell({ user, logout }) {
         </div>
         <nav aria-label="Módulos">
           {MODULE_GROUPS.filter(([g]) => g !== 'sistema').map(([g, glabel]) => { // Escritório 360: só a Rotina fica aqui; o resto está no menu de cima. Sistema fica na engrenagem do topo.
-            const secs = (MENU[g] || []).filter(([t]) => g !== 'escritorio' || t === 'Rotina').map(([t, list]) => [t, list.filter(([mod]) => can(user, mod))]).filter(([, list]) => list.length);
+            const secs = (MENU[g] || []).filter(([t]) => !is50 || g !== 'escritorio' || t === 'Rotina').map(([t, list]) => [t, list.filter(([mod]) => can(user, mod))]).filter(([, list]) => list.length);
             const foot = MENU_FOOT[g] && can(user, 'configuracoes');
             if (!secs.length && !foot) return null;
             const fixed = g === 'escritorio'; // Escritório 360 (Rotina) fica sempre aberto
@@ -230,7 +239,7 @@ function Shell({ user, logout }) {
                   <div className="group-items sectioned">
                     {secs.map(([t, list]) => (
                       <div key={t} className="menu-sec">
-                        <div className="menu-sec-title">{t}</div>
+                        {t && <div className="menu-sec-title">{t}</div>}
                         {list.map(link)}
                       </div>
                     ))}
@@ -254,10 +263,12 @@ function Shell({ user, logout }) {
         <div className="topbar">
           <button className="btn sm burger" onClick={() => setOpen(true)} aria-label="Abrir menu">☰</button>
           <strong>{activeItem?.label || current?.label || ''}</strong>
+          {!is50 && <SearchBox />}
+          {!is50 && <QuickAdd user={user} />}
           <NoticeBell />
           <SystemMenu user={user} activeTo={activeItem?.g === 'sistema' ? activeItem.to : null} />
         </div>
-        {(() => {
+        {is50 && (() => {
           const items = (MENU.escritorio || []).filter(([t]) => t !== 'Rotina').flatMap(([, list]) => list).filter(([mod]) => can(user, mod));
           if (!items.length) return null;
           return (
@@ -283,6 +294,7 @@ function Shell({ user, logout }) {
           </Suspense>
         </div>
       </div>
+      {!is50 && <MobileNav user={user} onMenu={() => setOpen(true)} />}
       <Suspense fallback={null}><SecretaryBubble user={user} /></Suspense>
     </div>
   );

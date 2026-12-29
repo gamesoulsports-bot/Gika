@@ -111,3 +111,11 @@ envie um arquivo .xlsx/.csv ou cole células copiadas do Excel/Google Planilhas 
 A importação é verificada antes de gravar; se alguma linha tiver erro, nada é gravado. Linhas com **ID**
 atualizam o registro existente (campos vazios não apagam dados). Em Configurações → Backups há
 **Exportar todos os dados (Excel)**, com uma aba por cadastro (o cofre de senhas não é exportado).
+
+## Versões da tela
+
+- **Versão nova (padrão):** CEO 360 com as empresas lado a lado, "Meu dia", mensagens prontas, busca geral e botão Lançar.
+- **Versão 5.0:** a tela anterior. Para voltar, use a engrenagem do topo → **Voltar para a versão 5.0** (vale para o
+  navegador usado). O código completo dessa versão está guardado no ramo `versao-5.0`.
+
+As duas usam o mesmo banco: trocar de versão não altera nem apaga nenhum dado.

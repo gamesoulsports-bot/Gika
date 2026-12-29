@@ -50,7 +50,7 @@ function SolNotice({ items, onTalk }) {
 }
 
 /** Meu dia: Tarefas da semana (o que foi anotado aqui e com a Sol). */
-export default function ParaFechar() {
+export default function ParaFechar({ aviso = true }) {
   const toast = useToast();
   const [rk, setRk] = useState(0);
   const [tab, setTab] = useState('semana');
@@ -98,7 +98,7 @@ export default function ParaFechar() {
         const feitas = d.counts.feito;
         return (
           <div className="stack" style={{ gap: 18, marginBottom: 18 }}>
-            <SolNotice items={d.items} onTalk={askSol} />
+            {aviso && <SolNotice items={d.items} onTalk={askSol} />}
             <div className="card pf-card">
               <div className="spread">
                 <div><h3 style={{ margin: 0 }}>Tarefas da semana</h3><div className="small muted">{total ? `${feitas} de ${total} concluídas` : 'Nenhuma tarefa'}</div></div>

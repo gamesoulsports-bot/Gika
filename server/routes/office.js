@@ -5,8 +5,15 @@ import { requireModule, canAccess, canSeeBusiness } from '../auth.js';
 import { BUSINESSES } from '../../shared/schema.js';
 import { copyRecurring } from '../finance-roll.js';
 import { paySubscription, subscriptionStatus, syncSubscriptions } from '../subscriptions.js';
+import { homeData, searchAll } from '../home.js';
 
 const r = express.Router();
+// Página inicial e busca geral: cada bloco já respeita as empresas e os módulos liberados para a pessoa.
+r.get('/inicio', requireModule('ceo'), (req, res) => res.json(homeData(req.user)));
+r.get('/busca', (req, res) => {
+  if (req.user.role === 'aluno') return res.status(403).json({ error: 'Sem acesso à busca.' });
+  res.json(searchAll(req.user, String(req.query.q || '').slice(0, 80)));
+});
 // Quem só pode ver algumas empresas: cada painel exige uma empresa permitida; visões consolidadas só para quem vê todas.
 r.use((req, res, next) => {
   const allowed = req.user.businesses;
