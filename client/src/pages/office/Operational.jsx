@@ -27,10 +27,10 @@ const fmt = (d) => d.split('-').reverse().slice(0, 2).join('/');
 function RoutineChecklists({ business }) {
   return (
     <ChecklistBoard business={business} title="Checklist operacional" initialTab="diario"
-      tabs={(lists) => [...ROUTINES, ...lists.filter((l) => (!business || l.business === business) && ['diario', 'semanal'].includes(l.frequency) && !isRoutine(l)).map((l) => [`id:${l.id}`, shortName(l.name)])]}
+      tabs={(lists) => [...ROUTINES, ...lists.filter((l) => (!business || l.business === business) && l.frequency !== 'atendimento' && !isRoutine(l)).map((l) => [`id:${l.id}`, shortName(l.name)])]}
       match={(l, t) => (t.startsWith('id:') ? l.id === Number(t.slice(3)) : l.frequency === t && isRoutine(l))}
       defaults={(t) => ({ frequency: t.startsWith('id:') ? 'diario' : t })}
-      periodLabel={(l) => (l.frequency === 'diario' ? `Hoje · reinicia amanhã` : `Semana de ${fmt(l.period_key.slice(1))} · reinicia na segunda`)}
+      periodLabel={(l) => ({ diario: 'Hoje · reinicia amanhã', mensal: 'Este mês · reinicia no dia 1º', trimestral: 'Este trimestre · reinicia no próximo trimestre' }[l.frequency] || `Semana de ${fmt(l.period_key.slice(1))} · reinicia na segunda`)}
       empty={(t) => `Nenhum checklist ${t === 'diario' ? 'diário' : 'semanal'} para esta empresa.`} />
   );
 }
