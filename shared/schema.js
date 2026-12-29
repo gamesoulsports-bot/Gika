@@ -131,7 +131,9 @@ export const BUSINESSES = [
 export const GFIT_STAGES = [['novo', 'Novo lead'], ['qualificado', 'Qualificado'], ['demonstracao', 'Demonstração'], ['teste', 'Em teste grátis'], ['proposta', 'Plano apresentado'], ['fechado', 'Assinou'], ['perdido', 'Perdido']];
 export const ROADMAP_STATUS = [['backlog', 'Backlog'], ['planejado', 'Planejado'], ['fazendo', 'Em desenvolvimento'], ['testes', 'Em testes'], ['publicado', 'Publicado']];
 export const GS_CHANNELS = [['nuvemshop', 'Loja online (Nuvemshop)'], ['mercadolivre', 'Mercado Livre'], ['shopee', 'Shopee'], ['instagram', 'Instagram'], ['whatsapp', 'WhatsApp'], ['presencial', 'Presencial / evento'], ['outro', 'Outro']];
-export const GS_ORDER_STATUS = [['novo', 'Novo'], ['pago', 'Pago'], ['enviado', 'Enviado'], ['entregue', 'Entregue'], ['cancelado', 'Cancelado'], ['devolvido', 'Devolvido']];
+export const GS_ORDER_STATUS = [['novo', 'Novo'], ['pago', 'Pago'], ['enviado', 'Enviado'], ['entregue', 'Entregue'], ['em_troca', 'Em troca'], ['cancelado', 'Cancelado'], ['devolvido', 'Devolvido']];
+export const GS_RETURN_STATUS = [['aberta', 'Aberta'], ['aguardando', 'Aguardando produto'], ['recebida', 'Recebido e conferido'], ['resolvida', 'Resolvida'], ['recusada', 'Recusada']];
+export const GS_RETURN_REASONS = [['tamanho', 'Tamanho / modelo'], ['defeito', 'Defeito'], ['avaria', 'Avaria no transporte'], ['arrependimento', 'Arrependimento'], ['errado', 'Produto errado'], ['outro', 'Outro']];
 export const NOTE_AREAS = [
   ['geral', 'Geral'],
   ['operacional', 'Operacional'],
@@ -1049,6 +1051,29 @@ export const ENTITIES = {
       { name: 'supplier', label: 'Fornecedor', type: 'text' },
       { name: 'link', label: 'Link do anúncio', type: 'url' },
       { name: 'notes', label: 'Observações', type: 'textarea' },
+    ],
+  },
+  gs_returns: {
+    label: 'Troca / devolução', plural: 'Trocas e devoluções', module: 'gs_pedidos', title: 'customer', order: 'opened_at DESC, id DESC',
+    fields: [
+      { name: 'order_id', label: 'Pedido', type: 'ref', ref: 'gs_orders', required: true },
+      { name: 'customer', label: 'Cliente', type: 'text', required: true, list: true },
+      { name: 'opened_at', label: 'Aberta em', type: 'date', required: true, default: 'today', list: true },
+      { name: 'kind', label: 'Tipo', type: 'select', options: [['troca', 'Troca'], ['devolucao', 'Devolução (reembolso)'], ['garantia', 'Garantia / defeito']], required: true, default: 'troca', list: true, filter: true },
+      { name: 'reason', label: 'Motivo', type: 'select', options: GS_RETURN_REASONS, required: true, default: 'tamanho', list: true, filter: true },
+      { name: 'quantity', label: 'Quantidade que volta', type: 'number', min: 1, required: true, default: 1 },
+      { name: 'return_method', label: 'Como o produto volta', type: 'select', options: [['postagem', 'Postagem reversa'], ['coleta', 'Coleta'], ['maos', 'Entrega em mãos']], default: 'postagem' },
+      { name: 'tracking', label: 'Código da postagem / coleta', type: 'text' },
+      { name: 'photos_link', label: 'Fotos do produto (link do Drive ou WhatsApp)', type: 'text' },
+      { name: 'deadline', label: 'Prazo (pelas regras de troca)', type: 'date' },
+      { name: 'status', label: 'Situação', type: 'select', options: GS_RETURN_STATUS, required: true, default: 'aberta', list: true, filter: true },
+      { name: 'product_ok', label: 'Produto voltou em bom estado (volta para o estoque)', type: 'bool' },
+      { name: 'resolution', label: 'Resolução', type: 'select', options: [['novo_produto', 'Enviar produto novo'], ['reembolso', 'Reembolso'], ['vale', 'Vale-compra']], default: 'novo_produto' },
+      { name: 'refund_amount', label: 'Valor do reembolso (R$)', type: 'number', min: 0 },
+      { name: 'notes', label: 'Observações', type: 'textarea' },
+      { name: 'stock_in', label: 'Estoque devolvido', type: 'number', system: true },
+      { name: 'stock_out', label: 'Produto novo baixado', type: 'number', system: true },
+      { name: 'finance_id', label: 'Lançamento do reembolso', type: 'number', system: true },
     ],
   },
   gs_orders: {

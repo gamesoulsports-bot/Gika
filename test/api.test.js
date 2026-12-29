@@ -1435,3 +1435,31 @@ test('Assinaturas pagas: trazidas das despesas e Paguei dá baixa na despesa do 
   const s2 = (await admin('GET', `/data/subscriptions/${s.id}`)).body;
   assert.equal(s2.next_charge, '2032-06-20');
 });
+
+test('Game Soul: troca e devolução mexe no pedido, no estoque e no Financeiro', async () => {
+  const p = (await admin('POST', '/data/gs_products', { name: 'Bola teste troca', price: 100, cost: 40, stock: 10 })).body;
+  const stock = async () => (await admin('GET', `/data/gs_products/${p.id}`)).body.stock;
+  const o = (await admin('POST', '/data/gs_orders', { customer: 'Cliente Troca', channel: 'nuvemshop', product_id: p.id, quantity: 2, total: 200, status: 'entregue' })).body;
+  assert.equal(await stock(), 8);
+  // Devolução com reembolso
+  const r = (await admin('POST', '/data/gs_returns', { order_id: o.id, customer: 'Cliente Troca', kind: 'devolucao', reason: 'defeito', quantity: 2, resolution: 'reembolso', refund_amount: 200 })).body;
+  assert.equal((await admin('GET', `/data/gs_orders/${o.id}`)).body.status, 'em_troca');
+  await admin('PUT', `/data/gs_returns/${r.id}`, { status: 'recebida', product_ok: true });
+  assert.equal(await stock(), 10);
+  await admin('PUT', `/data/gs_returns/${r.id}`, { status: 'resolvida' });
+  assert.equal((await admin('GET', `/data/gs_orders/${o.id}`)).body.status, 'devolvido');
+  assert.equal(await stock(), 10);
+  const fin = (await admin('GET', '/data/finance_entries?business=gamesoul&limit=500')).body.filter((f) => f.description === 'Reembolso — devolução de Cliente Troca');
+  assert.equal(fin.length, 1);
+  assert.equal(fin[0].amount, 200);
+  // Salvar de novo não duplica o reembolso
+  await admin('PUT', `/data/gs_returns/${r.id}`, { notes: 'ok' });
+  assert.equal((await admin('GET', '/data/finance_entries?business=gamesoul&limit=500')).body.filter((f) => f.description === 'Reembolso — devolução de Cliente Troca').length, 1);
+  // Troca com produto novo: volta 1 bom e sai 1 novo
+  const o2 = (await admin('POST', '/data/gs_orders', { customer: 'Cliente Troca 2', channel: 'nuvemshop', product_id: p.id, quantity: 1, total: 100, status: 'entregue' })).body;
+  assert.equal(await stock(), 9);
+  const r2 = (await admin('POST', '/data/gs_returns', { order_id: o2.id, customer: 'Cliente Troca 2', kind: 'troca', reason: 'tamanho', quantity: 1, resolution: 'novo_produto' })).body;
+  await admin('PUT', `/data/gs_returns/${r2.id}`, { status: 'resolvida', product_ok: true });
+  assert.equal(await stock(), 9);
+  assert.equal((await admin('GET', `/data/gs_orders/${o2.id}`)).body.status, 'entregue');
+});

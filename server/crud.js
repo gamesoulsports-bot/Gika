@@ -373,6 +373,33 @@ const afterHooks = {
     if (!st || openDueDate(st) !== after.due_date) return;
     updateRow('students', st.id, { payment_due_date: after.due_date, payment_status: 'pago' }, { id: null, name: 'Sistema (integração financeiro)' }, { summary: 'Pagamento recebido (baixa no Financeiro)' });
   },
+  gs_returns(before, after) {
+    if (!after) return;
+    const order = db.prepare('SELECT * FROM gs_orders WHERE id = ?').get(after.order_id);
+    if (!order) return;
+    const move = db.prepare("UPDATE gs_products SET stock = COALESCE(stock, 0) + ?, updated_at = datetime('now') WHERE id = ?");
+    const setOrder = (st) => db.prepare("UPDATE gs_orders SET status = ?, updated_at = datetime('now') WHERE id = ?").run(st, order.id);
+    const qty = Number(after.quantity) || 0;
+    const done = ['recebida', 'resolvida'].includes(after.status);
+    const sys = {};
+    // Produto voltou bom: entra de novo no estoque (uma vez só; desfaz se desmarcar).
+    if (done && after.product_ok && !after.stock_in) { move.run(qty, order.product_id); sys.stock_in = qty; }
+    if ((!done || !after.product_ok) && after.stock_in) { move.run(-after.stock_in, order.product_id); sys.stock_in = null; }
+    // Troca resolvida com produto novo: o novo sai do estoque.
+    const sendNew = after.status === 'resolvida' && after.kind !== 'devolucao' && after.resolution === 'novo_produto';
+    if (sendNew && !after.stock_out) { move.run(-qty, order.product_id); sys.stock_out = qty; }
+    if (!sendNew && after.stock_out) { move.run(after.stock_out, order.product_id); sys.stock_out = null; }
+    // Reembolso resolvido: saída no Financeiro da Game Soul.
+    if (after.status === 'resolvida' && after.resolution === 'reembolso' && Number(after.refund_amount) > 0 && !after.finance_id) {
+      const t = today();
+      const fe = createRow('finance_entries', { business: 'gamesoul', kind: 'despesa', category: 'vendas', description: `Reembolso — devolução de ${after.customer}`, amount: Number(after.refund_amount), due_date: t, paid: 1, paid_date: t, notes: `Troca/devolução #${after.id} do pedido de ${order.date}` }, { id: null, name: 'Sistema (troca e devolução)' });
+      sys.finance_id = fe.id;
+    }
+    if (Object.keys(sys).length) db.prepare(`UPDATE gs_returns SET ${Object.keys(sys).map((k) => `${k} = ?`).join(', ')} WHERE id = ?`).run(...Object.values(sys), after.id);
+    // Situação do pedido acompanha (sem mexer de novo no estoque do pedido).
+    const st = after.status === 'resolvida' ? (after.kind === 'devolucao' ? 'devolvido' : 'entregue') : after.status === 'recusada' ? 'entregue' : 'em_troca';
+    if (order.status !== st && !['cancelado'].includes(order.status)) setOrder(st);
+  },
   gs_orders(before, after) {
     const move = db.prepare('UPDATE gs_products SET stock = COALESCE(stock, 0) + ?, updated_at = datetime(\'now\') WHERE id = ?');
     if (before?.product_id) move.run(stockEffect(before), before.product_id);
