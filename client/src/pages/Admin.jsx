@@ -14,45 +14,11 @@ export const PERM_MODULES = MODULES.filter((m) => m.key !== 'configuracoes' && !
 // Blocos da lista de telas: o menu de cima do Escritório, a rotina (menu lateral) e cada empresa.
 const TOP_MENU = ['ceo', 'estrategia', 'financeiro', 'marketing', 'processos', 'documentos', 'cultura', 'onboarding'];
 const PERM_BLOCKS = [
-  ['top', 'Menu de cima — Escritório 360', TOP_MENU],
-  ['rotina', 'Rotina — menu lateral', ['agenda', 'reunioes', 'tarefas', 'agentes', 'operacional']],
+  ['top', 'Escritório 360', TOP_MENU],
+  ['rotina', 'Rotina', ['agenda', 'reunioes', 'tarefas', 'agentes', 'operacional']],
   ...MODULE_GROUPS.filter(([g]) => g !== 'escritorio').map(([g, l]) => [g, l, MODULES.filter((m) => m.group === g).map((m) => m.key)]),
 ];
 
-/** Perfis prontos por função: marcam de uma vez os módulos que a pessoa costuma usar. */
-const PROFILES = [
-  ['treinador', 'Treinador(a)', 'Alunos, avaliações, treinos, consultoria e agenda.', ['alunos', 'consultoria', 'avaliacoes', 'treinamentos', 'evolucao', 'programas', 'agenda', 'tarefas']],
-  ['atendimento', 'Atendimento / Comercial', 'CRM, comunicação, alunos e agenda.', ['crm', 'comunicacao', 'alunos', 'agenda', 'tarefas']],
-  ['gfit', 'Suporte GFIT', 'Assinantes, funil e roadmap da GFIT.', ['gfit', 'gfit_clientes', 'gfit_comercial', 'gfit_produto', 'tarefas']],
-  ['gamesoul', 'Logística Game Soul', 'Pedidos, produtos e estoque.', ['gamesoul', 'gs_pedidos', 'gs_produtos', 'tarefas']],
-  ['marketing', 'Marketing', 'Marketing, documentos de processo e agenda.', ['marketing', 'processos', 'agenda', 'tarefas']],
-];
-function ProfilePicker({ level, grants, onChange }) {
-  const preset = LEVEL_ACTIONS[level] || ['ver'];
-  const apply = (mods) => onChange(Object.fromEntries(mods.filter((k) => PERM_MODULES.some((m) => m.key === k)).map((k) => [k, [...preset]])));
-  const has = (mods) => mods.every((k) => !PERM_MODULES.some((m) => m.key === k) || grants[k]) && Object.keys(grants).length === mods.filter((k) => PERM_MODULES.some((m) => m.key === k)).length;
-  return (
-    <div className="adm-profiles">
-      {PROFILES.map(([k, l, d, mods]) => (
-        <button type="button" key={k} className={`adm-level ${has(mods) ? 'on' : ''}`} onClick={() => apply(mods)}>
-          <strong>{l}</strong><span>{d}</span>
-        </button>
-      ))}
-    </div>
-  );
-}
-/** Resumo do que a pessoa vai ver. */
-function AccessSummary({ grants }) {
-  const mods = PERM_MODULES.filter((m) => grants[m.key]);
-  return (
-    <div className="adm-summary">
-      <strong>Telas liberadas ({mods.length} de {PERM_MODULES.length}):</strong>{' '}
-      {mods.length ? mods.map((m) => <span key={m.key} className="chip">{m.label}</span>) : <span className="muted">nenhuma — todas as telas estão bloqueadas</span>}
-      <div className="small muted" style={{ marginTop: 4 }}>Todas as outras telas ficam bloqueadas: a pessoa não vê no menu e o servidor recusa o acesso.</div>
-      <div className="small muted" style={{ marginTop: 6 }}>Financeiro, Acessos (cofre), Documentação e Segurança nunca aparecem para funcionários — só para administradores.</div>
-    </div>
-  );
-}
 const ACTS = PERMISSION_ACTIONS.map((a) => a[0]);
 const SHORT = { ver: 'V', cadastrar: 'C', editar: 'E', excluir: 'X', administrar: 'A' };
 const levelName = (k) => ACCESS_LEVELS.find((l) => l[0] === k)?.[1] || 'Personalizado';
@@ -309,16 +275,8 @@ export function AccessModal({ initial, employee, defaultBusiness = 'grupo', onCl
 
         {!isAluno && (isEdit || f.give_access) && f.access_level !== 'admin' && (
           <section>
-            <h3 className="adm-h">{isEdit ? 'Permissões por módulo' : '4. Permissões por módulo'}</h3>
-            <div className="muted small" style={{ marginBottom: 8 }}>
-              {LEVEL_ACTIONS[f.access_level]
-                ? `Marque os módulos liberados. Em cada um, a pessoa poderá: ${LEVEL_ACTIONS[f.access_level].map((a) => optionLabel(PERMISSION_ACTIONS, a).toLowerCase()).join(', ')}.`
-                : 'Escolha cada ação em cada módulo. "Administrar" inclui todas as outras e também exportar planilhas do módulo.'}
-            </div>
-            <div className="small" style={{ margin: '4px 0 6px' }}><strong>Comece por um perfil pronto</strong> <span className="muted">(depois ajuste na lista abaixo, se quiser)</span></div>
-            <ProfilePicker level={f.access_level} grants={f.grants || {}} onChange={(g) => setF((s) => ({ ...s, grants: g }))} />
-            <AccessSummary grants={f.grants || {}} />
-            <div className="small" style={{ margin: '10px 0 6px' }}><strong>Liberar ou bloquear cada tela</strong></div>
+            <h3 className="adm-h">{isEdit ? 'Telas liberadas' : '4. Telas liberadas'}</h3>
+            <div className="small muted" style={{ margin: '0 0 8px' }}>Clique para liberar ou bloquear cada tela para este funcionário. Tela bloqueada não aparece para ele.</div>
             <PermissionMatrix level={f.access_level} grants={f.grants || {}} onChange={(g) => setF((s) => ({ ...s, grants: g }))} />
           </section>
         )}
