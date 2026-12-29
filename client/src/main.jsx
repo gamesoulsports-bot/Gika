@@ -4,6 +4,8 @@ import { BrowserRouter, Link, NavLink, Navigate, Route, Routes, useLocation } fr
 import { MENU_SHORTCUTS, MODULES, MODULE_GROUPS, ROLES } from '@shared/schema.js';
 import { api, setUnauthorizedHandler } from './api.js';
 import { BizMark } from './components/office.jsx';
+
+const BIZ_NAMES = { gika: 'Gika Treinadora', gfit: 'GFIT Trainer', gamesoul: 'Game Soul Sports' };
 import { ICONS, Icon, ToastProvider } from './components/ui.jsx';
 import { TourProvider } from './components/Tour.jsx';
 import Login from './pages/Login.jsx';
@@ -250,9 +252,10 @@ function Shell({ user, logout }) {
         </div>
       </aside>
       <div className={`overlay ${open ? 'open' : ''}`} onClick={() => setOpen(false)} />
-      <div className="main">
+      <div className="main" data-biz={BIZ_NAMES[currentGroup] ? currentGroup : undefined}>
         <div className="topbar">
           <button className="btn sm burger" onClick={() => setOpen(true)} aria-label="Abrir menu">☰</button>
+          {BIZ_NAMES[currentGroup] && <span className="biz-badge"><BizMark value={currentGroup} size={18} />{BIZ_NAMES[currentGroup]}</span>}
           <strong>{activeItem?.label || current?.label || ''}</strong>
           <NoticeBell />
           <SystemMenu user={user} activeTo={activeItem?.g === 'sistema' ? activeItem.to : null} />
