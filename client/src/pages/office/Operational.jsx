@@ -19,13 +19,17 @@ function SalesChecklists({ business }) {
 }
 
 const ROUTINES = [['diario', 'Diárias'], ['semanal', 'Semanais']];
+// "Rotina diária/semanal" ficam nas abas Diárias/Semanais; os outros checklists ganham aba própria.
+const isRoutine = (l) => /rotina/i.test(l.name || '');
+const shortName = (n) => String(n || '').replace(/^.*?\s[—-]\s/, '');
 const fmt = (d) => d.split('-').reverse().slice(0, 2).join('/');
 /** Tarefas diárias e semanais da operação: marcadas no período e reiniciadas sozinhas no dia/semana seguinte. */
 function RoutineChecklists({ business }) {
   return (
-    <ChecklistBoard business={business} title="Checklist operacional — diário e semanal" tabs={ROUTINES} initialTab="diario"
-      match={(l, t) => l.frequency === t}
-      defaults={(t) => ({ frequency: t })}
+    <ChecklistBoard business={business} title="Checklist operacional" initialTab="diario"
+      tabs={(lists) => [...ROUTINES, ...lists.filter((l) => (!business || l.business === business) && ['diario', 'semanal'].includes(l.frequency) && !isRoutine(l)).map((l) => [`id:${l.id}`, shortName(l.name)])]}
+      match={(l, t) => (t.startsWith('id:') ? l.id === Number(t.slice(3)) : l.frequency === t && isRoutine(l))}
+      defaults={(t) => ({ frequency: t.startsWith('id:') ? 'diario' : t })}
       periodLabel={(l) => (l.frequency === 'diario' ? `Hoje · reinicia amanhã` : `Semana de ${fmt(l.period_key.slice(1))} · reinicia na segunda`)}
       empty={(t) => `Nenhum checklist ${t === 'diario' ? 'diário' : 'semanal'} para esta empresa.`} />
   );
@@ -74,12 +78,15 @@ function ChecklistBoard({ business, title, tabs, initialTab, match, defaults, ma
   return (
     <div className="card stack" style={{ marginBottom: 16 }}>
       <div className="spread"><h2 style={{ margin: 0 }}>{title}</h2>{business && <button className="btn sm" onClick={() => setEditing({ business, ...defaults(stage) })}>+ Novo checklist</button>}</div>
-      <Tabs tabs={tabs} value={stage} onChange={setStage} />
       <Loading state={state}>
         {(lists) => {
-          const mine = lists.filter((l) => (!business || l.business === business) && match(l, stage));
-          if (!mine.length) return <div className="empty">{empty(stage)}</div>;
-          return mine.map((l) => (
+          const tabList = typeof tabs === 'function' ? tabs(lists) : tabs;
+          const cur = tabList.some(([k]) => k === stage) ? stage : initialTab;
+          const mine = lists.filter((l) => (!business || l.business === business) && match(l, cur));
+          return (<>
+          <Tabs tabs={tabList} value={cur} onChange={setStage} />
+          {!mine.length ? <div className="empty">{empty(cur)}</div> : null}
+          {mine.map((l) => (
             <div key={l.id} className="stack checklist" style={{ gap: 6 }}>
               <div className="spread">
                 <strong>{l.name}</strong>
@@ -116,7 +123,8 @@ function ChecklistBoard({ business, title, tabs, initialTab, match, defaults, ma
                 <button className="btn primary" onClick={() => addItem(l)}>+ Adicionar</button>
               </div>
             </div>
-          ));
+          ))}
+          </>);
         }}
       </Loading>
       {editing && <EntityForm entity="checklists" initial={editing} onClose={() => setEditing(null)} onSaved={() => { setEditing(null); setRk((x) => x + 1); }} />}
