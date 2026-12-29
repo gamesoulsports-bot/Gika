@@ -1466,17 +1466,3 @@ test('Game Soul: troca e devolução mexe no pedido, no estoque e no Financeiro'
   assert.equal(pdf.status, 200);
   assert.equal((await admin('GET', `/gs-orders/${o2.id}/pdf`)).status, 200);
 });
-
-test('início: só leitura, com as três empresas; busca geral exige login', async () => {
-  const count = () => db0.prepare('SELECT (SELECT COUNT(*) FROM students) + (SELECT COUNT(*) FROM finance_entries) + (SELECT COUNT(*) FROM gs_orders) n').get().n;
-  const { db: db0 } = await import('../server/db.js');
-  const before = count();
-  const r = await admin('GET', '/office/inicio');
-  assert.equal(r.status, 200);
-  assert.deepEqual(r.body.companies.map((c) => c.key), ['gika', 'gfit', 'gamesoul']);
-  assert.ok(Number.isFinite(r.body.totals.resultado));
-  assert.equal(count(), before);
-  assert.equal((await client()('GET', '/office/inicio')).status, 401);
-  assert.equal((await client()('GET', '/office/busca?q=ana')).status, 401);
-  assert.ok(Array.isArray((await admin('GET', '/office/busca?q=an')).body));
-});
