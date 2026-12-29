@@ -17,6 +17,24 @@ export default function Programs() {
   const [rk, setRk] = useState(0);
   const [editing, setEditing] = useState(null);
   const [show, setShow] = useState('todos');
+  const [drag, setDrag] = useState(null); // { id, group }
+  const [over, setOver] = useState(null);
+  // Salva a nova ordem dos cartões do grupo (posição 1, 2, 3…).
+  const saveOrder = async (list) => {
+    await Promise.all(list.map((p, i) => (p.position === i + 1 ? null : data.update('programs', p.id, { position: i + 1 }))));
+    setRk((x) => x + 1);
+  };
+  const moveTo = (list, id, targetId) => {
+    const from = list.findIndex((p) => p.id === id); const to = list.findIndex((p) => p.id === targetId);
+    if (from < 0 || to < 0 || from === to) return;
+    const next = [...list]; const [it] = next.splice(from, 1); next.splice(to, 0, it);
+    saveOrder(next);
+  };
+  const step = (list, id, d) => {
+    const i = list.findIndex((p) => p.id === id); const j = i + d;
+    if (j < 0 || j >= list.length) return;
+    moveTo(list, id, list[j].id);
+  };
   const [view, setView] = useState(() => localStorage.getItem('programs_view') || 'planos');
   const pick = (v) => { setView(v); localStorage.setItem('programs_view', v); };
   const state = useLoad(() => Promise.all([data.list('programs'), data.list('students', { status: 'ativo' })]), [rk]);
@@ -49,7 +67,23 @@ export default function Programs() {
                     </div>
                     {list.length ? (
                       <div className="grid g3">
-                        {list.map((p) => <ProgramCard key={p.id} p={p} count={students.filter((s) => s.program_id === p.id).length} onEdit={() => setEditing(p)} />)}
+                        {list.map((p, i) => (
+                          <div key={p.id} className={`prog-drag${drag?.id === p.id ? ' dragging' : ''}${over === p.id && drag && drag.id !== p.id ? ' drop-here' : ''}`}
+                            onDragOver={(e) => { if (drag?.group === k) { e.preventDefault(); setOver(p.id); } }}
+                            onDragLeave={() => setOver((o) => (o === p.id ? null : o))}
+                            onDrop={(e) => { e.preventDefault(); if (drag?.group === k) moveTo(list, drag.id, p.id); setDrag(null); setOver(null); }}>
+                            <ProgramCard p={p} count={students.filter((s) => s.program_id === p.id).length} onEdit={() => setEditing(p)}
+                              mover={
+                                <span className="prog-move">
+                                  <button className="btn sm ghost" title="Mover para a esquerda" disabled={i === 0} onClick={() => step(list, p.id, -1)}>‹</button>
+                                  <span className="btn sm ghost prog-handle" draggable title="Arraste para o lugar que quiser"
+                                    onDragStart={(e) => { e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', String(p.id)); setDrag({ id: p.id, group: k }); }}
+                                    onDragEnd={() => { setDrag(null); setOver(null); }}>⠿ Mover</span>
+                                  <button className="btn sm ghost" title="Mover para a direita" disabled={i === list.length - 1} onClick={() => step(list, p.id, 1)}>›</button>
+                                </span>
+                              } />
+                          </div>
+                        ))}
                       </div>
                     ) : <div className="card empty">Nenhum {k === 'curso' ? 'curso' : 'plano'} cadastrado ainda.</div>}
                   </section>
@@ -66,12 +100,12 @@ export default function Programs() {
   );
 }
 
-function ProgramCard({ p, count, onEdit }) {
+function ProgramCard({ p, count, onEdit, mover }) {
   return (
     <div className="card stack" style={{ gap: 8 }}>
       <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 8 }}>
         <h2 style={{ margin: 0, flex: 1, minWidth: 0 }}>{p.name}</h2>
-        <button className="btn sm ghost" style={{ flexShrink: 0 }} onClick={onEdit}>Editar</button>
+        <button className="btn sm" style={{ flexShrink: 0 }} onClick={onEdit}>✎ Editar</button>
       </div>
       <div className="row">
         <Badge tone="brand">{optionLabel(PROGRAM_CATEGORIES, p.category)}</Badge>
@@ -89,6 +123,7 @@ function ProgramCard({ p, count, onEdit }) {
         Ciclos: {String(p.cycles || '').split(',').map((c) => (/^\d+$/.test(c.trim()) ? `${c.trim()} semanas` : c.trim())).join(' · ')}
         {p.reassessment_weeks ? ` · Reavaliação a cada ${p.reassessment_weeks} semanas` : ''}
       </div>
+      {mover && <div className="prog-move-row">{mover}</div>}
     </div>
   );
 }

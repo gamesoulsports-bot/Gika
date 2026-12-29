@@ -326,7 +326,7 @@ export const ENTITIES = {
     ],
   },
   programs: {
-    label: 'Programa', plural: 'Programas', module: 'programas', title: 'name', order: 'id',
+    label: 'Programa', plural: 'Programas', module: 'programas', title: 'name', order: 't.position IS NULL, t.position, t.id',
     fields: [
       { name: 'name', label: 'Nome', type: 'text', required: true, list: true },
       { name: 'category', label: 'Categoria', type: 'select', options: PROGRAM_CATEGORIES, list: true, filter: true },
@@ -337,6 +337,7 @@ export const ENTITIES = {
       { name: 'price', label: 'Valor de referência (R$)', type: 'number' },
       { name: 'service_program_id', label: 'Programa de serviço (metodologia)', type: 'ref', ref: 'service_programs' },
       { name: 'active', label: 'Ativo', type: 'bool', default: true, list: true },
+      { name: 'position', label: 'Posição na tela', type: 'number', hidden: true },
     ],
   },
   students: {

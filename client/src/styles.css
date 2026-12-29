@@ -1756,3 +1756,11 @@ input, select, textarea { border-radius: 5px; }
 .eco-tile b { font-size: 17px; }
 :root.dark .eco-tile, :root.dark .eco-pri-row:hover { background: #1d1d1d; }
 .resumo-full { white-space: pre-wrap; line-height: 1.55; font-size: 14px; max-height: 65vh; overflow-y: auto; }
+.prog-drag { border-radius: 12px; transition: transform .12s, opacity .12s; }
+.prog-drag > .card { height: 100%; }
+.prog-drag.dragging { opacity: .45; }
+.prog-drag.drop-here { outline: 2px dashed var(--brand, #c9a217); outline-offset: 3px; }
+.prog-move-row { display: flex; justify-content: flex-start; border-top: 1px solid var(--border); padding-top: 8px; margin-top: auto; }
+.prog-move { display: inline-flex; align-items: center; gap: 2px; }
+.prog-handle { cursor: grab; user-select: none; }
+.prog-handle:active { cursor: grabbing; }
