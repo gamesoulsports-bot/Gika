@@ -50,3 +50,74 @@ export function seedBrindes() {
   const ins = db.prepare("INSERT INTO app_onboarding (business, section, step, title, guide, active) VALUES ('gfit', 'brinde', ?, ?, ?, 1)");
   BRINDES.forEach(([t, g], i) => ins.run(i + 1, t, g));
 }
+
+// Onboarding do aluno (Gika Treinadora) e do cliente (Game Soul): mesmo formato do onboarding do app GFIT.
+// Rascunho com base na jornada padrão de cada empresa, para a dona ajustar no ✎.
+const MORE = {
+  gika: {
+    entrada: [
+      ['Boas-vindas e cadastro', 'Envie a mensagem de boas-vindas e confirme os dados do cadastro (nome completo, telefone, e-mail, data de nascimento).\nExplique em poucas linhas como funciona o acompanhamento.'],
+      ['Contrato e pagamento', 'Envie o contrato do programa escolhido para assinatura e o link de pagamento.\nRegistre a data de início e o vencimento no cadastro do aluno.'],
+      ['Acesso ao app de treinos', 'Envie o convite do app (GFIT Trainer) e confirme que o aluno conseguiu entrar.\nMostre onde ficam os treinos e os vídeos dos exercícios.'],
+      ['Termo de consentimento (LGPD)', 'Peça o aceite do termo de uso de dados de saúde e imagens antes da avaliação.'],
+    ],
+    diagnostico: [
+      ['Anamnese', 'Envie o link da anamnese pelo sistema. Ela chega sozinha na ficha do aluno quando ele responder.'],
+      ['Avaliação física, postural e de movimento', 'Agende a avaliação (presencial ou online) e registre os resultados na ficha do aluno.'],
+      ['Classificação e objetivo', 'Defina o programa (Corpo Forte e Sem Dor, Força e Performance ou Performance Esportiva), o nível e as prioridades.'],
+      ['Planejamento do ciclo', 'Monte o planejamento de 12 semanas a partir do modelo-base do programa e ajuste para o aluno.'],
+    ],
+    acompanhamento: [
+      ['Entrega do primeiro treino', 'Publique o treino no app e explique a execução. No presencial, faça a primeira aula guiada.'],
+      ['Primeira semana', 'Pergunte como foram os primeiros treinos, dores e dificuldades. Ajuste o que precisar.'],
+      ['Check-ins', 'Envie o check-in (semanal ou mensal) pelo sistema e responda cada um com um retorno curto.'],
+      ['Ajustes do treino', 'Atualize cargas, exercícios e volume conforme o check-in e a evolução.'],
+    ],
+    renovacao: [
+      ['Reavaliação', 'No fim do ciclo, refaça a avaliação e compare com a anterior.'],
+      ['Relatório de evolução', 'Gere o PDF de evolução na ficha do aluno e apresente os resultados.'],
+      ['Planejamento do próximo ciclo', 'Defina os novos objetivos e apresente a proposta do próximo ciclo.'],
+      ['Renovação', 'Envie o novo contrato e o link de pagamento. Registre a nova data de vencimento.'],
+    ],
+    brinde: [
+      ['1 ano treinando com a Gika', 'Mensagem especial e um brinde da Game Soul para quem completa 1 ano.'],
+      ['Indicação de amigo', 'Aluno que indicar um novo aluno ganha um benefício combinado (ex.: desconto na mensalidade).'],
+    ],
+  },
+  gamesoul: {
+    compra: [
+      ['Pedido confirmado', 'Assim que o pedido entra, envie a mensagem de confirmação com o resumo (produto, quantidade e valor).'],
+      ['Pagamento aprovado', 'Confira o pagamento e marque o pedido como Pago no sistema.'],
+      ['Dados de entrega', 'Confirme endereço, CEP e telefone antes de separar o pedido.'],
+    ],
+    envio: [
+      ['Separar e conferir', 'Separe o produto, confira modelo, tamanho e quantidade e marque no Checklist de envio.'],
+      ['Embalar', 'Embale conforme o Manual de Embalagem e Envio (proteção, nota e cartão de agradecimento).'],
+      ['Postar e enviar o rastreio', 'Poste o pedido, registre o código de rastreio no sistema e envie ao cliente.'],
+    ],
+    entrega: [
+      ['Acompanhar a entrega', 'Acompanhe o rastreio e avise o cliente se houver atraso.'],
+      ['Chegou! Dicas de uso', 'Na entrega, envie uma mensagem com dicas de uso e cuidados com o produto.'],
+      ['Pedir avaliação', 'Alguns dias depois, peça a avaliação do produto (loja, marketplace ou Instagram).'],
+      ['Cupom para a próxima compra', 'Envie um cupom de recompra com validade para incentivar a próxima compra.'],
+    ],
+    suporte: [
+      ['Dúvidas do cliente', 'Use as respostas prontas do FAQ (Processos → FAQ) para responder rápido.'],
+      ['Troca ou devolução', 'Abra a troca no pedido (botão Troca / devolução), preencha o formulário e envie o PDF ao cliente.'],
+      ['Produto com defeito', 'Peça fotos, abra a troca como garantia e combine a postagem reversa.'],
+    ],
+    brinde: [
+      ['Cliente fiel', 'Na terceira compra, envie um brinde (adesivo ou copo) junto com o pedido.'],
+      ['Cupom de aniversário', 'No aniversário do cliente, envie um cupom especial.'],
+    ],
+  },
+};
+export function seedBusinessOnboarding() {
+  const ins = db.prepare('INSERT INTO app_onboarding (business, section, step, title, guide, active) VALUES (?, ?, ?, ?, ?, 1)');
+  db.transaction(() => {
+    for (const [biz, secs] of Object.entries(MORE)) {
+      if (db.prepare('SELECT 1 FROM app_onboarding WHERE business = ?').get(biz)) continue;
+      for (const [section, list] of Object.entries(secs)) list.forEach(([title, guide], i) => ins.run(biz, section, i + 1, title, guide));
+    }
+  })();
+}

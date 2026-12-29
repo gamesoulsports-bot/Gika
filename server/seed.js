@@ -1,4 +1,4 @@
-import { seedAppOnboarding, seedBrindes } from './app-onboarding.js';
+import { seedAppOnboarding, seedBrindes, seedBusinessOnboarding } from './app-onboarding.js';
 import { seedClientEmails, upgradeGfitEmails } from './client-emails.js';
 import { SYSTEM_PAGES } from '../shared/schema.js';
 import { db, getSettings, setSetting } from './db.js';
@@ -342,6 +342,26 @@ function upgrades() {
         F('cancelamento', 'Como faço para cancelar ou pausar?', 'É só me avisar por aqui. Cancelamento e pausa seguem as condições do seu contrato. Antes, se quiser, podemos ajustar a frequência ou a modalidade para encaixar melhor na sua rotina.');
       }
       setSetting('seed_version', 39);
+    })();
+  }
+  if (version < 40) {
+    // Onboarding do aluno (Gika) e do cliente (Game Soul), no mesmo formato do onboarding do app GFIT
+    seedBusinessOnboarding();
+    setSetting('seed_version', 40);
+  }
+  if (version < 41) {
+    // Gika Treinadora: checklists de operação (cada um ganha aba no Checklist operacional)
+    db.transaction(() => {
+      const C = (name, items) => {
+        if (!db.prepare("SELECT 1 FROM checklists WHERE business = 'gika' AND name = ?").get(name)) create('checklists', { business: 'gika', name, frequency: 'diario', items }, SYS);
+      };
+      C('Gika — Novo aluno', ['Cadastro completo no sistema (dados, programa e modalidade)', 'Contrato enviado e assinado', 'Pagamento confirmado e vencimento registrado', 'Termo de consentimento (LGPD) aceito', 'Link da anamnese enviado', 'Acesso ao app enviado e testado', 'Mensagem de boas-vindas enviada']);
+      C('Gika — Avaliação', ['Anamnese respondida e lida', 'Avaliação agendada', 'Avaliação física registrada', 'Avaliação postural registrada', 'Avaliação de movimento registrada', 'Nível, objetivo e prioridades definidos', 'Liberação médica pedida, se necessário']);
+      C('Gika — Entrega de treino', ['Modelo-base do programa escolhido', 'Exercícios, séries, cargas e descanso ajustados ao aluno', 'Treino publicado no app', 'Orientações e vídeos conferidos', 'Aluno avisado do treino novo', 'Data da próxima atualização registrada']);
+      C('Gika — Check-in da consultoria', ['Check-in recebido', 'Respostas lidas (frequência, esforço, dor, sono, alimentação)', 'Retorno enviado ao aluno (até 48h)', 'Ajustes feitos no treino, se necessário', 'Observações registradas na ficha do aluno']);
+      C('Gika — Reavaliação e renovação', ['Reavaliação agendada no fim do ciclo', 'Reavaliação registrada e comparada', 'Relatório de evolução (PDF) gerado e apresentado', 'Próximo ciclo planejado', 'Proposta de renovação enviada', 'Novo contrato e pagamento registrados']);
+      C('Gika — Cancelamento', ['Motivo do cancelamento registrado', 'Oferta de ajuste feita (frequência, modalidade, pausa)', 'Situação do aluno atualizada no sistema', 'Cobranças futuras canceladas', 'Mensagem de despedida e porta aberta enviada']);
+      setSetting('seed_version', 41);
     })();
   }
 }

@@ -699,10 +699,10 @@ export const ENTITIES = {
     ],
   },
   app_onboarding: {
-    label: 'Passo do onboarding do app', plural: 'Onboarding do app GFIT', module: 'onboarding', title: 'title', order: 'section, step, id',
+    label: 'Passo do onboarding', plural: 'Onboarding (app GFIT, aluno Gika, cliente Game Soul)', module: 'onboarding', title: 'title', order: 'section, step, id',
     fields: [
       BUSINESS('gfit'),
-      { name: 'section', label: 'Etapa', type: 'select', options: [['cadastro', 'Cadastro e acesso'], ['treinador', 'Treinador'], ['aluno', 'Aluno'], ['suporte', 'Suporte'], ['brinde', 'Brindes e fidelidade']], default: 'treinador', required: true, list: true, filter: true },
+      { name: 'section', label: 'Etapa', type: 'select', options: [['cadastro', 'Cadastro e acesso'], ['treinador', 'Treinador'], ['aluno', 'Aluno'], ['suporte', 'Suporte'], ['entrada', 'Entrada no programa (Gika)'], ['diagnostico', 'Diagnóstico e planejamento (Gika)'], ['acompanhamento', 'Execução e acompanhamento (Gika)'], ['renovacao', 'Reavaliação e renovação (Gika)'], ['compra', 'Compra e pagamento (Game Soul)'], ['envio', 'Separação e envio (Game Soul)'], ['entrega', 'Entrega e pós-venda (Game Soul)'], ['brinde', 'Brindes e fidelidade']], default: 'treinador', required: true, list: true, filter: true },
       { name: 'step', label: 'Ordem', type: 'number', required: true, list: true },
       { name: 'title', label: 'Passo', type: 'text', required: true, list: true },
       { name: 'guide', label: 'Como fazer (passo a passo)', type: 'textarea' },

@@ -271,7 +271,7 @@ export default function Processes() {
   const tabs = [
     ['processos', 'Processos'], ['fluxograma', 'Fluxograma'], ['faq', 'FAQ'],
     ...(can(user, 'operacional') ? OPERATIONAL_TABS : []),
-    ...(business === 'gfit' ? [['app', 'Onboarding do app']] : []),
+    ...({ gfit: [['app', 'Onboarding do app']], gika: [['app', 'Onboarding do aluno']], gamesoul: [['app', 'Onboarding do cliente']] }[business] || []),
   ];
   const isOp = OPERATIONAL_TABS.some(([k]) => k === tab);
   return (
@@ -284,7 +284,7 @@ export default function Processes() {
       {tab === 'processos' && <ProcessCards business={business} />}
       {tab === 'fluxograma' && <Flow business={business} />}
       {tab === 'faq' && <Faq business={business} />}
-      {tab === 'app' && business === 'gfit' && <AppOnboarding />}
+      {tab === 'app' && ['gfit', 'gika', 'gamesoul'].includes(business) && <AppOnboarding key={business} business={business} />}
       {isOp && can(user, 'operacional') && <OperationalTab tab={tab} business={business} />}
     </div>
   );
