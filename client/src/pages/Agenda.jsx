@@ -145,7 +145,7 @@ function GoogleModal({ onClose, onChanged }) {
                     {d.feeds.map((f) => (
                       <tr key={f.id}>
                         <td>{f.name}<div className="muted small">{f.url}</div>{f.last_error && <div className="small" style={{ color: 'var(--danger)' }}>{f.last_error}</div>}</td>
-                        <td>{optionLabel(BUSINESSES, f.business)}</td>
+                        <td><select value={f.business} disabled={busy} onChange={(e) => run(() => api(`/calendar/feeds/${f.id}`, { method: 'PUT', body: { business: e.target.value } }), 'Empresa da agenda alterada.')}>{BUSINESSES.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></td>
                         <td>{f.events}</td>
                         <td>{f.last_sync_at ? brDateTime(f.last_sync_at) : '—'}</td>
                         <td className="row" style={{ justifyContent: 'flex-end' }}>
@@ -193,15 +193,17 @@ export default function Agenda() {
     : view === 'semana' ? `${br(r.from)} a ${br(r.to)}` : br(cursor);
   const reload = () => { state.reload(); setSelected(null); };
 
+  // Agenda da Gika Treinadora: só as aulas (compromissos do Google Agenda e os cadastrados), sem renovações e outros avisos.
+  const onlyClasses = business === 'gika';
   const dayItems = (d, all) => ({
     events: all.events.filter((e) => e.start_at.slice(0, 10) === d),
-    derived: all.derived.filter((x) => x.date === d),
+    derived: onlyClasses ? [] : all.derived.filter((x) => x.date === d),
   });
 
   const onlyBiz = new URLSearchParams(window.location.search).get('so') === '1' && ['gika', 'gfit', 'gamesoul'].includes(business);
   return (
     <div className="stack">
-      <PageHead title={onlyBiz ? `Agenda — ${BUSINESSES.find((x) => x[0] === business)?.[1] || ''}` : 'Agenda e rotina'} sub="Compromissos cadastrados e itens gerados automaticamente pelos demais módulos (retornos comerciais, renovações, reavaliações, revisões de treino e tarefas).">
+      <PageHead title={onlyBiz ? `Agenda — ${BUSINESSES.find((x) => x[0] === business)?.[1] || ''}` : 'Agenda e rotina'} sub={business === 'gika' ? 'Aulas e atendimentos da Gika, vindos do Google Agenda.' : 'Compromissos cadastrados e itens gerados automaticamente pelos demais módulos (retornos comerciais, renovações, reavaliações, revisões de treino e tarefas).'}>
         <button className="btn" onClick={() => setGoogle(true)}>Google Agenda</button>
         <button className="btn primary" onClick={() => setCreating({ start_at: `${cursor}T08:00`, business })}>+ Novo compromisso</button>
       </PageHead>
@@ -240,9 +242,9 @@ export default function Agenda() {
                 return (
                   <div key={d} className={`day ${d.slice(5, 7) !== cursor.slice(5, 7) ? 'other' : ''} ${d === today ? 'today' : ''}`} onClick={() => setCreating({ start_at: `${d}T08:00`, business })}>
                     <span className="dn">{Number(d.slice(8))}</span>
-                    {it.events.slice(0, 4).map((e) => <EventChip key={e.id} e={e} onClick={setSelected} />)}
+                    {it.events.slice(0, onlyClasses ? 8 : 4).map((e) => <EventChip key={e.id} e={e} onClick={setSelected} />)}
                     {it.derived.slice(0, 3).map((x) => <button key={x.key} className="ev derived" onClick={(ev) => { ev.stopPropagation(); nav(x.link); }} title={x.title}>{x.title}</button>)}
-                    {it.events.length + it.derived.length > 7 && <div className="small muted">+{it.events.length + it.derived.length - 7}</div>}
+                    {(onlyClasses ? it.events.length > 8 : it.events.length + it.derived.length > 7) && <div className="small muted">+{onlyClasses ? it.events.length - 8 : it.events.length + it.derived.length - 7}</div>}
                   </div>
                 );
               })}
