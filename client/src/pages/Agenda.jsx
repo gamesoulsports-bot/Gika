@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { EVENT_TYPES, BUSINESSES, optionLabel } from '@shared/schema.js';
 import { api, data, br, brDateTime, todayStr, addDays } from '../api.js';
 import { EntityForm, Loading, Modal, PageHead, Tabs, useLoad, useToast } from '../components/ui.jsx';
-import { BusinessTabs, useBusiness } from '../components/office.jsx';
+import { useBusiness } from '../components/office.jsx';
 
 const DOW = ['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom'];
 const MONTHS = ['Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho', 'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'];
@@ -168,7 +168,10 @@ function GoogleModal({ onClose, onChanged }) {
 
 export default function Agenda() {
   const [google, setGoogle] = useState(false);
-  const [business, setBusiness] = useBusiness();
+  const [bizSel] = useBusiness();
+  // Escritório 360 → Agenda: só o Grupo / Ecossistema. A agenda de cada empresa fica no menu da própria empresa (?so=1).
+  const soBiz = new URLSearchParams(window.location.search).get('so') === '1' && ['gika', 'gfit', 'gamesoul'].includes(bizSel);
+  const business = soBiz ? bizSel : 'grupo';
   const nav = useNavigate();
   const [view, setView] = useState('mes');
   const [cursor, setCursor] = useState(todayStr());
@@ -200,14 +203,13 @@ export default function Agenda() {
     derived: onlyClasses ? [] : all.derived.filter((x) => x.date === d),
   });
 
-  const onlyBiz = new URLSearchParams(window.location.search).get('so') === '1' && ['gika', 'gfit', 'gamesoul'].includes(business);
+  const onlyBiz = soBiz;
   return (
     <div className="stack">
-      <PageHead title={onlyBiz ? `Agenda — ${BUSINESSES.find((x) => x[0] === business)?.[1] || ''}` : 'Agenda e rotina'} sub={business === 'gika' ? 'Aulas e atendimentos da Gika, vindos do Google Agenda.' : 'Compromissos cadastrados e itens gerados automaticamente pelos demais módulos (retornos comerciais, renovações, reavaliações, revisões de treino e tarefas).'}>
+      <PageHead title={onlyBiz ? `Agenda — ${BUSINESSES.find((x) => x[0] === business)?.[1] || ''}` : 'Agenda — Grupo / Ecossistema'} sub={business === 'gika' ? 'Aulas e atendimentos da Gika, vindos do Google Agenda.' : onlyBiz ? 'Compromissos cadastrados e itens gerados automaticamente pelos demais módulos (retornos comerciais, renovações, reavaliações, revisões de treino e tarefas).' : 'Compromissos do Grupo / Ecossistema. A agenda de cada empresa fica no menu da própria empresa.'}>
         <button className="btn" onClick={() => setGoogle(true)}>Google Agenda</button>
         <button className="btn primary" onClick={() => setCreating({ start_at: `${cursor}T08:00`, business })}>+ Novo compromisso</button>
       </PageHead>
-      {!onlyBiz && <BusinessTabs value={business} onChange={setBusiness} />}
       <div className="spread">
         <div className="row">
           <button className="btn sm" onClick={() => step(-1)} aria-label="Anterior">‹</button>
