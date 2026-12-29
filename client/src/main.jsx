@@ -224,7 +224,7 @@ function Shell({ user, logout }) {
               </Link>
             );
             return (
-              <div key={g} className={`menu-group ${isOpen ? 'open' : ''}`}>
+              <div key={g} data-g={g} className={`menu-group ${isOpen ? 'open' : ''}`}>
                 <button className={`group-btn ${fixed ? 'fixed' : ''}`} title={collapsed ? glabel : undefined} onClick={() => { if (collapsed) { toggleCollapsed(); toggleGroup(g, true); } else if (!fixed) toggleGroup(g, !isOpen); }} aria-expanded={isOpen}>
                   <span className="gi">{GROUP_ICON[g]}</span><span className="grow">{glabel}</span>{!fixed && <span className="chev">▸</span>}
                 </button>
