@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { CATEGORIES, STUDENT_STATUS, optionLabel } from '@shared/schema.js';
 import { data, br, todayStr } from '../api.js';
-import { EntityForm, Kpi, Loading, PageHead, useLoad } from '../components/ui.jsx';
+import { EntityForm, Kpi, Loading, PageHead, Tabs, useLoad } from '../components/ui.jsx';
 import { SheetTools } from '../components/SheetTools.jsx';
 import { money } from '../components/office.jsx';
 import { ChecklistOverview } from '../components/StudentChecklist.jsx';
@@ -31,6 +31,9 @@ export default function Students() {
   const [rk, setRk] = useState(0);
   const [status, setStatus] = useState('ativo');
   const [cat, setCat] = useState('');
+  // Divisão principal: alunos de personal (presencial, performance, reabilitação) x consultoria online.
+  const [grupo, setGrupoRaw] = useState(() => localStorage.getItem('alunos_grupo') || 'personal');
+  const setGrupo = (g) => { setGrupoRaw(g); setCat(''); setFlag(''); localStorage.setItem('alunos_grupo', g); };
   const [flag, setFlag] = useState('');
   const [q, setQ] = useState('');
   const [sort, setSort] = useState(['full_name', 1]);
@@ -52,6 +55,11 @@ export default function Students() {
       <PageHead title="Alunos" sub="Cadastro, classificação e acesso ao perfil individual de cada aluno. Clique no aluno para abrir o perfil." />
       <Loading state={state}>
         {(all) => {
+          const full = all;
+          const inGroup = (r) => grupo === 'todos' || (grupo === 'online' ? r.category === 'online' : r.category !== 'online');
+          const groupCount = (g) => full.filter((r) => r.status === 'ativo' && (g === 'todos' || (g === 'online' ? r.category === 'online' : r.category !== 'online'))).length;
+          const groupCats = CATEGORIES.filter(([k]) => grupo === 'todos' || (grupo === 'online' ? k === 'online' : k !== 'online'));
+          all = all.filter(inGroup);
           const visible = all.filter((r) => r.status !== 'arquivado');
           const ativos = visible.filter((r) => r.status === 'ativo');
           const late = ativos.filter(flags.atrasado);
@@ -78,8 +86,9 @@ export default function Students() {
           const base = all.filter(byStatus);
           return (
             <div className="stack">
+              <Tabs tabs={[['personal', `Alunos personal (${groupCount('personal')})`], ['online', `Consultoria online (${groupCount('online')})`], ['todos', `Todos (${groupCount('todos')})`]]} value={grupo} onChange={setGrupo} />
               <div className="kpi-row">
-                <Kpi label="Alunos ativos" value={ativos.length} sub={CATEGORIES.map(([k, l]) => [ativos.filter((r) => r.category === k).length, l.split(' ')[0].toLowerCase()]).filter(([n]) => n).map(([n, l]) => `${n} ${l}`).join(' · ')} onClick={() => { setStatus('ativo'); setCat(''); setFlag(''); }} />
+                <Kpi label={grupo === 'online' ? 'Alunos da consultoria' : grupo === 'personal' ? 'Alunos personal' : 'Alunos ativos'} value={ativos.length} sub={groupCats.map(([k, l]) => [ativos.filter((r) => r.category === k).length, l.split(' ')[0].toLowerCase()]).filter(([n]) => n).map(([n, l]) => `${n} ${l}`).join(' · ')} onClick={() => { setStatus('ativo'); setCat(''); setFlag(''); }} />
                 <Kpi label="Mensalidades (ativos)" value={money(mrr)} sub={ativos.length ? `média ${money(mrr / ativos.length)}` : null} />
                 <Kpi label="Pagamento atrasado" value={late.length} tone={late.length ? 'danger' : ''} sub={late.length ? money(late.reduce((s, r) => s + (Number(r.monthly_fee) || 0), 0)) : 'tudo em dia'} onClick={() => { setStatus('ativo'); setFlag('atrasado'); }} />
                 <Kpi label="Contratos vencendo (30 dias)" value={ending.length} tone={ending.length ? 'warn' : ''} onClick={() => { setStatus('ativo'); setFlag('vencendo'); }} />
@@ -92,10 +101,10 @@ export default function Students() {
                   <select className="st-select" value={status} onChange={(e) => setStatus(e.target.value)} title="Situação">
                     {STATUS_CHIPS.map(([k, l]) => <option key={k} value={k}>{l} ({countStatus(k)})</option>)}
                   </select>
-                  <select className="st-select" value={cat} onChange={(e) => setCat(e.target.value)} title="Tipo">
+                  {groupCats.length > 1 && <select className="st-select" value={cat} onChange={(e) => setCat(e.target.value)} title="Tipo">
                     <option value="">Todos os tipos</option>
-                    {CATEGORIES.map(([k, l]) => <option key={k} value={k}>{l} ({base.filter((r) => r.category === k).length})</option>)}
-                  </select>
+                    {groupCats.map(([k, l]) => <option key={k} value={k}>{l} ({base.filter((r) => r.category === k).length})</option>)}
+                  </select>}
                   <div className="row" style={{ gap: 6, marginLeft: 'auto' }}>
                     <button className="btn" onClick={() => setChecklist(true)} title="Quem já tem anamnese, avaliações, termo LGPD e fotos">Checklist de documentos</button>
                     <SheetTools entity="students" query={status === 'todos' ? { exclude_status: 'arquivado' } : { status }} onImported={() => setRk((x) => x + 1)} />
