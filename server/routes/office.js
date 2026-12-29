@@ -4,6 +4,7 @@ import { HttpError, today, create, update } from '../crud.js';
 import { requireModule, canAccess, canSeeBusiness } from '../auth.js';
 import { BUSINESSES } from '../../shared/schema.js';
 import { copyRecurring } from '../finance-roll.js';
+import { dashboard as gikaDashboard } from '../metrics.js';
 import { paySubscription, subscriptionStatus, syncSubscriptions } from '../subscriptions.js';
 
 const r = express.Router();
@@ -238,9 +239,86 @@ r.get('/overview', requireModule('ceo'), (req, res) => {
     const o = db.prepare(`SELECT COUNT(*) c, SUM(total) v FROM gs_orders WHERE substr(date,1,7) = ? AND status NOT IN ('cancelado','devolvido')`).get(month);
     out.gamesoul = { orders: o.c, revenue: canAccess(u, 'financeiro') ? round(o.v) : null, to_ship: db.prepare(`SELECT COUNT(*) c FROM gs_orders WHERE status IN ('novo','pago')`).get().c };
   }
+  // Dashboard geral do ecossistema: um bloco completo por empresa, prioridades das 3 e séries de 6 meses.
+  if (list.length > 1) Object.assign(out, ecosystemBoard(u, t, month));
   out.kpis = db.prepare(`SELECT id, business, metric, value, target, unit, month FROM business_kpis WHERE month = (SELECT MAX(month) FROM business_kpis k2 WHERE k2.business = business_kpis.business AND k2.metric = business_kpis.metric) ${bw} ORDER BY business, metric`).all(...bp);
   res.json(out);
 });
+
+function ecosystemBoard(u, t, month) {
+  const fin = canAccess(u, 'financeiro');
+  const months = Array.from({ length: 6 }, (_, i) => shiftMonth(month, i - 5));
+  const endOf = (m) => `${m}-31`;
+  const companies = {};
+  const priorities = [];
+  const P = (business, level, text, to, amount) => priorities.push({ business, level, text, to, amount: fin ? amount ?? null : null });
+  const clients = { gika: null, gfit: null, gamesoul: null };
+  if (canAccess(u, 'dashboard')) {
+    const g = gikaDashboard('mensal');
+    const k = g.kpis;
+    companies.gika = {
+      active: k.active_students, new_month: k.new_students_month, presencial: k.presencial, online: k.online,
+      conversion: k.conversion_rate, open_leads: db.prepare(`SELECT COUNT(*) c FROM leads WHERE stage NOT IN ('fechado','perdido')`).get().c,
+      received: fin ? round(k.payments_received_month) : null, to_receive: fin ? round(k.payments_open_month) : null,
+    };
+    const overdueAmt = g.pendencies.billing.filter((b) => b.situation === 'vencido').reduce((a, b) => a + b.amount, 0);
+    if (k.payments_overdue) P('gika', 'danger', `${k.payments_overdue} mensalidade(s) vencida(s)`, '/financeiro?empresa=gika&so=1', round(overdueAmt));
+    if (k.payments_due_soon) P('gika', 'warn', `${k.payments_due_soon} mensalidade(s) vencem em até 7 dias`, '/financeiro?empresa=gika&so=1');
+    if (k.renewals_soon) P('gika', 'warn', `${k.renewals_soon} renovação(ões) próximas`, '/alunos');
+    if (k.pending_assessments || k.pending_reassessments) P('gika', 'warn', `${k.pending_assessments} avaliação(ões) e ${k.pending_reassessments} reavaliação(ões) pendentes`, '/alunos');
+    if (k.plans_expired) P('gika', 'danger', `${k.plans_expired} treino(s) vencido(s)`, '/treinamentos');
+    else if (k.plans_to_update) P('gika', 'warn', `${k.plans_to_update} treino(s) para atualizar`, '/treinamentos');
+    clients.gika = g.series.slice(-6).map((x) => x.active);
+  }
+  if (canAccess(u, 'gfit')) {
+    const cs = db.prepare('SELECT status, amount, start_date, canceled_at, renewal_date, students_count FROM gfit_customers').all();
+    const active = cs.filter((c) => c.status === 'ativo');
+    const mrr = active.reduce((a, c) => a + (Number(c.amount) || 0), 0);
+    const startActive = cs.filter((c) => (c.start_date || '') < `${month}-01` && (!c.canceled_at || c.canceled_at >= `${month}-01`) && c.status !== 'trial').length;
+    const canceled = cs.filter((c) => (c.canceled_at || '').slice(0, 7) === month).length;
+    const late = cs.filter((c) => c.status === 'inadimplente');
+    companies.gfit = {
+      active: active.length, trial: cs.filter((c) => c.status === 'trial').length,
+      new_month: cs.filter((c) => (c.start_date || '').slice(0, 7) === month).length, canceled_month: canceled,
+      churn: startActive ? round((canceled / startActive) * 100) : 0,
+      students: active.reduce((a, c) => a + (Number(c.students_count) || 0), 0),
+      mrr: fin ? round(mrr) : null,
+    };
+    if (late.length) P('gfit', 'danger', `${late.length} assinante(s) inadimplente(s)`, '/gfit-assinantes', round(late.reduce((a, c) => a + (Number(c.amount) || 0), 0)));
+    const ren = cs.filter((c) => ['ativo', 'inadimplente'].includes(c.status) && c.renewal_date && c.renewal_date >= t && c.renewal_date <= shiftDays(t, 7)).length;
+    if (ren) P('gfit', 'warn', `${ren} renovação(ões) nos próximos 7 dias`, '/gfit-assinantes');
+    const bugs = db.prepare(`SELECT COUNT(*) c FROM product_items WHERE type = 'bug' AND status <> 'publicado'`).get().c;
+    if (bugs) P('gfit', 'warn', `${bugs} erro(s) aberto(s) no app`, '/gfit-produto');
+    clients.gfit = months.map((m) => cs.filter((c) => c.status !== 'trial' && c.start_date && c.start_date <= endOf(m) && (!c.canceled_at || c.canceled_at > endOf(m))).length);
+  }
+  if (canAccess(u, 'gamesoul')) {
+    const valid = `status NOT IN ('cancelado','devolvido')`;
+    const tot = db.prepare(`SELECT COUNT(*) c, SUM(total) total, SUM(COALESCE(shipping,0)) ship, SUM(COALESCE(fees,0)) fees FROM gs_orders WHERE substr(date,1,7) = ? AND ${valid}`).get(month);
+    const cmv = db.prepare(`SELECT SUM(o.quantity * COALESCE(p.cost,0)) v FROM gs_orders o JOIN gs_products p ON p.id = o.product_id WHERE substr(o.date,1,7) = ? AND o.${valid}`).get(month).v || 0;
+    const revenue = tot.total || 0;
+    const toShip = db.prepare(`SELECT COUNT(*) c FROM gs_orders WHERE status IN ('novo','pago')`).get().c;
+    const low = db.prepare(`SELECT COUNT(*) c FROM gs_products WHERE status = 'ativo' AND COALESCE(stock,0) <= COALESCE(min_stock,0)`).get().c;
+    companies.gamesoul = {
+      orders: tot.c, to_ship: toShip, low_stock: low,
+      revenue: fin ? round(revenue) : null, ticket: fin ? (tot.c ? round(revenue / tot.c) : 0) : null,
+      margin: fin ? (revenue ? round(((revenue - cmv - (tot.fees || 0) - (tot.ship || 0)) / revenue) * 100) : 0) : null,
+    };
+    if (toShip) P('gamesoul', 'danger', `${toShip} pedido(s) a enviar`, '/gamesoul-pedidos');
+    if (low) P('gamesoul', 'warn', `${low} produto(s) com estoque baixo`, '/gamesoul-produtos');
+    const rows = db.prepare(`SELECT substr(date,1,7) m, COUNT(*) c FROM gs_orders WHERE substr(date,1,7) BETWEEN ? AND ? AND ${valid} GROUP BY m`).all(months[0], months[5]);
+    clients.gamesoul = months.map((m) => rows.find((r) => r.m === m)?.c || 0);
+  }
+  let revenue = null;
+  if (fin) {
+    const rows = db.prepare(`SELECT business, substr(due_date,1,7) m, SUM(amount) v FROM finance_entries WHERE kind='receita' AND substr(due_date,1,7) BETWEEN ? AND ? AND business IN ('gika','gfit','gamesoul') GROUP BY business, m`).all(months[0], months[5]);
+    revenue = Object.fromEntries(['gika', 'gfit', 'gamesoul'].map((b) => [b, months.map((m) => round(rows.find((r) => r.business === b && r.m === m)?.v))]));
+    const next7 = db.prepare(`SELECT COUNT(*) c, SUM(amount) v FROM finance_entries WHERE kind='despesa' AND COALESCE(paid,0) = 0 AND due_date BETWEEN ? AND ? AND business IN (${ECOSYSTEM.map(() => '?').join(',')})`).get(t, shiftDays(t, 7), ...ECOSYSTEM);
+    if (next7.c) P('grupo', 'warn', `${next7.c} conta(s) a pagar nos próximos 7 dias`, '/financeiro', round(next7.v));
+  }
+  const order = { danger: 0, warn: 1 };
+  priorities.sort((a, b) => order[a.level] - order[b.level]);
+  return { companies, priorities, series6: { months, revenue, clients } };
+}
 
 // ---------- GFIT Trainer ----------
 const MONTHS_IN_PLAN = { mensal: 1, trimestral: 3, semestral: 6, anual: 12 };

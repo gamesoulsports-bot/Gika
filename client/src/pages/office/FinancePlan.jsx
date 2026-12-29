@@ -141,7 +141,7 @@ export default function FinancePlan({ business }) {
           n += 1;
         }
       }
-      toast(n ? `${n} meta(s) de ${year} criadas em Metas e planejamento.` : 'As metas já existiam.');
+      toast(n ? `${n} meta(s) de ${year} criadas em Estratégia → Metas e prioridades.` : 'As metas já existiam.');
     } catch (e) {
       toast(e.message, 'error');
     }

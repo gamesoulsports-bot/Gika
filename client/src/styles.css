@@ -1737,3 +1737,21 @@ input, select, textarea { border-radius: 5px; }
 .scr-toggle.lock { background: #fff4e0; border-color: #f0d29a; color: #8a5a00; cursor: default; }
 .perm-locked td { color: #8a8a8a; }
 .scr-toggle { white-space: nowrap; }
+
+/* CEO 360 — dashboard geral do ecossistema */
+.eco-sec { font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: #888; font-weight: 700; margin: 4px 0 -8px; }
+.eco-pri-row { display: flex; align-items: center; gap: 8px; width: 100%; background: none; border: 0; border-bottom: 1px solid var(--border); padding: 8px 2px; font: inherit; font-size: 13px; text-align: left; cursor: pointer; color: inherit; }
+.eco-pri-row:hover { background: #fafafa; }
+.eco-pri-row .grow { flex: 1; }
+.eco-dot { width: 8px; height: 8px; border-radius: 50%; flex: none; }
+.eco-dot.danger { background: #d32f2f; } .eco-dot.warn { background: #e0a400; }
+.eco-tag { font-size: 11px; padding: 2px 8px; border-radius: 999px; font-weight: 600; flex: none; }
+.eco-tag.t-gika { background: #fff4bf; color: #8a6a00; } .eco-tag.t-gfit { background: #f0fbc8; color: #5b7500; }
+.eco-tag.t-gamesoul { background: #dcefe1; color: #1b6b35; } .eco-tag.t-grupo { background: #eee; color: #333; }
+.eco-co { cursor: pointer; border-top: 5px solid var(--co); }
+.eco-co:hover { box-shadow: 0 4px 14px rgba(0,0,0,.08); }
+.eco-tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.eco-tile { background: #fafafa; border-radius: 8px; padding: 8px 10px; }
+.eco-tile small { display: block; color: #777; font-size: 11px; }
+.eco-tile b { font-size: 17px; }
+:root.dark .eco-tile, :root.dark .eco-pri-row:hover { background: #1d1d1d; }

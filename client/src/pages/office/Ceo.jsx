@@ -3,11 +3,10 @@ import { BUSINESSES, optionLabel } from '@shared/schema.js';
 import { api, br, brDateTime, data } from '../../api.js';
 import { EditButton, Kpi, Loading, PageHead, Tabs, useLoad } from '../../components/ui.jsx';
 import { BarChart } from '../../components/Charts.jsx';
-import { BizMark, BizTag, BusinessTabs, Progress, money } from '../../components/office.jsx';
+import { BizMark, BizTag, BusinessTabs, money } from '../../components/office.jsx';
 import ParaFechar, { Greeting } from '../../components/ParaFechar.jsx';
 import { useEffect, useState } from 'react';
 
-const HORIZON = { semana: 'Semana', mes: 'Mês', trimestre: 'Trimestre', semestre: 'Semestre', ano: 'Ano' };
 const MK = [['ideia', 'Ideias'], ['producao', 'Em produção'], ['agendado', 'Agendados'], ['publicado', 'Publicados']];
 
 function Shortcuts() {
@@ -23,27 +22,72 @@ function Shortcuts() {
   );
 }
 
-// Painel de cada empresa lado a lado (Dashboard geral do Grupo / Ecossistema)
-const BIZ_CARDS = [['gika', 'Gika Treinadora', '/gika'], ['gfit', 'GFIT Trainer', '/gfit'], ['gamesoul', 'Game Soul Sports', '/gamesoul']];
-function CompanyCards({ d, nav }) {
-  const fin = (b) => d.finance?.byBusiness.find((x) => x.business === b) || { receitas: 0, despesas: 0, resultado: 0 };
-  const line = (label, value, tone) => <div className="spread small" style={{ padding: '3px 0' }}><span className="muted">{label}</span><strong className={tone || ''}>{value}</strong></div>;
+// Dashboard geral do ecossistema: prioridades das 3 empresas, um bloco completo por empresa e séries de 6 meses.
+const CO = [['gika', 'Gika Treinadora', '/gika', '#e8c547'], ['gfit', 'GFIT Trainer', '/gfit', '#b5dc1c'], ['gamesoul', 'Game Soul Sports', '/gamesoul', '#1b7f3a']];
+const TAG = { gika: 'Gika', gfit: 'GFIT', gamesoul: 'Game Soul', grupo: 'Grupo' };
+const pctTxt = (v) => (v == null ? '—' : `${Number(v).toLocaleString('pt-BR')}%`);
+const mny = (v) => (v == null ? null : money(v));
+const monthLbl = (m) => ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'][Number(m.slice(5)) - 1];
+
+function Priorities({ items, nav }) {
+  return (
+    <div className="card eco-pri">
+      <h2>Prioridades de hoje <span className="muted" style={{ fontWeight: 400 }}>· 3 empresas</span></h2>
+      {!items.length && <div className="muted">Nada urgente hoje.</div>}
+      {items.map((p, i) => (
+        <button type="button" key={i} className="eco-pri-row" onClick={() => nav(p.to)}>
+          <span className={`eco-dot ${p.level}`} />
+          <span className={`eco-tag t-${p.business}`}>{TAG[p.business]}</span>
+          <span className="grow">{p.text}</span>
+          {p.amount != null && <span className="muted">{money(p.amount)}</span>}
+        </button>
+      ))}
+    </div>
+  );
+}
+function Tile({ label, value, tone }) {
+  if (value == null) return null;
+  return <div className="eco-tile"><small>{label}</small><b className={tone || ''}>{value}</b></div>;
+}
+function CompanyBlocks({ d, nav }) {
+  const fin = (b) => d.finance?.byBusiness.find((x) => x.business === b);
+  const c = d.companies || {};
   return (
     <div className="grid g3">
-      {BIZ_CARDS.map(([b, name, to]) => {
+      {CO.filter(([b]) => c[b]).map(([b, name, to, color]) => {
+        const x = c[b];
         const f = fin(b);
         return (
-          <div key={b} className={`card co-card co-${b}`} onClick={() => nav(to)} role="button">
-            <div className="co-head"><span className="co-logo"><BizMark value={b} size={26} /></span><div><strong>{name}</strong><div className="small muted">Mês atual</div></div></div>
-            {b === 'gika' && d.gika && <>{line('Alunos ativos', d.gika.active_students)}{line('Leads em aberto', d.gika.open_leads)}</>}
-            {b === 'gfit' && d.gfit && <>{line('Assinantes ativos', d.gfit.active)}{line('Em teste', d.gfit.trial)}{line('Receita recorrente', money(d.gfit.mrr))}</>}
-            {b === 'gamesoul' && d.gamesoul && <>{line('Pedidos no mês', d.gamesoul.orders)}{line('A enviar', d.gamesoul.to_ship, d.gamesoul.to_ship ? 'money-neg' : '')}{line('Vendas do mês', money(d.gamesoul.revenue))}</>}
-            {d.finance && <div className="co-fin">{line('Receitas', money(f.receitas))}{line('Despesas', money(f.despesas))}{line('Resultado', money(f.resultado), f.resultado < 0 ? 'money-neg' : 'money-pos')}</div>}
+          <div key={b} className="card eco-co" style={{ '--co': color }} onClick={() => nav(to)} role="button">
+            <div className="co-head"><span className="co-logo"><BizMark value={b} size={26} /></span><div><strong>{name}</strong><div className="small muted">{monthLbl(d.month)} · clique para abrir</div></div></div>
+            <div className="eco-tiles">
+              {b === 'gika' && <>
+                <Tile label="Alunos ativos" value={x.active} /><Tile label="Novos no mês" value={x.new_month} />
+                <Tile label="Presencial / Online" value={`${x.presencial} / ${x.online}`} /><Tile label="Conversão de leads" value={pctTxt(x.conversion)} />
+                <Tile label="Leads em aberto" value={x.open_leads} /><Tile label="Recebido no mês" value={mny(x.received)} /><Tile label="A receber no mês" value={mny(x.to_receive)} />
+              </>}
+              {b === 'gfit' && <>
+                <Tile label="Receita recorrente" value={mny(x.mrr)} /><Tile label="Assinantes ativos" value={x.active} />
+                <Tile label="Em teste" value={x.trial} /><Tile label="Novos / cancelados" value={`${x.new_month} / ${x.canceled_month}`} />
+                <Tile label="Taxa de cancelamento" value={pctTxt(x.churn)} tone={x.churn > 5 ? 'money-neg' : ''} /><Tile label="Alunos no app" value={x.students} />
+              </>}
+              {b === 'gamesoul' && <>
+                <Tile label="Faturamento" value={mny(x.revenue)} /><Tile label="Pedidos no mês" value={x.orders} />
+                <Tile label="Ticket médio" value={mny(x.ticket)} /><Tile label="Margem" value={x.margin == null ? null : pctTxt(x.margin)} />
+                <Tile label="A enviar" value={x.to_ship} tone={x.to_ship ? 'money-neg' : ''} /><Tile label="Estoque baixo" value={x.low_stock} tone={x.low_stock ? 'money-neg' : ''} />
+              </>}
+            </div>
+            {f && <div className="spread small" style={{ marginTop: 10 }}><span className="muted">Resultado do mês</span><strong className={f.resultado < 0 ? 'money-neg' : 'money-pos'}>{money(f.resultado)}</strong></div>}
           </div>
         );
       })}
     </div>
   );
+}
+function Delta({ now, before }) {
+  if (!before) return null;
+  const v = Math.round(((now - before) / Math.abs(before)) * 100);
+  return <span className={v >= 0 ? 'money-pos' : 'money-neg'}>{v >= 0 ? '▲' : '▼'} {Math.abs(v)}% vs mês anterior</span>;
 }
 
 export default function Ceo() {
@@ -68,8 +112,33 @@ export default function Ceo() {
       <Loading state={state}>
         {(d) => (
           <div className="stack" style={{ gap: 18 }}>
-            {biz === 'grupo' && <CompanyCards d={d} nav={nav} />}
-            <div className="kpi-row">
+            {biz === 'grupo' && d.finance && (
+              <div className="kpi-row">
+                <Kpi label={`Receitas ${monthLbl(d.month)}`} value={money(d.finance.totals.receitas)} sub={<Delta now={d.finance.totals.receitas} before={d.finance.previous?.receitas} />} onClick={() => nav('/financeiro')} />
+                <Kpi label="Despesas do mês" value={money(d.finance.totals.despesas)} sub={`pago ${money(d.finance.totals.pago)}`} onClick={() => nav('/financeiro')} />
+                <Kpi label="Resultado do mês" value={money(d.finance.totals.resultado)} tone={d.finance.totals.resultado < 0 ? 'danger' : ''} sub={<Delta now={d.finance.totals.resultado} before={d.finance.previous?.resultado} />} onClick={() => nav('/financeiro')} />
+                <Kpi label="A receber" value={money(d.finance.receber?.total)} sub={`a pagar ${money(d.finance.pagar?.total)}`} onClick={() => nav('/financeiro')} />
+                <Kpi label="Contas em atraso" value={d.finance.overdue.length} sub={money(d.finance.overdue.reduce((a, x) => a + x.amount, 0))} tone={d.finance.overdue.length ? 'danger' : ''} onClick={() => nav('/financeiro')} />
+              </div>
+            )}
+            {biz === 'grupo' && d.priorities && (
+              <div className="grid g2">
+                <Priorities items={d.priorities} nav={nav} />
+                {d.series6?.revenue ? (
+                  <div className="card"><h2>Receitas por empresa — 6 meses</h2>
+                    <BarChart labels={d.series6.months.map(monthLbl)} series={CO.map(([b, n, , color]) => ({ label: n, data: d.series6.revenue[b], color }))} />
+                  </div>
+                ) : <div />}
+              </div>
+            )}
+            {biz === 'grupo' && d.companies && <><div className="eco-sec">Cada empresa</div><CompanyBlocks d={d} nav={nav} /></>}
+            {biz === 'grupo' && d.series6 && (
+              <div className="card"><h2>Clientes ativos — 6 meses</h2>
+                <BarChart labels={d.series6.months.map(monthLbl)} series={CO.filter(([b]) => d.series6.clients[b]).map(([b, , , color]) => ({ label: { gika: 'Alunos Gika', gfit: 'Assinantes GFIT', gamesoul: 'Pedidos Game Soul' }[b], data: d.series6.clients[b], color }))} />
+              </div>
+            )}
+            {biz === 'grupo' && <div className="eco-sec">Mais detalhes</div>}
+            {biz !== 'grupo' && <div className="kpi-row">
               {d.finance && (
                 <>
                   <Kpi label={`Receitas ${d.month.split('-').reverse().join('/')}`} value={money(d.finance.totals.receitas)} sub={`recebido ${money(d.finance.totals.recebido)}`} onClick={() => nav('/financeiro')} />
@@ -80,9 +149,9 @@ export default function Ceo() {
               )}
               {d.tasks && <Kpi label="Tarefas pendentes" value={d.tasks.pending} sub={d.tasks.overdue.length ? `${d.tasks.overdue.length} atrasada(s)` : 'nenhuma atrasada'} tone={d.tasks.overdue.length ? 'danger' : ''} />}
               {d.gika && <Kpi label="Alunos ativos (Gika)" value={d.gika.active_students} sub={`${d.gika.open_leads} lead(s) em aberto`} onClick={() => nav('/gika')} />}
-              {d.gfit && <Kpi label="GFIT — receita recorrente" value={money(d.gfit.mrr)} sub={`${d.gfit.active} assinante(s) · ${d.gfit.trial} em teste`} onClick={() => nav('/gfit')} />}
-              {d.gamesoul && <Kpi label="Game Soul — vendas do mês" value={money(d.gamesoul.revenue)} sub={`${d.gamesoul.orders} pedido(s) · ${d.gamesoul.to_ship} a enviar`} onClick={() => nav('/gamesoul')} />}
-            </div>
+              {d.gfit && <Kpi label="GFIT — receita recorrente" value={d.gfit.mrr == null ? '—' : money(d.gfit.mrr)} sub={`${d.gfit.active} assinante(s) · ${d.gfit.trial} em teste`} onClick={() => nav('/gfit')} />}
+              {d.gamesoul && <Kpi label="Game Soul — vendas do mês" value={d.gamesoul.revenue == null ? '—' : money(d.gamesoul.revenue)} sub={`${d.gamesoul.orders} pedido(s) · ${d.gamesoul.to_ship} a enviar`} onClick={() => nav('/gamesoul')} />}
+            </div>}
 
             {d.finance && (
               <div className="grid g2">
@@ -110,21 +179,7 @@ export default function Ceo() {
               </div>
             )}
 
-            <div className="grid g2">
-              {d.goals && (
-                <div className="card">
-                  <div className="card-head"><h2 style={{ margin: 0 }}>Metas e prioridades em andamento</h2><button className="btn sm" onClick={() => nav('/estrategia')}>Ver todas</button></div>
-                  {!d.goals.length && <div className="muted">Nenhuma meta em andamento.</div>}
-                  <div className="stack" style={{ gap: 10 }}>
-                    {d.goals.map((g) => (
-                      <div key={g.id}>
-                        <div className="spread small"><span><BizTag value={g.business} /> <strong>{g.title}</strong></span><span className="muted">{HORIZON[g.horizon]}{g.due_date ? ` · até ${br(g.due_date)}` : ''} <EditButton entity="goals" id={g.id} onSaved={state.reload} /></span></div>
-                        <Progress value={g.progress} />
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              )}
+            <div className="grid">
               {d.tasks && (
                 <div className="card">
                   <div className="card-head"><h2 style={{ margin: 0 }}>Tarefas</h2></div>

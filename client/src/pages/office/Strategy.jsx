@@ -16,6 +16,7 @@ function Goals({ business }) {
   const state = useLoad(() => data.list('goals', business ? { business } : {}), [business, rk]);
   return (
     <div className="stack">
+      <div className="spread"><h2 style={{ margin: 0 }}>Metas e prioridades em andamento</h2></div>
       <div className="row">
         <button className="btn primary" onClick={() => setEditing({ business: business || 'grupo' })}>+ Nova meta</button>
         <label className="check small"><input type="checkbox" checked={showDone} onChange={(e) => setShowDone(e.target.checked)} /> Mostrar concluídas/canceladas</label>
@@ -149,7 +150,7 @@ export default function Strategy() {
     <div>
       <PageHead title="Estratégia" sub="Planejamento do ano, modelo de negócio, metas, indicadores e ideias de cada empresa." />
       <BusinessTabs value={business} onChange={setBusiness} />
-      <Tabs tabs={[['planejamento', 'Planejamento'], ['financeiro', 'Planejamento financeiro'], ['modelo', 'Modelo de negócio'], ...(company ? [] : [['melhorias', 'Melhorias']]), ['metas', 'Metas e planejamento'], ['indicadores', 'Indicadores'], ...(company ? [] : [['ideias', 'Banco de ideias']])]} value={tab} onChange={setTab} />
+      <Tabs tabs={[['planejamento', 'Planejamento'], ['financeiro', 'Planejamento financeiro'], ['modelo', 'Modelo de negócio'], ...(company ? [] : [['melhorias', 'Melhorias']]), ['metas', 'Metas e prioridades'], ['indicadores', 'Indicadores'], ...(company ? [] : [['ideias', 'Banco de ideias']])]} value={tab} onChange={setTab} />
       {company && <div className="small muted" style={{ margin: '-4px 0 12px' }}>As ideias e melhorias desta empresa ficam no <Link to={`/gfit-produto?empresa=${business}`}>Roadmap</Link>.</div>}
       {tab === 'planejamento' && <StrategicPlan business={business} />}
       {tab === 'financeiro' && <FinancePlan business={business} />}

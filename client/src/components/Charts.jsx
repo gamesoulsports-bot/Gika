@@ -33,11 +33,11 @@ export function LineChart({ labels, series, yPercent }) {
   );
 }
 
-export function BarChart({ labels, series, stacked, horizontal }) {
+export function BarChart({ labels, series, stacked, horizontal, colors }) {
   return (
     <div className="chart-box">
       <Bar
-        data={{ labels, datasets: series.map((s, i) => ({ label: s.label, data: s.data, backgroundColor: PALETTE[i], borderRadius: 4, maxBarThickness: 36 })) }}
+        data={{ labels, datasets: series.map((s, i) => ({ label: s.label, data: s.data, backgroundColor: s.color || colors?.[i] || PALETTE[i], borderRadius: 4, maxBarThickness: 36 })) }}
         options={{
           ...base,
           indexAxis: horizontal ? 'y' : 'x',
