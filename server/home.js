@@ -41,7 +41,7 @@ export function homeData(user) {
   const add = (key, business, title, detail, link, action) => out.pending.push({ key, business, title, detail, link, action });
   for (const b of inGroup) {
     const l = lateOf(b);
-    if (l) add(`contas:${b}:${t}`, b, plural(l.n, 'conta vencida', 'contas vencidas'), brl(l.total), `/financeiro?empresa=${b}${b === 'grupo' ? '' : '&so=1'}`, 'Ver contas');
+    if (l) add(`contas:${b}:${t}`, b, plural(l.n, 'conta vencida', 'contas vencidas') + (b === 'grupo' ? ' do Grupo' : ''), brl(l.total), `/financeiro?empresa=${b}${b === 'grupo' ? '' : '&so=1'}`, 'Ver contas');
   }
 
   const company = (key, path, facts, notes) => {
