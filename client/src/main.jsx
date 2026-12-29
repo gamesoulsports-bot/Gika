@@ -256,13 +256,9 @@ function Shell({ user, logout }) {
         <div className="topbar">
           <button className="btn sm burger" onClick={() => setOpen(true)} aria-label="Abrir menu">☰</button>
           {BIZ_NAMES[currentGroup] && <span className="biz-badge"><BizMark value={currentGroup} size={18} />{BIZ_NAMES[currentGroup]}</span>}
-          <strong>{activeItem?.label || current?.label || ''}</strong>
-          <NoticeBell />
-          <SystemMenu user={user} activeTo={activeItem?.g === 'sistema' ? activeItem.to : null} />
-        </div>
-        {(() => {
+          {(() => {
           const items = (MENU.escritorio || []).filter(([t]) => t !== 'Rotina').flatMap(([, list]) => list).filter(([mod]) => can(user, mod));
-          if (!items.length) return null;
+          if (!items.length) return <div style={{ flex: 1 }} />;
           return (
             <nav className="top-nav" aria-label="Escritório 360">
               <span className="top-nav-title"><Icon d={ICONS.building} size={16} />Escritório 360</span>
@@ -272,6 +268,9 @@ function Shell({ user, logout }) {
             </nav>
           );
         })()}
+          <NoticeBell />
+          <SystemMenu user={user} activeTo={activeItem?.g === 'sistema' ? activeItem.to : null} />
+        </div>
         <div className="content">
           <Suspense fallback={<div className="empty">Carregando…</div>}>
             <Routes>
