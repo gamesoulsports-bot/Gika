@@ -4,7 +4,7 @@ import { api, data } from '../../api.js';
 import { EntityForm, Loading, Tabs, useLoad, useToast, TrashIcon } from '../../components/ui.jsx';
 import { NotesBoard } from '../../components/office.jsx';
 
-export const OPERATIONAL_TABS = [['operacional', 'Operacional'], ['comercial', 'Comercial'], ['tarefas_op', 'Checklist operacional']];
+export const OPERATIONAL_TABS = [['operacional', 'Operacional'], ['comercial', 'Checklist comercial'], ['tarefas_op', 'Checklist operacional']];
 
 const STAGES = [['venda', 'Venda'], ['pos_venda', 'Pós-venda'], ['cancelamento', 'Cancelamento']];
 
