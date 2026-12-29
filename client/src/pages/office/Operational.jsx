@@ -18,8 +18,7 @@ function SalesChecklists({ business }) {
   );
 }
 
-const ROUTINES = [['diario', 'Diárias'], ['semanal', 'Semanais']];
-// "Rotina diária/semanal" ficam nas abas Diárias/Semanais; os outros checklists ganham aba própria.
+// As rotinas (diária/semanal/mensal) ficam em Escritório 360 → Checklists; aqui só os checklists de operação, cada um com aba própria.
 const isRoutine = (l) => /rotina/i.test(l.name || '');
 const shortName = (n) => String(n || '').replace(/^.*?\s[—-]\s/, '');
 const fmt = (d) => d.split('-').reverse().slice(0, 2).join('/');
@@ -27,11 +26,11 @@ const fmt = (d) => d.split('-').reverse().slice(0, 2).join('/');
 function RoutineChecklists({ business }) {
   return (
     <ChecklistBoard business={business} title="Checklist operacional" initialTab="diario"
-      tabs={(lists) => [...ROUTINES, ...lists.filter((l) => (!business || l.business === business) && l.frequency !== 'atendimento' && !isRoutine(l)).map((l) => [`id:${l.id}`, shortName(l.name)])]}
-      match={(l, t) => (t.startsWith('id:') ? l.id === Number(t.slice(3)) : l.frequency === t && isRoutine(l))}
+      tabs={(lists) => [...lists.filter((l) => (!business || l.business === business) && l.frequency !== 'atendimento' && !isRoutine(l)).map((l) => [`id:${l.id}`, shortName(l.name)])]}
+      match={(l, t) => t.startsWith('id:') && l.id === Number(t.slice(3))}
       defaults={(t) => ({ frequency: t.startsWith('id:') ? 'diario' : t })}
       periodLabel={(l) => ({ diario: 'Hoje · reinicia amanhã', mensal: 'Este mês · reinicia no dia 1º', trimestral: 'Este trimestre · reinicia no próximo trimestre' }[l.frequency] || `Semana de ${fmt(l.period_key.slice(1))} · reinicia na segunda`)}
-      empty={(t) => `Nenhum checklist ${t === 'diario' ? 'diário' : 'semanal'} para esta empresa.`} />
+      empty={() => 'Nenhum checklist de operação para esta empresa ainda. Use "+ Novo checklist" para criar (por exemplo: envio, suporte, cobrança). As rotinas diária, semanal e mensal ficam em Escritório 360 → Checklists.'} />
   );
 }
 
@@ -81,10 +80,10 @@ function ChecklistBoard({ business, title, tabs, initialTab, match, defaults, ma
       <Loading state={state}>
         {(lists) => {
           const tabList = typeof tabs === 'function' ? tabs(lists) : tabs;
-          const cur = tabList.some(([k]) => k === stage) ? stage : initialTab;
+          const cur = tabList.some(([k]) => k === stage) ? stage : (tabList[0]?.[0] ?? initialTab);
           const mine = lists.filter((l) => (!business || l.business === business) && match(l, cur));
           return (<>
-          <Tabs tabs={tabList} value={cur} onChange={setStage} />
+          {tabList.length > 0 && <Tabs tabs={tabList} value={cur} onChange={setStage} />}
           {!mine.length ? <div className="empty">{empty(cur)}</div> : null}
           {mine.map((l) => (
             <div key={l.id} className="stack checklist" style={{ gap: 6 }}>
