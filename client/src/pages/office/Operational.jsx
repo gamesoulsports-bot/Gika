@@ -4,7 +4,7 @@ import { api, data } from '../../api.js';
 import { EntityForm, Loading, Tabs, useLoad, useToast, TrashIcon } from '../../components/ui.jsx';
 import { NotesBoard } from '../../components/office.jsx';
 
-export const OPERATIONAL_TABS = [['operacional', 'Operacional'], ['comercial', 'Comercial'], ['produto', 'Produto'], ['tarefas_op', 'Tarefas da operação']];
+export const OPERATIONAL_TABS = [['operacional', 'Operacional'], ['comercial', 'Comercial'], ['tarefas_op', 'Checklist operacional']];
 
 const STAGES = [['venda', 'Venda'], ['pos_venda', 'Pós-venda'], ['cancelamento', 'Cancelamento']];
 
@@ -23,11 +23,11 @@ const fmt = (d) => d.split('-').reverse().slice(0, 2).join('/');
 /** Tarefas diárias e semanais da operação: marcadas no período e reiniciadas sozinhas no dia/semana seguinte. */
 function RoutineChecklists({ business }) {
   return (
-    <ChecklistBoard business={business} title="Tarefas da operação — diárias e semanais" tabs={ROUTINES} initialTab="diario"
+    <ChecklistBoard business={business} title="Checklist operacional — diário e semanal" tabs={ROUTINES} initialTab="diario"
       match={(l, t) => l.frequency === t}
       defaults={(t) => ({ frequency: t })}
       periodLabel={(l) => (l.frequency === 'diario' ? `Hoje · reinicia amanhã` : `Semana de ${fmt(l.period_key.slice(1))} · reinicia na segunda`)}
-      empty={(t) => `Nenhuma tarefa ${t === 'diario' ? 'diária' : 'semanal'} para esta empresa.`} />
+      empty={(t) => `Nenhum checklist ${t === 'diario' ? 'diário' : 'semanal'} para esta empresa.`} />
   );
 }
 
