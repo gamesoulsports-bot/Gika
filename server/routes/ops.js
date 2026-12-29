@@ -1,5 +1,5 @@
 import { protocolDocx, protocolPdf } from '../protocol-export.js';
-import { returnPdf } from '../return-pdf.js';
+import { orderPdf, returnPdf } from '../return-pdf.js';
 import express from 'express';
 import { db, audit, getSettings, setSetting } from '../db.js';
 import { HttpError, create, update, getOne, today, registerStudentPayment } from '../crud.js';
@@ -136,6 +136,7 @@ r.get('/students/:id/assessments/compare', requireModule('avaliacoes'), (req, re
 r.get('/reports/assessment/:id', requireModule('avaliacoes'), (req, res) => assessmentPdf(res, id(req), req.query.compare ? Number(req.query.compare) : null, req.query.obs));
 r.get('/reports/protocol/:id/pdf', requireModule('avaliacoes'), (req, res) => protocolPdf(res, id(req)));
 r.get('/gs-returns/:id/pdf', requireModule('gs_pedidos'), (req, res) => returnPdf(res, id(req)));
+r.get('/gs-orders/:id/pdf', requireModule('gs_pedidos'), (req, res) => orderPdf(res, id(req)));
 r.get('/reports/protocol/:id/docx', requireModule('avaliacoes'), async (req, res) => protocolDocx(res, id(req)));
 r.get('/reports/monthly/:id', requireModule('evolucao'), (req, res) => monthlyPdf(res, id(req), req.query.month, req.query.obs, req.query.pessoa));
 r.get('/reports/evolution/:id', requireModule('evolucao'), (req, res) => evolutionPdf(res, id(req), req.query));

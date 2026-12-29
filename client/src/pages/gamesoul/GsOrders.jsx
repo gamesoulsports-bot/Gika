@@ -1,8 +1,8 @@
 import { useState } from 'react';
 import { data, todayStr } from '../../api.js';
-import { EntityForm, EntityTable, Loading, PageHead, Tabs, useLoad, useToast } from '../../components/ui.jsx';
+import { EntityForm, Loading, PageHead, Tabs, useLoad, useToast } from '../../components/ui.jsx';
 import { money } from '../../components/office.jsx';
-import { GS_RETURN_REASONS, GS_RETURN_STATUS, optionLabel } from '@shared/schema.js';
+import { GS_CHANNELS, GS_ORDER_STATUS, GS_RETURN_REASONS, GS_RETURN_STATUS, optionLabel } from '@shared/schema.js';
 
 const NEXT = { novo: ['pago', 'Marcar pago'], pago: ['enviado', 'Marcar enviado'], enviado: ['entregue', 'Marcar entregue'] };
 const STEPS = GS_RETURN_STATUS.filter(([k]) => k !== 'recusada');
@@ -76,10 +76,81 @@ function Returns({ rk, onEdit, onNew }) {
   );
 }
 
+const ORDER_STEPS = [['novo', 'Novo'], ['pago', 'Pago'], ['enviado', 'Enviado'], ['entregue', 'Entregue']];
+function OrderSteps({ status }) {
+  if (['cancelado', 'devolvido', 'em_troca'].includes(status)) return <span className={`badge ${status === 'em_troca' ? '' : 'red'}`}>{optionLabel(GS_ORDER_STATUS, status)}</span>;
+  const idx = ORDER_STEPS.findIndex(([k]) => k === status);
+  return <div className="rt-steps">{ORDER_STEPS.map(([k, l], i) => <span key={k} className={i < idx ? 'd' : i === idx ? 'c' : ''}>{i + 1}. {l}</span>)}</div>;
+}
+
+function Orders({ rk, rets, onEdit, onNew, onAdvance, onReturn }) {
+  const year = todayStr().slice(0, 4);
+  const month = todayStr().slice(0, 7);
+  const [st, setSt] = useState('');
+  const state = useLoad(() => Promise.all([data.list('gs_orders', { from: `${year}-01-01`, limit: 2000 }), data.list('gs_products', { limit: 500 })]), [rk]);
+  return (
+    <Loading state={state}>
+      {([orders, products]) => {
+        const pname = (id) => products.find((p) => p.id === id)?.name || '—';
+        const valid = orders.filter((o) => !['cancelado', 'devolvido'].includes(o.status));
+        const mon = valid.filter((o) => (o.date || '').startsWith(month));
+        const revenue = mon.reduce((s, o) => s + (Number(o.total) || 0), 0);
+        const toShip = orders.filter((o) => ['novo', 'pago'].includes(o.status)).length;
+        const channels = GS_CHANNELS.map(([k, l]) => [l, valid.filter((o) => o.channel === k).length]).filter(([, n]) => n).sort((a, b) => b[1] - a[1]);
+        const max = Math.max(1, ...channels.map(([, n]) => n));
+        const list = st ? orders.filter((o) => o.status === st) : orders;
+        return (
+          <div className="stack">
+            <div className="spread"><span className="small muted">Clique num pedido para editar. O PDF é o pedido pronto para conferir, imprimir ou enviar ao cliente.</span><button className="btn primary" onClick={onNew}>+ Novo pedido</button></div>
+            <div className="rt-kpis">
+              <div><b>{toShip}</b><span>a enviar (novos e pagos)</span></div>
+              <div><b>{mon.length}</b><span>pedidos no mês</span></div>
+              <div><b>{money(revenue)}</b><span>faturado no mês</span></div>
+              <div><b>{money(mon.length ? revenue / mon.length : 0)}</b><span>ticket médio no mês</span></div>
+            </div>
+            <div className="rt-grid">
+              <div className="card">
+                <div className="chips" style={{ marginBottom: 8 }}>
+                  {[['', 'Todos'], ...GS_ORDER_STATUS].map(([k, l]) => <button key={k} className={`chip ${st === k ? 'on' : ''}`} onClick={() => setSt(k)}>{l}{k ? ` (${orders.filter((o) => o.status === k).length})` : ''}</button>)}
+                </div>
+                {!list.length && <div className="empty">Nenhum pedido{st ? ' nesta situação' : ' neste ano'}. Use o botão "+ Novo pedido".</div>}
+                {list.map((o) => {
+                  const t = rets.find((x) => x.order_id === o.id);
+                  return (
+                    <div key={o.id} className="rt-row" onClick={() => onEdit(o)}>
+                      <div className="grow">
+                        <div><b>{o.customer}</b> · {pname(o.product_id)} × {o.quantity} · {optionLabel(GS_CHANNELS, o.channel)} <span className="small muted">· {brDate(o.date)}</span></div>
+                        <OrderSteps status={o.status} />
+                      </div>
+                      <b>{money(o.total)}</b>
+                      <div className="row" style={{ gap: 6 }} onClick={(e) => e.stopPropagation()}>
+                        {NEXT[o.status] && <button className="btn sm" onClick={() => onAdvance(o)}>{NEXT[o.status][1]}</button>}
+                        {['pago', 'enviado', 'entregue', 'em_troca'].includes(o.status) && <button className="btn sm rt-btn" onClick={() => onReturn(o)}>{o.status === 'em_troca' ? 'Ver troca' : 'Troca / devolução'}</button>}
+                        <a className="btn sm" href={`/api/gs-orders/${o.id}/pdf`} target="_blank" rel="noreferrer">Baixar PDF</a>
+                        {t && <a className="btn sm" href={`/api/gs-returns/${t.id}/pdf`} target="_blank" rel="noreferrer">PDF da troca</a>}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+              <div className="card">
+                <h3 style={{ margin: '0 0 8px' }}>Canais que mais vendem</h3>
+                {!channels.length && <div className="small muted">Ainda sem dados.</div>}
+                {channels.map(([l, n]) => <div key={l} className="rt-bar"><i style={{ width: `${(n / max) * 100}%` }} /><span>{l} ({n})</span></div>)}
+              </div>
+            </div>
+          </div>
+        );
+      }}
+    </Loading>
+  );
+}
+
 export default function GsOrders() {
   const toast = useToast();
   const [tab, setTab] = useState('pedidos');
   const [form, setForm] = useState(null);
+  const [order, setOrder] = useState(null);
   const [rk, setRk] = useState(0);
   const retState = useLoad(() => data.list('gs_returns', { limit: 500 }), [rk]);
   const rets = Array.isArray(retState.data) ? retState.data : [];
@@ -92,19 +163,12 @@ export default function GsOrders() {
     <div>
       <PageHead title="Pedidos Game Soul" sub="Pedidos de todos os canais. O estoque do produto é baixado automaticamente (e devolvido se o pedido for cancelado)." />
       <Tabs tabs={[['pedidos', 'Pedidos'], ['trocas', `Trocas e devoluções${openCount ? ` (${openCount})` : ''}`]]} value={tab} onChange={setTab} />
-      {tab === 'pedidos' && (
-        <EntityTable entity="gs_orders" createLabel="Novo pedido" reloadKey={rk} params={{ from: `${todayStr().slice(0, 4)}-01-01` }}
-          columns={['date', 'customer', 'channel', 'product_id', 'quantity', { name: 'total', label: 'Total', render: (r) => money(r.total) }, 'status']}
-          rowActions={(r, reload) => (
-            <>
-              {NEXT[r.status] && <button className="btn sm" onClick={() => data.update('gs_orders', r.id, { status: NEXT[r.status][0] }).then(reload).catch((e) => toast(e.message, 'error'))}>{NEXT[r.status][1]}</button>}
-              {['pago', 'enviado', 'entregue', 'em_troca'].includes(r.status) && <button className="btn sm rt-btn" onClick={() => startReturn(r)}>{r.status === 'em_troca' ? 'Ver troca' : 'Troca / devolução'}</button>}
-              {(() => { const t = rets.find((x) => x.order_id === r.id); return t ? <a className="btn sm" href={`/api/gs-returns/${t.id}/pdf`} target="_blank" rel="noreferrer">PDF</a> : null; })()}
-            </>
-          )} />
-      )}
+      {tab === 'pedidos' && <Orders rk={rk} rets={rets} onEdit={setOrder} onNew={() => setOrder({})} onReturn={startReturn}
+        onAdvance={(o) => data.update('gs_orders', o.id, { status: NEXT[o.status][0] }).then(() => setRk((x) => x + 1)).catch((e) => toast(e.message, 'error'))} />}
       {tab === 'trocas' && <Returns rk={rk} onEdit={setForm} onNew={() => setForm({ opened_at: todayStr(), deadline: addDays(todayStr(), 7), status: 'aberta' })} />}
       {form?.id && <div className="rt-pdf-float"><a className="btn" href={`/api/gs-returns/${form.id}/pdf`} target="_blank" rel="noreferrer">Baixar PDF do formulário</a></div>}
+      {order && <EntityForm entity="gs_orders" initial={order} onClose={() => setOrder(null)} onSaved={() => { setOrder(null); setRk((x) => x + 1); toast('Pedido salvo.'); }} onDeleted={() => { setOrder(null); setRk((x) => x + 1); }} />}
+      {order?.id && <div className="rt-pdf-float"><a className="btn" href={`/api/gs-orders/${order.id}/pdf`} target="_blank" rel="noreferrer">Baixar PDF do pedido</a></div>}
       {form && <EntityForm entity="gs_returns" initial={form} onClose={() => setForm(null)} onSaved={() => { setForm(null); setRk((x) => x + 1); toast('Troca / devolução salva.'); }} />}
     </div>
   );
