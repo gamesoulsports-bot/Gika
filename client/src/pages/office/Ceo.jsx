@@ -1,11 +1,11 @@
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { BUSINESSES, optionLabel } from '@shared/schema.js';
 import { api, br, brDateTime, data } from '../../api.js';
 import { EditButton, Kpi, Loading, PageHead, Tabs, useLoad } from '../../components/ui.jsx';
 import { BarChart } from '../../components/Charts.jsx';
 import { BizTag, BusinessTabs, Progress, money, useBusiness } from '../../components/office.jsx';
 import ParaFechar, { Greeting } from '../../components/ParaFechar.jsx';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 
 const HORIZON = { semana: 'Semana', mes: 'Mês', trimestre: 'Trimestre', semestre: 'Semestre', ano: 'Ano' };
 const MK = [['ideia', 'Ideias'], ['producao', 'Em produção'], ['agendado', 'Agendados'], ['publicado', 'Publicados']];
@@ -28,8 +28,10 @@ export default function Ceo() {
   const [business, setBusiness] = useBusiness();
   const biz = business || 'grupo';
   const state = useLoad(() => api(`/office/overview?business=${biz}`), [biz]);
-  const [view, setView] = useState(() => localStorage.getItem('ceo_view') || 'dia');
-  const pick = (v) => { localStorage.setItem('ceo_view', v); setView(v); };
+  const [params] = useSearchParams();
+  const [view, setView] = useState(() => (['dia', 'empresa'].includes(params.get('ver')) ? params.get('ver') : localStorage.getItem('ceo_view') || 'dia'));
+  const pick = (v) => { localStorage.setItem('ceo_view', v); setView(v); if (params.get('ver') && params.get('ver') !== v) nav(`/?ver=${v}`, { replace: true }); };
+  useEffect(() => { const v = params.get('ver'); if (v === 'dia' || v === 'empresa') pick(v); }, [params]);
   return (
     <div>
       <PageHead title="CEO 360" sub={<Greeting />} />

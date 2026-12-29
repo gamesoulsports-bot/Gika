@@ -70,7 +70,7 @@ const MENU = {
   escritorio: [
     ['Visão geral', [['ceo', 'CEO 360', '/', 'grid']]],
     ['Gestão', [['estrategia', 'Estratégia', '/estrategia', 'target'], ['financeiro', 'Financeiro', '/financeiro', 'wallet'], ['marketing', 'Marketing', '/marketing', 'megaphone'], ['processos', 'Processos', '/processos', 'clipboard'], ['documentos', 'Documentos', '/documentos', 'file']]],
-    ['Rotina', [['agenda', 'Agenda', '/agenda', 'calendar'], ['reunioes', 'Reuniões', '/reunioes', 'meeting'], ['tarefas', 'Checklists', '/tarefas', 'check'], ['agentes', 'Assistentes', '/agentes', 'bot']]],
+    ['Rotina', [['ceo', 'Meu dia', '/?ver=dia', 'zap'], ['ceo', 'Visão das empresas', '/?ver=empresa', 'chart'], ['agenda', 'Agenda', '/agenda', 'calendar'], ['reunioes', 'Reuniões', '/reunioes', 'meeting'], ['tarefas', 'Checklists', '/tarefas', 'check'], ['agentes', 'Assistentes', '/agentes', 'bot']]],
     ['Pessoas', [['cultura', 'Cultura & Pessoas', '/cultura', 'heart'], ['onboarding', 'Onboarding Equipe', '/onboarding', 'userplus']]],
   ],
   gika: [

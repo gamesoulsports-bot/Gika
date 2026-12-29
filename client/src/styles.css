@@ -1678,3 +1678,32 @@ input, select, textarea { border-radius: 5px; }
 .sidebar nav .menu-group[data-g].open .menu-sec-title { color: var(--gc); opacity: 0.75; }
 .sidebar nav .menu-group[data-g] .group-btn { box-shadow: inset 3px 0 0 var(--gc); }
 .sidebar nav .menu-group[data-g] a.mi.active { box-shadow: inset 3px 0 0 var(--gc); }
+
+/* Tema claro: fundo branco e menu lateral branco (o modo escuro continua como está) */
+:root:not(.dark) { --bg: #ffffff; }
+:root:not(.dark) body, :root:not(.dark) .main { background: #ffffff; }
+:root:not(.dark) .sidebar { background: #ffffff; color: #111; border-right: 1px solid #e6e6e6; }
+:root:not(.dark) .sidebar .logo { color: #111; }
+:root:not(.dark) .sidebar .logo span { color: #6b6b6b; }
+:root:not(.dark) .side-toggle { color: #111; }
+:root:not(.dark) .side-toggle:hover { background: #f2f2f2; color: #111; }
+:root:not(.dark) .sidebar nav .group-btn { color: #111; }
+:root:not(.dark) .sidebar nav .group-btn:hover { background: #f4f4f4; }
+:root:not(.dark) .sidebar nav .menu-group { border-color: #ececec; }
+:root:not(.dark) .sidebar nav a.mi { color: #2b2b2b; }
+:root:not(.dark) .sidebar nav a.mi:hover { background: #f4f4f4; color: #111; }
+:root:not(.dark) .sidebar nav a.mi.active { background: #f1f1f1; color: #111; }
+:root:not(.dark) .sidebar nav .menu-sec-title { color: #8a8a8a; }
+:root:not(.dark) .sidebar nav .menu-foot { border-color: #ececec; }
+:root:not(.dark) .sidebar .user { border-color: #ececec; }
+:root:not(.dark) .sidebar .user > div:first-child { color: #111 !important; }
+:root:not(.dark) .sidebar .user > div:nth-child(2) { color: #9a7a10 !important; }
+:root:not(.dark) .sidebar .user a, :root:not(.dark) .sidebar .user button { color: #111 !important; }
+:root:not(.dark) .sidebar nav .group-btn .gi .biz-mark { background: #111; padding: 2px; border-radius: 5px; }
+:root:not(.dark) .sidebar nav .group-btn .gi svg { color: #111; }
+/* cores de cada empresa, mais fortes para aparecerem no branco */
+:root:not(.dark) .sidebar nav .menu-group[data-g='gika'] { --gc: #c9a217; }
+:root:not(.dark) .sidebar nav .menu-group[data-g='gfit'] { --gc: #86b000; }
+:root:not(.dark) .sidebar nav .menu-group[data-g='gamesoul'] { --gc: #1b7f3a; }
+:root:not(.dark) .sidebar nav .menu-group[data-g='escritorio'] a.mi .mi-ic { color: #b8930f; }
+:root:not(.dark) .sidebar nav .menu-group[data-g].open .menu-sec-title { opacity: 1; }
