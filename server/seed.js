@@ -297,6 +297,29 @@ function upgrades() {
       setSetting('seed_version', 37);
     })();
   }
+  if (version < 38) {
+    // GFIT: FAQ com respostas prontas para os personais
+    db.transaction(() => {
+      if (!db.prepare("SELECT 1 FROM faqs WHERE business = 'gfit'").get()) {
+        const F = (category, question, answer) => create('faqs', { business: 'gfit', category, question, answer, source: 'GFIT Trainer' }, SYS);
+        F('assinatura', 'O que é a GFIT Trainer?', 'A GFIT Trainer é uma plataforma para personal trainers: você cadastra seus alunos, monta e envia os treinos pelo app e acompanha a evolução de cada um em um só lugar.');
+        F('assinatura', 'Quais planos existem e quanto custam?', 'Temos planos de acordo com a quantidade de alunos que você atende. Me conta quantos alunos você tem hoje que eu te indico o plano ideal e te passo os valores atualizados.');
+        F('assinatura', 'Posso testar antes de assinar?', 'Pode sim! Você começa com um período de teste para conhecer a plataforma, cadastrar alguns alunos e montar treinos. Se tiver dúvidas nesse período, é só me chamar aqui.');
+        F('assinatura', 'Posso trocar de plano depois?', 'Pode. Se o número de alunos crescer ou diminuir, é só me avisar que ajustamos o seu plano. A mudança vale a partir da próxima cobrança.');
+        F('acesso', 'Como acesso a plataforma?', 'Você acessa pelo app (Android e iOS) ou pelo navegador, com o e-mail e a senha do cadastro. Se ainda não recebeu o acesso, me avisa que eu reenvio.');
+        F('acesso', 'Esqueci minha senha. O que faço?', 'Na tela de entrada, toque em "Esqueci minha senha" e siga o link que chega no seu e-mail. Se não chegar em alguns minutos, confira a caixa de spam ou me chama aqui que eu te ajudo.');
+        F('acesso', 'O app está com erro. Como resolvo?', 'Primeiro, feche e abra o app de novo e confira se ele está atualizado na loja. Se o erro continuar, me manda um print da tela e me conta o que estava fazendo, que eu encaminho para a equipe resolver.');
+        F('alunos', 'Como cadastro meus alunos?', 'No app, vá em Alunos e toque em Novo aluno. Preencha nome e contato e o aluno recebe o acesso para ver os treinos que você montar.');
+        F('alunos', 'Meus alunos pagam alguma coisa para usar o app?', 'Não. Quem assina a GFIT é o personal. Seus alunos usam o app para ver os treinos sem pagar nada.');
+        F('alunos', 'Como monto e envio um treino?', 'Escolha o aluno, toque em Novo treino, adicione os exercícios com séries, repetições e observações e salve. O treino aparece na hora no app do aluno.');
+        F('pagamento', 'Quais as formas de pagamento?', 'A assinatura é cobrada de forma recorrente. Na hora de assinar você escolhe a forma de pagamento disponível na plataforma. Se tiver qualquer dificuldade, me chama que eu te ajudo.');
+        F('pagamento', 'Meu pagamento não passou. E agora?', 'Sem problema! Eu te envio um novo link de pagamento para você atualizar os dados. Enquanto isso, seu acesso continua normal por alguns dias.');
+        F('cancelamento', 'Como cancelo a assinatura?', 'Você pode cancelar quando quiser, sem multa. Me avisa por aqui e eu faço o cancelamento. Antes, se quiser, posso te ajudar com o que não estiver funcionando bem ou ver um plano que encaixe melhor.');
+        F('cancelamento', 'Se eu cancelar, perco os dados dos meus alunos?', 'Antes do cancelamento, se você quiser, exportamos os dados e os treinos dos seus alunos para você guardar. Depois do cancelamento, o acesso à plataforma é encerrado.');
+      }
+      setSetting('seed_version', 38);
+    })();
+  }
 }
 
 // Primeiras tarefas da proprietária em "Minhas tarefas" (Onboarding Equipe). Liga o usuário dela a um cadastro na equipe se ainda não tiver.

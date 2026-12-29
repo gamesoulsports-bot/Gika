@@ -574,7 +574,7 @@ export const ENTITIES = {
     label: 'Pergunta frequente', plural: 'FAQ', module: 'processos', title: 'question', order: 'id',
     fields: [
       BUSINESS('gamesoul'),
-      { name: 'category', label: 'Assunto', type: 'select', options: [['troca', 'Troca e devolução'], ['frete', 'Frete e entrega'], ['pedido', 'Pedido e pagamento'], ['produto', 'Produto'], ['outros', 'Outros']], default: 'outros', list: true, filter: true },
+      { name: 'category', label: 'Assunto', type: 'select', options: [['troca', 'Troca e devolução'], ['frete', 'Frete e entrega'], ['pedido', 'Pedido e pagamento'], ['produto', 'Produto'], ['assinatura', 'Planos e assinatura'], ['acesso', 'Acesso e app'], ['alunos', 'Alunos e treinos'], ['pagamento', 'Pagamento'], ['cancelamento', 'Cancelamento'], ['outros', 'Outros']], default: 'outros', list: true, filter: true },
       { name: 'question', label: 'Pergunta', type: 'text', required: true, list: true },
       { name: 'answer', label: 'Resposta (pronta para enviar ao cliente)', type: 'textarea', required: true },
       { name: 'source', label: 'Documento de origem', type: 'text' },
