@@ -313,7 +313,7 @@ r.get('/agenda', requireModule('agenda'), (req, res) => {
       .all(from, to)
       .map((a) => ({ key: `rea-${a.id}`, date: a.d, type: 'reavaliacao', title: `Reavaliação prevista: ${a.full_name}`, link: `/alunos/${a.sid}?tab=avaliacoes` }))),
     ...(!gika ? [] : db
-      .prepare(`SELECT tp.id, tp.name, tp.review_date d, s.full_name, s.id sid FROM training_plans tp JOIN students s ON s.id = tp.student_id WHERE tp.status = 'entregue' AND tp.review_date BETWEEN ? AND ?`)
+      .prepare(`SELECT tp.id, tp.name, tp.review_date d, s.full_name, s.id sid FROM training_plans tp JOIN students s ON s.id = tp.student_id WHERE tp.status = 'entregue' AND tp.review_date BETWEEN ? AND ? AND (tp.delivered_at IS NULL OR tp.delivered_at < tp.review_date)`)
       .all(from, to)
       .map((p) => ({ key: `plan-${p.id}`, date: p.d, type: 'entrega', title: `Atualizar treino: ${p.full_name} (${p.name})`, link: `/treinamentos?plan=${p.id}` }))),
     ...db

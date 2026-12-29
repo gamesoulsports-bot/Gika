@@ -1468,3 +1468,13 @@ test('Game Soul: troca e devolução mexe no pedido, no estoque e no Financeiro'
   assert.equal(pdf.status, 200);
   assert.equal((await admin('GET', `/gs-orders/${o2.id}/pdf`)).status, 200);
 });
+
+test('treino marcado como entregue sai das pendências de treino', async () => {
+  const st = (await admin('POST', '/data/students', { full_name: 'Aluno Entrega Teste', status: 'ativo', category: 'presencial' })).body;
+  const plan = (await admin('POST', '/data/training_plans', { student_id: st.id, name: 'Treino A', status: 'rascunho', review_date: '2020-01-01' })).body;
+  const { pendencies } = await import('../server/metrics.js');
+  assert.ok(pendencies().plansToUpdate.some((x) => x.id === plan.id), 'em montagem aparece');
+  const upd = (await admin('PUT', `/data/training_plans/${plan.id}`, { status: 'entregue' })).body;
+  assert.ok(upd.delivered_at, 'registra a data de entrega');
+  assert.ok(!pendencies().plansToUpdate.some((x) => x.id === plan.id), 'entregue sai do quadro');
+});

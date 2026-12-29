@@ -232,6 +232,10 @@ function studentIdOf(entityName, row) {
 
 // Regras automáticas por entidade, executadas antes de gravar.
 const hooks = {
+  // Treino marcado como entregue: registra a data de entrega (sai das pendências de treino).
+  training_plans(data, before) {
+    if (before && data.status === 'entregue' && before.status !== 'entregue' && !data.delivered_at) data.delivered_at = today();
+  },
   // LGPD: o titular deve receber resposta em até 15 dias (art. 19, II).
   data_requests(data, before) {
     if (!before && !data.due_date && /^\d{4}-\d{2}-\d{2}$/.test(data.received_date || '')) {

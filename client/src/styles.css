@@ -1755,3 +1755,4 @@ input, select, textarea { border-radius: 5px; }
 .eco-tile small { display: block; color: #777; font-size: 11px; }
 .eco-tile b { font-size: 17px; }
 :root.dark .eco-tile, :root.dark .eco-pri-row:hover { background: #1d1d1d; }
+.resumo-full { white-space: pre-wrap; line-height: 1.55; font-size: 14px; max-height: 65vh; overflow-y: auto; }

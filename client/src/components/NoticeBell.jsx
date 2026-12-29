@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { api } from '../api.js';
-import { ICONS, Icon, useToast } from './ui.jsx';
+import { ICONS, Icon, Modal, useToast } from './ui.jsx';
 
 const ago = (s) => {
   const d = new Date(String(s).replace(' ', 'T') + 'Z');
@@ -17,6 +17,7 @@ export default function NoticeBell() {
   const [data, setData] = useState({ items: [], unread: 0 });
   const [open, setOpen] = useState(false);
   const [expanded, setExpanded] = useState(null);
+  const [reading, setReading] = useState(null); // resumo aberto por inteiro
   const lastId = useRef(null);
   const box = useRef();
   const nav = useNavigate();
@@ -53,6 +54,12 @@ export default function NoticeBell() {
   const go = async (n) => {
     if (!n.read_at) await api(`/avisos/${n.id}/lida`, { method: 'POST' }).catch(() => {});
     load();
+    // Resumos (dia, semana, mês) abrem o texto completo numa janela.
+    if (n.kind === 'resumo' || (n.body && n.body.length > 180)) {
+      setOpen(false);
+      setReading(n);
+      return;
+    }
     if (n.link) {
       setOpen(false);
       nav(n.link);
@@ -88,6 +95,16 @@ export default function NoticeBell() {
             </ul>
           )}
         </div>
+      )}
+      {reading && (
+        <Modal title={reading.title} onClose={() => setReading(null)} wide
+          footer={<>
+            {reading.link && <button className="btn" onClick={() => { const l = reading.link; setReading(null); nav(l); }}>Abrir no sistema</button>}
+            <button className="btn primary" onClick={() => setReading(null)}>Fechar</button>
+          </>}>
+          <div className="resumo-full">{reading.body}</div>
+          <div className="small muted" style={{ marginTop: 10 }}>{ago(reading.created_at)}</div>
+        </Modal>
       )}
     </div>
   );
