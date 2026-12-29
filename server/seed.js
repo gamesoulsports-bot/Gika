@@ -320,6 +320,30 @@ function upgrades() {
       setSetting('seed_version', 38);
     })();
   }
+  if (version < 39) {
+    // Gika Treinadora: FAQ com respostas prontas para alunos e interessados
+    db.transaction(() => {
+      if (!db.prepare("SELECT 1 FROM faqs WHERE business = 'gika'").get()) {
+        const F = (category, question, answer) => create('faqs', { business: 'gika', category, question, answer, source: 'Gika Treinadora' }, SYS);
+        F('programas', 'Como funciona o acompanhamento com a Gika?', 'Tudo começa com uma avaliação individual. A partir dela eu organizo o seu planejamento, monto o treino e acompanho a sua evolução, com reavaliações ao longo do ciclo para ajustar o que for preciso.');
+        F('programas', 'Quais programas vocês têm?', 'Trabalho com três programas: Corpo Forte e Sem Dor (força, qualidade de movimento e autonomia no dia a dia), Força e Performance (para quem já treina e quer evoluir força e potência) e Performance Esportiva (para atletas e quem pratica esporte). Me conta o seu objetivo que eu te indico o mais adequado.');
+        F('programas', 'Qual programa é o ideal para mim?', 'Depende do seu objetivo e do seu momento. Me conta o que você quer melhorar e se já pratica alguma atividade, que eu te indico o programa e a melhor forma de fazer: presencial, online ou híbrido.');
+        F('assinatura', 'Quanto custa?', 'O investimento depende do programa, da modalidade (presencial, online ou híbrido) e da frequência por semana. Me conta como você prefere treinar que eu te passo as opções e os valores atualizados.');
+        F('aulas', 'Quantas vezes por semana posso treinar?', 'No presencial, você pode treinar 2, 3 ou 4 vezes por semana. A frequência é definida junto com você, de acordo com o seu objetivo e a sua disponibilidade.');
+        F('aulas', 'Quais são os horários disponíveis?', 'Os horários variam conforme a agenda da semana. Me diz os dias e períodos que ficam melhores para você que eu verifico o que tenho livre.');
+        F('aulas', 'E se eu faltar a uma aula?', 'Me avisa com antecedência, sempre que possível. A reposição segue as regras do seu plano e é combinada de acordo com os horários disponíveis.');
+        F('avaliacao', 'Como é a avaliação inicial?', 'A avaliação tem anamnese (seu histórico de saúde, lesões e rotina), avaliação física, postural e de movimento. Com esses resultados eu defino o seu nível, as prioridades e o planejamento do treino.');
+        F('avaliacao', 'De quanto em quanto tempo tem reavaliação?', 'O acompanhamento é organizado em ciclos e a reavaliação acontece ao final de cada ciclo. Nela comparamos os resultados com a avaliação anterior e planejamos a próxima etapa.');
+        F('avaliacao', 'Preciso de atestado médico para começar?', 'Na anamnese eu pergunto sobre a sua saúde. Dependendo das respostas, posso pedir uma liberação médica antes de começar, para treinar com segurança.');
+        F('consultoria', 'Como funciona a consultoria online?', 'Você faz a avaliação, recebe o treino pelo app com os vídeos e orientações dos exercícios e envia o seu check-in com o retorno dos treinos. Com isso eu ajusto o planejamento ao longo do ciclo.');
+        F('consultoria', 'O que é o check-in?', 'É um formulário rápido em que você conta como foram os treinos: frequência, esforço, cargas, dores, sono e alimentação. Eu uso essas respostas para ajustar o seu treino.');
+        F('alunos', 'Tenho dor ou lesão. Posso treinar?', 'Na maioria dos casos, sim, com o treino adaptado. Na avaliação eu entendo o seu histórico e organizo os exercícios com segurança. Quando necessário, trabalho junto com a orientação do seu médico ou fisioterapeuta.');
+        F('pagamento', 'Quais as formas de pagamento?', 'O pagamento é mensal, com vencimento combinado na matrícula. Me chama que eu te passo as formas de pagamento disponíveis.');
+        F('cancelamento', 'Como faço para cancelar ou pausar?', 'É só me avisar por aqui. Cancelamento e pausa seguem as condições do seu contrato. Antes, se quiser, podemos ajustar a frequência ou a modalidade para encaixar melhor na sua rotina.');
+      }
+      setSetting('seed_version', 39);
+    })();
+  }
 }
 
 // Primeiras tarefas da proprietária em "Minhas tarefas" (Onboarding Equipe). Liga o usuário dela a um cadastro na equipe se ainda não tiver.
