@@ -7,7 +7,44 @@ import { useAuth } from '../auth.js';
 import { Kpi, Loading, Modal, PageHead, RefSelect, Tabs, useLoad, useToast } from '../components/ui.jsx';
 
 /** Módulos que recebem permissão (as telas que usam a permissão de outra ficam de fora). */
-export const PERM_MODULES = MODULES.filter((m) => m.key !== 'configuracoes' && !m.access);
+// Financeiro, Acessos (cofre) e Documentação: só administradores/proprietária — não aparecem para liberar a funcionários.
+const LOCKED = new Set(['financeiro', 'acessos', 'documentacao', 'seguranca']);
+export const PERM_MODULES = MODULES.filter((m) => m.key !== 'configuracoes' && !m.access && !LOCKED.has(m.key));
+
+/** Perfis prontos por função: marcam de uma vez os módulos que a pessoa costuma usar. */
+const PROFILES = [
+  ['treinador', 'Treinador(a)', 'Alunos, avaliações, treinos, consultoria e agenda.', ['alunos', 'consultoria', 'avaliacoes', 'treinamentos', 'evolucao', 'programas', 'agenda', 'tarefas']],
+  ['atendimento', 'Atendimento / Comercial', 'CRM, comunicação, alunos e agenda.', ['crm', 'comunicacao', 'alunos', 'agenda', 'tarefas']],
+  ['gfit', 'Suporte GFIT', 'Assinantes, funil e roadmap da GFIT.', ['gfit', 'gfit_clientes', 'gfit_comercial', 'gfit_produto', 'tarefas']],
+  ['gamesoul', 'Logística Game Soul', 'Pedidos, produtos e estoque.', ['gamesoul', 'gs_pedidos', 'gs_produtos', 'tarefas']],
+  ['marketing', 'Marketing', 'Marketing, documentos de processo e agenda.', ['marketing', 'processos', 'agenda', 'tarefas']],
+];
+function ProfilePicker({ level, grants, onChange }) {
+  const preset = LEVEL_ACTIONS[level] || ['ver'];
+  const apply = (mods) => onChange(Object.fromEntries(mods.filter((k) => PERM_MODULES.some((m) => m.key === k)).map((k) => [k, [...preset]])));
+  const has = (mods) => mods.every((k) => !PERM_MODULES.some((m) => m.key === k) || grants[k]) && Object.keys(grants).length === mods.filter((k) => PERM_MODULES.some((m) => m.key === k)).length;
+  return (
+    <div className="adm-profiles">
+      {PROFILES.map(([k, l, d, mods]) => (
+        <button type="button" key={k} className={`adm-level ${has(mods) ? 'on' : ''}`} onClick={() => apply(mods)}>
+          <strong>{l}</strong><span>{d}</span>
+        </button>
+      ))}
+    </div>
+  );
+}
+/** Resumo do que a pessoa vai ver. */
+function AccessSummary({ grants }) {
+  const mods = PERM_MODULES.filter((m) => grants[m.key]);
+  return (
+    <div className="adm-summary">
+      <strong>Telas liberadas ({mods.length} de {PERM_MODULES.length}):</strong>{' '}
+      {mods.length ? mods.map((m) => <span key={m.key} className="chip">{m.label}</span>) : <span className="muted">nenhuma — todas as telas estão bloqueadas</span>}
+      <div className="small muted" style={{ marginTop: 4 }}>Todas as outras telas ficam bloqueadas: a pessoa não vê no menu e o servidor recusa o acesso.</div>
+      <div className="small muted" style={{ marginTop: 6 }}>Financeiro, Acessos (cofre), Documentação e Segurança nunca aparecem para funcionários — só para administradores.</div>
+    </div>
+  );
+}
 const ACTS = PERMISSION_ACTIONS.map((a) => a[0]);
 const SHORT = { ver: 'V', cadastrar: 'C', editar: 'E', excluir: 'X', administrar: 'A' };
 const levelName = (k) => ACCESS_LEVELS.find((l) => l[0] === k)?.[1] || 'Personalizado';
@@ -58,7 +95,7 @@ function PermissionMatrix({ level, grants, onChange }) {
         <thead>
           <tr>
             <th>Módulo</th>
-            {preset ? <th style={{ width: 90, textAlign: 'center' }}>Liberado</th> : PERMISSION_ACTIONS.map(([k, l]) => <th key={k} style={{ textAlign: 'center', width: 82 }}>{l}</th>)}
+            {preset ? <th style={{ width: 150, textAlign: 'right' }}>Tela</th> : PERMISSION_ACTIONS.map(([k, l]) => <th key={k} style={{ textAlign: 'center', width: 82 }}>{l}</th>)}
           </tr>
         </thead>
         <tbody>
@@ -69,14 +106,18 @@ function PermissionMatrix({ level, grants, onChange }) {
               <tr key={g} className="perm-group">
                 <td colSpan={preset ? 2 : 6}>
                   <strong>{gl}</strong>
-                  <button type="button" className="btn sm ghost" onClick={() => groupAll(g, !allOn)}>{allOn ? 'Desmarcar todos' : 'Marcar todos'}</button>
+                  <span className="perm-group-btns"><button type="button" className="btn sm ghost" onClick={() => groupAll(g, true)} disabled={allOn}>Liberar todas</button><button type="button" className="btn sm ghost" onClick={() => groupAll(g, false)} disabled={!mods.some((m) => grants[m.key])}>Bloquear todas</button></span>
                 </td>
               </tr>,
               ...mods.map((m) => (
                 <tr key={m.key}>
                   <td>{m.label}</td>
                   {preset ? (
-                    <td style={{ textAlign: 'center' }}><input type="checkbox" aria-label={`Liberar ${m.label}`} checked={!!grants[m.key]} onChange={(e) => setRow(m.key, e.target.checked)} /></td>
+                    <td style={{ textAlign: 'right' }}>
+                      <button type="button" className={`scr-toggle ${grants[m.key] ? 'on' : 'off'}`} aria-pressed={!!grants[m.key]} aria-label={`${m.label}: ${grants[m.key] ? 'liberada' : 'bloqueada'}`} onClick={() => setRow(m.key, !grants[m.key])}>
+                        <span className="scr-dot" />{grants[m.key] ? 'Liberada' : 'Bloqueada'}
+                      </button>
+                    </td>
                   ) : (
                     ACTS.map((a) => (
                       <td key={a} style={{ textAlign: 'center' }}>
@@ -260,13 +301,17 @@ export function AccessModal({ initial, employee, defaultBusiness = 'grupo', onCl
                 ? `Marque os módulos liberados. Em cada um, a pessoa poderá: ${LEVEL_ACTIONS[f.access_level].map((a) => optionLabel(PERMISSION_ACTIONS, a).toLowerCase()).join(', ')}.`
                 : 'Escolha cada ação em cada módulo. "Administrar" inclui todas as outras e também exportar planilhas do módulo.'}
             </div>
+            <div className="small" style={{ margin: '4px 0 6px' }}><strong>Comece por um perfil pronto</strong> <span className="muted">(depois ajuste na lista abaixo, se quiser)</span></div>
+            <ProfilePicker level={f.access_level} grants={f.grants || {}} onChange={(g) => setF((s) => ({ ...s, grants: g }))} />
+            <AccessSummary grants={f.grants || {}} />
+            <div className="small" style={{ margin: '10px 0 6px' }}><strong>Liberar ou bloquear cada tela</strong></div>
             <PermissionMatrix level={f.access_level} grants={f.grants || {}} onChange={(g) => setF((s) => ({ ...s, grants: g }))} />
           </section>
         )}
         {!isAluno && !initial?.is_owner && (isEdit || f.give_access) && f.access_level !== 'admin' && (
           <section>
             <h3 className="adm-h">{isEdit ? 'Empresas que pode ver' : '5. Empresas que pode ver'}</h3>
-            <div className="muted small" style={{ marginBottom: 8 }}>Deixe tudo desmarcado para liberar todas. Marcando uma ou mais, a pessoa só vê e altera os dados dessas empresas (financeiro, documentos, cofre, cadastros) — o servidor bloqueia o resto.</div>
+            <div className="muted small" style={{ marginBottom: 8 }}>Deixe tudo desmarcado para liberar todas. Marcando uma ou mais, a pessoa só vê e altera os dados dessas empresas (cadastros, processos, pedidos, alunos) — o servidor bloqueia o resto.</div>
             <div className="row" style={{ gap: 14, flexWrap: 'wrap' }}>
               {BUSINESSES.map(([k, l]) => (
                 <label key={k} className="row" style={{ gap: 6 }}>

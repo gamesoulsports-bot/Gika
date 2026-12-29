@@ -232,11 +232,11 @@ r.get('/overview', requireModule('ceo'), (req, res) => {
   }
   if (canAccess(u, 'gfit') && show('gfit')) {
     const a = db.prepare(`SELECT COUNT(*) c, SUM(COALESCE(amount,0)) mrr FROM gfit_customers WHERE status = 'ativo'`).get();
-    out.gfit = { active: a.c, mrr: round(a.mrr), trial: db.prepare(`SELECT COUNT(*) c FROM gfit_customers WHERE status = 'trial'`).get().c };
+    out.gfit = { active: a.c, mrr: canAccess(u, 'financeiro') ? round(a.mrr) : null, trial: db.prepare(`SELECT COUNT(*) c FROM gfit_customers WHERE status = 'trial'`).get().c };
   }
   if (canAccess(u, 'gamesoul') && show('gamesoul')) {
     const o = db.prepare(`SELECT COUNT(*) c, SUM(total) v FROM gs_orders WHERE substr(date,1,7) = ? AND status NOT IN ('cancelado','devolvido')`).get(month);
-    out.gamesoul = { orders: o.c, revenue: round(o.v), to_ship: db.prepare(`SELECT COUNT(*) c FROM gs_orders WHERE status IN ('novo','pago')`).get().c };
+    out.gamesoul = { orders: o.c, revenue: canAccess(u, 'financeiro') ? round(o.v) : null, to_ship: db.prepare(`SELECT COUNT(*) c FROM gs_orders WHERE status IN ('novo','pago')`).get().c };
   }
   out.kpis = db.prepare(`SELECT id, business, metric, value, target, unit, month FROM business_kpis WHERE month = (SELECT MAX(month) FROM business_kpis k2 WHERE k2.business = business_kpis.business AND k2.metric = business_kpis.metric) ${bw} ORDER BY business, metric`).all(...bp);
   res.json(out);
@@ -266,9 +266,7 @@ r.get('/gfit', requireModule('gfit'), (req, res) => {
       active: active.length,
       trial: customers.filter((c) => c.status === 'trial').length,
       overdue: customers.filter((c) => c.status === 'inadimplente').length,
-      mrr,
-      arr: round(mrr * 12),
-      ticket: active.length ? round(mrr / active.length) : 0,
+      ...(canAccess(req.user, 'financeiro') ? { mrr, arr: round(mrr * 12), ticket: active.length ? round(mrr / active.length) : 0 } : { mrr: null, arr: null, ticket: null }),
       new_month: series[5].novos,
       canceled_month: canceledMonth,
       churn: startOfMonthActive ? round((canceledMonth / startOfMonthActive) * 100) : 0,
@@ -306,21 +304,22 @@ r.get('/gamesoul', requireModule('gamesoul'), (req, res) => {
   const revenue = round(tot.total);
   const months = Array.from({ length: 6 }, (_, i) => shiftMonth(month, i - 5));
   const sRows = db.prepare(`SELECT substr(date,1,7) m, COUNT(*) c, SUM(total) v FROM gs_orders WHERE substr(date,1,7) BETWEEN ? AND ? AND ${valid} GROUP BY m`).all(months[0], months[5]);
+  const fin = canAccess(req.user, 'financeiro');
   res.json({
     month,
     kpis: {
       orders: tot.c,
-      revenue,
-      ticket: tot.c ? round(revenue / tot.c) : 0,
+      revenue: fin ? revenue : null,
+      ticket: fin ? (tot.c ? round(revenue / tot.c) : 0) : null,
       items: tot.items || 0,
-      gross_profit: round(revenue - cmv - (tot.fees || 0) - (tot.ship || 0)),
-      margin: revenue ? round(((revenue - cmv - (tot.fees || 0) - (tot.ship || 0)) / revenue) * 100) : 0,
+      gross_profit: fin ? round(revenue - cmv - (tot.fees || 0) - (tot.ship || 0)) : null,
+      margin: fin ? (revenue ? round(((revenue - cmv - (tot.fees || 0) - (tot.ship || 0)) / revenue) * 100) : 0) : null,
       to_ship: db.prepare(`SELECT COUNT(*) c FROM gs_orders WHERE status IN ('novo','pago')`).get().c,
       low_stock: db.prepare(`SELECT COUNT(*) c FROM gs_products WHERE status = 'ativo' AND COALESCE(stock,0) <= COALESCE(min_stock,0)`).get().c,
     },
     series: months.map((m) => {
       const x = sRows.find((s) => s.m === m) || {};
-      return { month: m, orders: x.c || 0, revenue: round(x.v) };
+      return { month: m, orders: x.c || 0, revenue: fin ? round(x.v) : null };
     }),
     byChannel: db.prepare(`SELECT channel, COUNT(*) c, SUM(total) v FROM gs_orders WHERE substr(date,1,7) = ? AND ${valid} GROUP BY channel ORDER BY v DESC`).all(month).map((x) => ({ ...x, v: round(x.v) })),
     topProducts: db.prepare(`SELECT p.id, p.name, SUM(o.quantity) q, SUM(o.total) v FROM gs_orders o JOIN gs_products p ON p.id = o.product_id WHERE substr(o.date,1,7) = ? AND o.${valid} GROUP BY p.id ORDER BY q DESC LIMIT 8`).all(month).map((x) => ({ ...x, v: round(x.v) })),

@@ -193,11 +193,14 @@ test('cofre guarda senha criptografada e registra visualização', async () => {
   assert.equal((await admin('POST', `/vault/${created.body.id}/reveal`)).body.secret, 'Segredo#123');
   assert.ok(db.prepare(`SELECT 1 FROM audit_log WHERE entity = 'vault' AND action = 'reveal'`).get());
   // profissional sem a permissão "acessos" não lê o cofre
-  await admin('POST', '/admin/users', { name: 'Pro2', email: 'pro2@example.com', role: 'profissional', password: 'senha1234', permissions: ['financeiro'] });
+  await admin('POST', '/admin/users', { name: 'Pro2', email: 'pro2@example.com', role: 'profissional', password: 'senha1234', permissions: ['financeiro', 'marketing'] });
   const pro = client();
   await pro('POST', '/auth/login', { email: 'pro2@example.com', password: 'senha1234' });
   assert.equal((await pro('GET', '/vault')).status, 403);
-  assert.equal((await pro('GET', '/office/finance?month=2026-01')).status, 200);
+  // Financeiro é só de administradores: mesmo marcado, o funcionário não vê
+  assert.equal((await pro('GET', '/office/finance?month=2026-01')).status, 403);
+  assert.equal((await pro('GET', '/data/finance_entries')).status, 403);
+  assert.equal((await pro('GET', '/data/marketing_items')).status, 200);
   assert.equal((await pro('GET', '/office/overview')).status, 403);
 });
 
@@ -1000,20 +1003,19 @@ test('Segurança: sessões, bloqueio imediato, tentativas de login e auditoria i
 });
 
 test('Segurança: funcionário restrito a uma empresa não vê dados das outras', async () => {
-  await admin('POST', '/admin/users', { name: 'Só GFIT', email: 'sogfit@example.com', password: 'senha1234', role: 'profissional', permissions: ['financeiro'], businesses: ['gfit'] });
-  const g = (await admin('POST', '/data/finance_entries', { business: 'gfit', kind: 'receita', description: 'Assinatura X', amount: 50, date: '2027-01-05', category: 'outros' })).body;
-  const k = (await admin('POST', '/data/finance_entries', { business: 'gika', kind: 'receita', description: 'Mensalidade Y', amount: 90, date: '2027-01-05', category: 'outros' })).body;
+  await admin('POST', '/admin/users', { name: 'Só GFIT', email: 'sogfit@example.com', password: 'senha1234', role: 'profissional', permissions: ['marketing'], businesses: ['gfit'] });
+  const g = (await admin('POST', '/data/marketing_items', { business: 'gfit', title: 'Post GFIT' })).body;
+  const k = (await admin('POST', '/data/marketing_items', { business: 'gika', title: 'Post Gika' })).body;
   const r = client();
   await r('POST', '/auth/login', { email: 'sogfit@example.com', password: 'senha1234' });
-  const list = (await r('GET', '/data/finance_entries')).body;
+  const list = (await r('GET', '/data/marketing_items')).body;
   const rows = list.rows || list;
   assert.ok(rows.some((x) => x.id === g.id));
   assert.ok(!rows.some((x) => x.id === k.id));
-  assert.equal((await r('GET', `/data/finance_entries/${k.id}`)).status, 404);
-  assert.equal((await r('PUT', `/data/finance_entries/${k.id}`, { amount: 1 })).status, 404);
-  assert.equal((await r('POST', '/data/finance_entries', { business: 'gika', kind: 'receita', description: 'Z', amount: 1, date: '2027-01-05', category: 'outros' })).status, 403);
-  assert.equal((await r('GET', '/office/finance?business=gika&month=2027-01')).status, 403);
-  assert.equal((await r('GET', '/office/finance?business=gfit&month=2027-01')).status, 200);
+  assert.equal((await r('GET', `/data/marketing_items/${k.id}`)).status, 404);
+  assert.equal((await r('PUT', `/data/marketing_items/${k.id}`, { title: 'x' })).status, 404);
+  assert.equal((await r('POST', '/data/marketing_items', { business: 'gika', title: 'Z' })).status, 403);
+  assert.equal((await r('GET', '/office/finance?business=gfit&month=2027-01')).status, 403, 'financeiro só para administradores');
 });
 
 test('Segurança: backup com verificação, restauração testada e cópia criptografada', async () => {

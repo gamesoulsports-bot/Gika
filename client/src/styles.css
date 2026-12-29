@@ -1726,3 +1726,16 @@ input, select, textarea { border-radius: 5px; }
 .co-head { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }
 .co-logo { width: 38px; height: 38px; border-radius: 9px; background: #111; display: inline-flex; align-items: center; justify-content: center; flex: none; }
 .co-fin { border-top: 1px solid var(--border); margin-top: 6px; padding-top: 6px; }
+.adm-profiles { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; margin-bottom: 10px; }
+@media (max-width: 900px) { .adm-profiles { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.adm-summary { background: var(--brand-soft, #fff4bf); border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; font-size: 13px; margin-bottom: 10px; }
+.adm-summary .chip { display: inline-block; background: #fff; border: 1px solid var(--border); border-radius: 999px; padding: 2px 9px; margin: 2px 3px; font-size: 12px; }
+.adm-more summary { cursor: pointer; font-weight: 600; font-size: 13px; padding: 6px 0; }
+.scr-toggle { display: inline-flex; align-items: center; gap: 7px; border-radius: 999px; padding: 4px 12px 4px 8px; font-size: 12px; font-weight: 600; cursor: pointer; border: 1px solid; min-width: 104px; justify-content: flex-start; }
+.scr-toggle .scr-dot { width: 10px; height: 10px; border-radius: 50%; }
+.scr-toggle.on { background: #e7f6ec; border-color: #9fd6b0; color: #1b6b35; }
+.scr-toggle.on .scr-dot { background: #1f9d4c; }
+.scr-toggle.off { background: #f6f6f6; border-color: #dedede; color: #777; }
+.scr-toggle.off .scr-dot { background: #c9c9c9; }
+.perm-group-btns { display: inline-flex; gap: 4px; margin-left: 10px; }
+.perm-group-btns .btn[disabled] { opacity: .4; cursor: default; }

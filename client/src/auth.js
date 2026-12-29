@@ -16,6 +16,7 @@ const OWNER_ONLY = new Set(['acessos', 'documentacao']);
 export const can = (user, module, action = 'ver') => {
   if (OWNER_ONLY.has(module)) return !!user?.is_owner && user?.role === 'admin';
   if (user?.role === 'admin') return true;
+  if (module === 'financeiro') return false; // financeiro: só administradores
   if (user?.role !== 'profissional') return false;
   const key = ACCESS[module] || module;
   if (key === 'configuracoes') return false;

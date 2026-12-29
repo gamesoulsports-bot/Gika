@@ -52,26 +52,26 @@ test('administradora inicial', async () => {
 test('Adicionar Funcionário cria o cadastro do funcionário e o usuário com permissões por ação', async () => {
   const r = await admin('POST', '/admin/users', {
     name: 'Ana Leitura', email: 'ana@example.com', phone: '(11) 99999-0000', job_title: 'Assistente', sector: 'financeiro',
-    access_level: 'leitura', grants: { financeiro: ['ver'], alunos: ['ver'] }, mode: 'senha', password: 'senha1234', employee: { business: 'grupo' },
+    access_level: 'leitura', grants: { marketing: ['ver'], alunos: ['ver'] }, mode: 'senha', password: 'senha1234', employee: { business: 'grupo' },
   });
   assert.equal(r.status, 201);
   assert.ok(r.body.user.employee_id, 'vinculou ao funcionário');
   const emp = (await admin('GET', `/data/employees/${r.body.user.employee_id}`)).body;
   assert.equal(emp.job_title, 'Assistente');
   assert.equal(emp.sector, 'financeiro');
-  assert.deepEqual(r.body.user.grants.financeiro, ['ver']);
+  assert.deepEqual(r.body.user.grants.marketing, ['ver']);
 });
 
 test('somente leitura: vê, mas não cadastra, não edita, não exclui e não exporta', async () => {
   const ana = client();
   assert.equal((await ana('POST', '/auth/login', { email: 'ana@example.com', password: 'senha1234' })).status, 200);
-  assert.equal((await ana('GET', '/data/finance_entries')).status, 200);
-  assert.equal((await ana('POST', '/data/finance_entries', { business: 'grupo', kind: 'despesa', description: 'X', amount: 10, due_date: '2026-12-10', category: 'outros' })).status, 403);
-  const entry = (await admin('POST', '/data/finance_entries', { business: 'grupo', kind: 'despesa', description: 'Luz', amount: 10, due_date: '2026-12-10', category: 'outros' })).body;
+  assert.equal((await ana('GET', '/data/marketing_items')).status, 200);
+  assert.equal((await ana('POST', '/data/marketing_items', { business: 'grupo', title: 'X' })).status, 403);
+  const entry = (await admin('POST', '/data/marketing_items', { business: 'grupo', title: 'Post' })).body;
   assert.ok(entry.id);
-  assert.equal((await ana('PUT', `/data/finance_entries/${entry.id}`, { amount: 99 })).status, 403);
-  assert.equal((await ana('DELETE', `/data/finance_entries/${entry.id}`)).status, 403);
-  assert.equal((await ana('GET', '/data/finance_entries/export')).status, 403);
+  assert.equal((await ana('PUT', `/data/marketing_items/${entry.id}`, { title: 'Y' })).status, 403);
+  assert.equal((await ana('DELETE', `/data/marketing_items/${entry.id}`)).status, 403);
+  assert.equal((await ana('GET', '/data/marketing_items/export')).status, 403);
   assert.equal((await ana('GET', '/data/leads')).status, 403, 'módulo não liberado');
   assert.equal((await ana('GET', '/admin/users')).status, 403, 'painel administrativo é só da administradora');
 });
@@ -134,16 +134,16 @@ test('bloquear derruba a sessão na hora; reativar devolve o acesso; remover apa
   const u = (await admin('GET', '/admin/users')).body.find((x) => x.email === 'ana@example.com');
   const ana = client();
   await ana('POST', '/auth/login', { email: 'ana@example.com', password: 'senha1234' });
-  assert.equal((await ana('GET', '/data/finance_entries')).status, 200);
+  assert.equal((await ana('GET', '/data/marketing_items')).status, 200);
   await admin('PUT', `/admin/users/${u.id}`, { active: false });
-  assert.equal((await ana('GET', '/data/finance_entries')).status, 401);
+  assert.equal((await ana('GET', '/data/marketing_items')).status, 401);
   const blocked = await ana('POST', '/auth/login', { email: 'ana@example.com', password: 'senha1234' });
   assert.equal(blocked.status, 403);
   assert.match(blocked.body.error, /bloqueado/);
   await admin('PUT', `/admin/users/${u.id}`, { active: true });
   assert.equal((await ana('POST', '/auth/login', { email: 'ana@example.com', password: 'senha1234' })).status, 200);
   assert.equal((await admin('DELETE', `/admin/users/${u.id}`)).status, 204);
-  assert.equal((await ana('GET', '/data/finance_entries')).status, 401);
+  assert.equal((await ana('GET', '/data/marketing_items')).status, 401);
   // O cadastro do funcionário continua no Onboarding.
   assert.equal((await admin('GET', `/data/employees/${u.employee_id}`)).status, 200);
 });
