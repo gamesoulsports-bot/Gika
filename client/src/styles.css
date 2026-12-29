@@ -1739,3 +1739,6 @@ input, select, textarea { border-radius: 5px; }
 .scr-toggle.off .scr-dot { background: #c9c9c9; }
 .perm-group-btns { display: inline-flex; gap: 4px; margin-left: 10px; }
 .perm-group-btns .btn[disabled] { opacity: .4; cursor: default; }
+.scr-toggle.lock { background: #fff4e0; border-color: #f0d29a; color: #8a5a00; cursor: default; }
+.perm-locked td { color: #8a8a8a; }
+.scr-toggle { white-space: nowrap; }

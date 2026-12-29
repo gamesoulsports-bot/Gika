@@ -40,7 +40,7 @@ export const MODULES = [
   { key: 'onboarding', label: 'Onboarding Equipe', path: '/onboarding', group: 'escritorio' },
   { key: 'estrategia', label: 'Estratégia', path: '/estrategia', group: 'escritorio' },
   { key: 'processos', label: 'Processos, Operacional & Comercial', path: '/processos', group: 'escritorio' },
-  { key: 'documentos', label: 'Documentos', path: '/documentos', group: 'escritorio', access: 'documentacao' },
+  { key: 'documentos', label: 'Documentos', path: '/documentos', group: 'escritorio' },
   { key: 'documentacao', label: 'Documentação e Links', path: '/documentacao', group: 'escritorio' },
   { key: 'acessos', label: 'Acessos (cofre)', path: '/acessos', group: 'escritorio' },
   // Gika Treinadora — operação técnica e comercial da treinadora

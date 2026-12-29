@@ -11,6 +11,14 @@ import { Kpi, Loading, Modal, PageHead, RefSelect, Tabs, useLoad, useToast } fro
 const LOCKED = new Set(['financeiro', 'acessos', 'documentacao', 'seguranca']);
 export const PERM_MODULES = MODULES.filter((m) => m.key !== 'configuracoes' && !m.access && !LOCKED.has(m.key));
 
+// Blocos da lista de telas: o menu de cima do Escritório, a rotina (menu lateral) e cada empresa.
+const TOP_MENU = ['ceo', 'estrategia', 'financeiro', 'marketing', 'processos', 'documentos', 'cultura', 'onboarding'];
+const PERM_BLOCKS = [
+  ['top', 'Menu de cima — Escritório 360', TOP_MENU],
+  ['rotina', 'Rotina — menu lateral', ['agenda', 'reunioes', 'tarefas', 'agentes', 'operacional']],
+  ...MODULE_GROUPS.filter(([g]) => g !== 'escritorio').map(([g, l]) => [g, l, MODULES.filter((m) => m.group === g).map((m) => m.key)]),
+];
+
 /** Perfis prontos por função: marcam de uma vez os módulos que a pessoa costuma usar. */
 const PROFILES = [
   ['treinador', 'Treinador(a)', 'Alunos, avaliações, treinos, consultoria e agenda.', ['alunos', 'consultoria', 'avaliacoes', 'treinamentos', 'evolucao', 'programas', 'agenda', 'tarefas']],
@@ -83,7 +91,8 @@ function PermissionMatrix({ level, grants, onChange }) {
   };
   const groupAll = (group, on) => {
     const g = { ...grants };
-    for (const m of PERM_MODULES.filter((x) => x.group === group)) {
+    const keys = PERM_BLOCKS.find((b) => b[0] === group)?.[2] || [];
+    for (const m of PERM_MODULES.filter((x) => keys.includes(x.key))) {
       if (on) g[m.key] = [...(preset || ['ver'])];
       else delete g[m.key];
     }
@@ -99,9 +108,9 @@ function PermissionMatrix({ level, grants, onChange }) {
           </tr>
         </thead>
         <tbody>
-          {MODULE_GROUPS.filter(([g]) => PERM_MODULES.some((m) => m.group === g)).map(([g, gl]) => {
-            const mods = PERM_MODULES.filter((m) => m.group === g);
-            const allOn = mods.every((m) => grants[m.key]);
+          {PERM_BLOCKS.map(([g, gl, keys]) => [g, gl, keys.map((k) => PERM_MODULES.find((m) => m.key === k) || (k === 'financeiro' ? { key: k, label: 'Financeiro', locked: true } : null)).filter(Boolean)]).filter(([, , ms]) => ms.length).map(([g, gl, all]) => {
+            const mods = all.filter((m) => !m.locked);
+            const allOn = mods.length > 0 && mods.every((m) => grants[m.key]);
             return [
               <tr key={g} className="perm-group">
                 <td colSpan={preset ? 2 : 6}>
@@ -109,7 +118,12 @@ function PermissionMatrix({ level, grants, onChange }) {
                   <span className="perm-group-btns"><button type="button" className="btn sm ghost" onClick={() => groupAll(g, true)} disabled={allOn}>Liberar todas</button><button type="button" className="btn sm ghost" onClick={() => groupAll(g, false)} disabled={!mods.some((m) => grants[m.key])}>Bloquear todas</button></span>
                 </td>
               </tr>,
-              ...mods.map((m) => (
+              ...all.map((m) => m.locked ? (
+                <tr key={m.key} className="perm-locked">
+                  <td>{m.label}</td>
+                  <td colSpan={preset ? 1 : 5} style={{ textAlign: 'right' }}><span className="scr-toggle lock">Só administradores</span></td>
+                </tr>
+              ) : (
                 <tr key={m.key}>
                   <td>{m.label}</td>
                   {preset ? (
