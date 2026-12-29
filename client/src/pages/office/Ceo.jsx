@@ -3,7 +3,7 @@ import { BUSINESSES, optionLabel } from '@shared/schema.js';
 import { api, br, brDateTime, data } from '../../api.js';
 import { EditButton, Kpi, Loading, PageHead, Tabs, useLoad } from '../../components/ui.jsx';
 import { BarChart } from '../../components/Charts.jsx';
-import { BizTag, BusinessTabs, Progress, money, useBusiness } from '../../components/office.jsx';
+import { BizMark, BizTag, BusinessTabs, Progress, money } from '../../components/office.jsx';
 import ParaFechar, { Greeting } from '../../components/ParaFechar.jsx';
 import { useEffect, useState } from 'react';
 
@@ -23,18 +23,42 @@ function Shortcuts() {
   );
 }
 
+// Painel de cada empresa lado a lado (Dashboard geral do Grupo / Ecossistema)
+const BIZ_CARDS = [['gika', 'Gika Treinadora', '/gika'], ['gfit', 'GFIT Trainer', '/gfit'], ['gamesoul', 'Game Soul Sports', '/gamesoul']];
+function CompanyCards({ d, nav }) {
+  const fin = (b) => d.finance?.byBusiness.find((x) => x.business === b) || { receitas: 0, despesas: 0, resultado: 0 };
+  const line = (label, value, tone) => <div className="spread small" style={{ padding: '3px 0' }}><span className="muted">{label}</span><strong className={tone || ''}>{value}</strong></div>;
+  return (
+    <div className="grid g3">
+      {BIZ_CARDS.map(([b, name, to]) => {
+        const f = fin(b);
+        return (
+          <div key={b} className={`card co-card co-${b}`} onClick={() => nav(to)} role="button">
+            <div className="co-head"><span className="co-logo"><BizMark value={b} size={26} /></span><div><strong>{name}</strong><div className="small muted">Mês atual</div></div></div>
+            {b === 'gika' && d.gika && <>{line('Alunos ativos', d.gika.active_students)}{line('Leads em aberto', d.gika.open_leads)}</>}
+            {b === 'gfit' && d.gfit && <>{line('Assinantes ativos', d.gfit.active)}{line('Em teste', d.gfit.trial)}{line('Receita recorrente', money(d.gfit.mrr))}</>}
+            {b === 'gamesoul' && d.gamesoul && <>{line('Pedidos no mês', d.gamesoul.orders)}{line('A enviar', d.gamesoul.to_ship, d.gamesoul.to_ship ? 'money-neg' : '')}{line('Vendas do mês', money(d.gamesoul.revenue))}</>}
+            {d.finance && <div className="co-fin">{line('Receitas', money(f.receitas))}{line('Despesas', money(f.despesas))}{line('Resultado', money(f.resultado), f.resultado < 0 ? 'money-neg' : 'money-pos')}</div>}
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
 export default function Ceo() {
   const nav = useNavigate();
-  const [business, setBusiness] = useBusiness();
+  // O dashboard sempre abre no Grupo / Ecossistema; os botões trocam a empresa só nesta tela
+  const [business, setBusiness] = useState('grupo');
   const biz = business || 'grupo';
   const state = useLoad(() => api(`/office/overview?business=${biz}`), [biz]);
   const [params] = useSearchParams();
-  const [view, setView] = useState(() => (['dia', 'empresa'].includes(params.get('ver')) ? params.get('ver') : localStorage.getItem('ceo_view') || 'dia'));
-  const pick = (v) => { localStorage.setItem('ceo_view', v); setView(v); if (params.get('ver') && params.get('ver') !== v) nav(`/?ver=${v}`, { replace: true }); };
-  useEffect(() => { const v = params.get('ver'); if (v === 'dia' || v === 'empresa') pick(v); }, [params]);
+  const [view, setView] = useState(() => (params.get('ver') === 'dia' ? 'dia' : 'empresa'));
+  const pick = (v) => { setView(v); if ((params.get('ver') || 'empresa') !== v) nav(`/?ver=${v}`, { replace: true }); };
+  useEffect(() => { setView(params.get('ver') === 'dia' ? 'dia' : 'empresa'); }, [params]);
   return (
     <div>
-      <PageHead title="CEO 360" sub={<Greeting />} />
+      <PageHead title={view === 'dia' ? 'Meu dia' : 'CEO 360 — Dashboard geral'} sub={<Greeting />} />
       <Tabs tabs={[['dia', 'Meu dia'], ['empresa', 'Visão das empresas']]} value={view} onChange={pick} />
       {view === 'dia' && <ParaFechar />}
       {view === 'empresa' && <div className="small muted" style={{ marginBottom: 10 }}>{biz === 'grupo' ? 'Grupo / Ecossistema: Gika Treinadora, GFIT Trainer e Game Soul Sports somadas, mais as contas do grupo. O Pessoal fica separado.' : 'Visão executiva da empresa selecionada.'}</div>}
@@ -44,6 +68,7 @@ export default function Ceo() {
       <Loading state={state}>
         {(d) => (
           <div className="stack" style={{ gap: 18 }}>
+            {biz === 'grupo' && <CompanyCards d={d} nav={nav} />}
             <div className="kpi-row">
               {d.finance && (
                 <>
