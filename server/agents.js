@@ -103,7 +103,7 @@ Se data/hora ou empresa estiverem ambíguas, pergunte; algo pessoal sem empresa 
     key: 'comercial', name: 'Agente Comercial', icon: '🤝', writes: ['tarefa', 'mensagem'],
     role: 'Funil de vendas da Gika e da GFIT, follow-ups e conversão.',
     prompt: 'Seu foco é comercial: funil de leads da Gika e da GFIT, quem precisa de retorno, negociações paradas, conversão e renovação. Sugira mensagens de follow-up curtas e humanas.',
-    entities: ['leads', 'lead_interactions', 'gfit_leads', 'gfit_customers', 'gs_orders', 'tasks', 'templates', 'business_models'],
+    entities: ['leads', 'lead_interactions', 'gfit_leads', 'gfit_customers', 'gs_orders', 'tasks', 'templates', 'business_models', 'faqs'],
     starters: ['Quais leads precisam de retorno hoje?', 'Onde o funil está travando?', 'Escreva um follow-up para leads parados'],
   },
   {
@@ -124,7 +124,7 @@ Se data/hora ou empresa estiverem ambíguas, pergunte; algo pessoal sem empresa 
     key: 'gamesoul', name: 'Agente Game Soul', icon: '🛒',
     role: 'Produtos, estoque, pedidos e canais de venda da Game Soul Sports.',
     prompt: 'Seu foco é a Game Soul Sports: produtos, estoque baixo, pedidos por canal, margem e giro. Sugira reposição, promoções e ações de venda.',
-    entities: ['gs_products', 'gs_orders', 'marketing_items', 'tasks', 'goals', 'finance_entries', 'business_models'],
+    entities: ['gs_products', 'gs_orders', 'marketing_items', 'tasks', 'goals', 'finance_entries', 'business_models', 'faqs'],
     starters: ['Quais produtos estão com estoque baixo?', 'Quais canais vendem mais?', 'Sugira uma promoção para girar estoque'],
   },
 ];

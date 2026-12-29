@@ -675,8 +675,9 @@ test('Dados de dezembro/2026 e planos foram carregados (sem duplicar)', async ()
   assert.deepEqual(gf.map((l) => [l.stage, l.items.length]), [['venda', 9], ['pos_venda', 10], ['cancelamento', 10]]);
   const gs = (await admin('GET', '/checklist-runs')).body.filter((l) => l.business === 'gamesoul');
   assert.deepEqual(gs.filter((l) => l.frequency === 'atendimento').map((l) => [l.stage, l.items.length]), [['venda', 13], ['pos_venda', 7], ['cancelamento', 13]]);
-  assert.equal(gs.filter((l) => l.frequency !== 'atendimento').length, 3);
-  assert.equal((await admin('GET', '/data/processes?business=gamesoul&limit=100')).body.length, 6);
+  assert.equal(gs.filter((l) => l.frequency !== 'atendimento').length, 6);
+  assert.equal((await admin('GET', '/data/processes?business=gamesoul&limit=100')).body.length, 7);
+  assert.equal((await admin('GET', '/data/faqs?business=gamesoul')).body.length, 6);
   const { GS_PRODUCTS } = await import('../server/seed.js');
   const prods = (await admin('GET', '/data/gs_products?limit=200')).body.filter((x) => GS_PRODUCTS.some((g) => g[0] === x.name));
   assert.equal(prods.length, 37);

@@ -279,6 +279,10 @@ function upgrades() {
       setSetting('seed_version', 35);
     })();
   }
+  if (version < 36) {
+    // Game Soul: processos com documentos, checklists de envio/troca/logística e FAQ
+    db.transaction(() => { seedGameSoul(); setSetting('seed_version', 36); })();
+  }
 }
 
 // Primeiras tarefas da proprietária em "Minhas tarefas" (Onboarding Equipe). Liga o usuário dela a um cadastro na equipe se ainda não tiver.
@@ -415,6 +419,26 @@ function seedGameSoul() {
   };
   C('Game Soul — Rotina diária', 'diario', ['Responder mensagens e pedidos (WhatsApp, Instagram, loja e marketplaces)', 'Conferir pagamentos confirmados', 'Separar, embalar e despachar os pedidos pagos', 'Enviar os códigos de rastreamento', 'Verificar atrasos e ocorrências de entrega']);
   C('Game Soul — Rotina semanal', 'semanal', ['Conferir o estoque e os itens abaixo do mínimo', 'Atualizar preços e anúncios', 'Publicar conteúdo dos produtos', 'Revisar trocas e devoluções em aberto', 'Revisar vendas da semana por canal']);
+  // Documentos e checklists dos processos (troca e devolução, envio, logística, frete)
+  const link = (name, docs, checklist) => db.prepare("UPDATE processes SET related_docs = COALESCE(related_docs, ?), checklist = COALESCE(checklist, ?) WHERE business = 'gamesoul' AND name = ?").run(docs, checklist, name);
+  P('Frete', 'Calcular e informar o frete com as regras do regulamento: valores, prazos e frete grátis.',
+    ['Consultar o CEP e o peso do pedido', 'Calcular o frete pela tabela ou pela plataforma', 'Aplicar a regra de frete grátis, se houver', 'Informar valor e prazo ao cliente', 'Registrar a forma de envio no pedido'],
+    'diario', 'Pedidos com frete correto');
+  link('Troca, devolução e garantia', 'Regras Troca Devolucao; Formulario Troca Devolucao', 'Game Soul — Troca e devolução');
+  link('Separação e envio', 'Manual Embalagem Envio; Cheklist Logistica', 'Game Soul — Envio de pedido');
+  link('Frete', 'Regulamento Frete', null);
+  C('Game Soul — Envio de pedido', 'diario', ['Pedido e pagamento conferidos', 'Produto separado e conferido', 'Embalagem conforme o Manual de Embalagem e Envio', 'Etiqueta de envio gerada e colada', 'Pedido despachado', 'Código de rastreio enviado ao cliente']);
+  C('Game Soul — Troca e devolução', 'diario', ['Formulário de troca/devolução recebido', 'Prazo e condições conferidos nas Regras de Troca e Devolução', 'Logística reversa combinada com o cliente', 'Produto devolvido conferido', 'Troca enviada ou reembolso feito', 'Cliente avisado e estoque atualizado']);
+  C('Game Soul — Logística', 'diario', ['Estoque dos produtos do dia conferido', 'Coleta ou postagem agendada', 'Todos os pedidos pagos despachados', 'Rastreios com atraso verificados', 'Ocorrências registradas e cliente avisado']);
+  if (!db.prepare("SELECT 1 FROM faqs WHERE business = 'gamesoul'").get()) {
+    const F = (category, question, answer, source) => create('faqs', { business: 'gamesoul', category, question, answer, source }, SYS);
+    F('troca', 'Qual o prazo para trocar ou devolver um produto?', 'Você pode pedir a troca ou devolução dentro do prazo previsto nas nossas Regras de Troca e Devolução, contado a partir do recebimento. O produto precisa estar sem uso e com a embalagem original. Me chama aqui que eu te envio o formulário.', 'Regras Troca Devolucao');
+    F('troca', 'Como faço para pedir uma troca?', 'É simples: preencha o Formulário de Troca e Devolução que eu te envio, com o número do pedido e o motivo. Depois combinamos como o produto volta para nós e já providenciamos a troca ou o reembolso.', 'Formulario Troca Devolucao');
+    F('frete', 'Quanto custa o frete?', 'O valor do frete depende do seu CEP e do peso do pedido. Me passa o seu CEP que eu calculo agora. Confira também se o seu pedido entra na regra de frete grátis.', 'Regulamento Frete');
+    F('frete', 'Qual o prazo de entrega?', 'O prazo começa a contar depois da confirmação do pagamento e depende da sua região e da forma de envio. Assim que o pedido sair, eu te envio o código de rastreio.', 'Regulamento Frete');
+    F('pedido', 'Como acompanho o meu pedido?', 'Assim que o pedido é despachado, enviamos o código de rastreio por aqui. Com ele você acompanha a entrega no site da transportadora ou dos Correios.', 'Cheklist Logistica');
+    F('pedido', 'O produto chegou com defeito ou avariado. O que faço?', 'Sentimos muito! Me manda uma foto do produto e da embalagem e o número do pedido. Vamos resolver com troca ou reembolso, conforme as Regras de Troca e Devolução.', 'Regras Troca Devolucao');
+  }
   C('Game Soul — Rotina mensal', 'mensal', ['Fechar vendas, custos (CMV), frete e taxas do mês', 'Planejar compras e reposição', 'Analisar produtos mais e menos vendidos', 'Revisar motivos de devolução', 'Planejar campanhas do próximo mês']);
 }
 

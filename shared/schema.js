@@ -568,6 +568,16 @@ export const ENTITIES = {
       { name: 'body', label: 'Texto — variáveis: {{nome}}, {{programa}}, {{data}}', type: 'textarea', required: true },
     ],
   },
+  faqs: {
+    label: 'Pergunta frequente', plural: 'FAQ', module: 'processos', title: 'question', order: 'id',
+    fields: [
+      BUSINESS('gamesoul'),
+      { name: 'category', label: 'Assunto', type: 'select', options: [['troca', 'Troca e devolução'], ['frete', 'Frete e entrega'], ['pedido', 'Pedido e pagamento'], ['produto', 'Produto'], ['outros', 'Outros']], default: 'outros', list: true, filter: true },
+      { name: 'question', label: 'Pergunta', type: 'text', required: true, list: true },
+      { name: 'answer', label: 'Resposta (pronta para enviar ao cliente)', type: 'textarea', required: true },
+      { name: 'source', label: 'Documento de origem', type: 'text' },
+    ],
+  },
   processes: {
     label: 'Processo', plural: 'Processos operacionais', module: 'processos', title: 'name', order: 'id',
     fields: [
@@ -582,7 +592,8 @@ export const ENTITIES = {
       { name: 'system_used', label: 'Sistema utilizado', type: 'text' },
       { name: 'expected_result', label: 'Resultado esperado', type: 'textarea' },
       { name: 'indicator', label: 'Indicador', type: 'text' },
-      { name: 'related_docs', label: 'Documentação / POP relacionados', type: 'text' },
+      { name: 'related_docs', label: 'Documentação / POP relacionados (títulos separados por ;)', type: 'text' },
+      { name: 'checklist', label: 'Checklist relacionado (nome)', type: 'text' },
       { name: 'status', label: 'Status', type: 'select', options: [['ativo', 'Ativo'], ['em_revisao', 'Em revisão'], ['inativo', 'Inativo']], default: 'ativo', required: true, list: true },
     ],
   },

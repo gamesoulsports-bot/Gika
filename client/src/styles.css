@@ -1629,3 +1629,11 @@ input, select, textarea { border-radius: 5px; }
 .pf-today { display: inline-block; font-size: 11px; font-weight: 600; background: #fdf3dc; color: #8a5a00; border-radius: 999px; padding: 1px 7px; margin-right: 6px; vertical-align: 1px; }
 .sidebar nav .group-btn.fixed { cursor: default; }
 .sidebar nav .group-btn.fixed:hover { background: none; }
+/* Processos: documentos ligados e FAQ */
+.proc-doc { display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--border); border-radius: 8px; padding: 4px 10px; font-size: 12.5px; background: #fafaf8; color: inherit; text-decoration: none; }
+.proc-doc::before { content: ''; width: 10px; height: 12px; border: 1.5px solid currentColor; border-radius: 2px; opacity: .6; }
+.proc-doc:hover { border-color: #111; }
+.proc-doc.missing { color: #9ca3af; border-style: dashed; }
+.faq-row { display: flex; gap: 8px; align-items: flex-start; padding: 12px 2px; border-top: 1px solid var(--border); }
+.faq-q { font-weight: 600; font-size: 14.5px; margin-bottom: 4px; }
+.faq-a { font-size: 13.5px; color: #3b3e44; white-space: pre-wrap; margin-bottom: 4px; }

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Navigate, useSearchParams } from 'react-router-dom';
+import { Link, Navigate, useSearchParams } from 'react-router-dom';
 import { BUSINESSES, ENTITIES, PROCESS_AREAS, optionLabel } from '@shared/schema.js';
 
 const FREQ_OPTS = ENTITIES.processes.fields.find((f) => f.name === 'frequency').options;
@@ -105,11 +105,31 @@ export function Checklists({ business }) {
   );
 }
 
+const norm = (t) => String(t || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
+
+/** Documentos ligados ao processo (pelo título): abrem direto no sistema. */
+function ProcessDocs({ names, docs }) {
+  const list = String(names || '').split(';').map((x) => x.trim()).filter(Boolean);
+  if (!list.length) return null;
+  return (
+    <div className="row" style={{ flexWrap: 'wrap', gap: 6 }}>
+      {list.map((n) => {
+        const d = docs.find((x) => norm(x.title) === norm(n)) || docs.find((x) => norm(x.title).includes(norm(n)) || norm(n).includes(norm(x.title)));
+        return d
+          ? <a key={n} className="proc-doc" href={`/api/documents/${d.id}/file?inline=1`} target="_blank" rel="noreferrer" title="Abrir o documento">{d.title}</a>
+          : <span key={n} className="proc-doc missing" title="Documento não encontrado em Documentos">{n}</span>;
+      })}
+    </div>
+  );
+}
+
 function ProcessCards({ business }) {
   const [rk, setRk] = useState(0);
   const [editing, setEditing] = useState(null);
   const [area, setArea] = useState('');
   const state = useLoad(() => data.list('processes', business ? { business } : {}), [rk, business]);
+  const docsState = useLoad(() => api(`/documents${business ? `?business=${business}` : ''}`).catch(() => []), [business]);
+  const docs = Array.isArray(docsState.data) ? docsState.data : [];
   return (
     <div className="stack">
       <Loading state={state}>
@@ -138,8 +158,14 @@ function ProcessCards({ business }) {
                 {p.expected_result && <div className="small"><strong>Resultado esperado:</strong> {p.expected_result}</div>}
                 <div className="small muted">
                   Responsável: {p.owner || '—'} · Frequência: {optionLabel(FREQ_OPTS, p.frequency) || '—'} · Sistema: {p.system_used || '—'}<br />
-                  Indicador: {p.indicator || '—'}{p.related_docs ? ` · Documentação: ${p.related_docs}` : ''}
+                  Indicador: {p.indicator || '—'}
                 </div>
+                {(p.related_docs || p.checklist) && (
+                  <div className="spread" style={{ alignItems: 'flex-end', gap: 8 }}>
+                    <ProcessDocs names={p.related_docs} docs={docs} />
+                    {p.checklist && <Link className="btn sm" to={`/tarefas?tab=checklists&empresa=${p.business}`}>Abrir checklist</Link>}
+                  </div>
+                )}
               </div>
             ))}
           </div>
@@ -180,6 +206,56 @@ function Flow({ business }) {
   );
 }
 
+/** Perguntas frequentes com resposta pronta para copiar e mandar ao cliente. */
+function Faq({ business }) {
+  const toast = useToast();
+  const [rk, setRk] = useState(0);
+  const [editing, setEditing] = useState(null);
+  const [cat, setCat] = useState('');
+  const state = useLoad(() => data.list('faqs', business ? { business } : {}), [rk, business]);
+  const CATS = ENTITIES.faqs.fields.find((f) => f.name === 'category').options;
+  const copy = async (f) => { try { await navigator.clipboard.writeText(f.answer); toast('Resposta copiada.'); } catch { toast('Não consegui copiar.', 'error'); } };
+  const del = async (f) => { if (!confirm(`Excluir a pergunta "${f.question}"?`)) return; try { await data.remove('faqs', f.id); setRk((x) => x + 1); } catch (e) { toast(e.message, 'error'); } };
+  return (
+    <div className="stack">
+      <Loading state={state}>
+        {(all) => {
+          const used = CATS.filter(([k]) => all.some((f) => f.category === k));
+          const rows = cat ? all.filter((f) => f.category === cat) : all;
+          return (
+            <div className="card">
+              <div className="spread" style={{ marginBottom: 8 }}>
+                <div><h3 style={{ margin: 0 }}>Perguntas frequentes</h3><div className="small muted">Copie a resposta e mande ao cliente pelo WhatsApp ou e-mail. A assistente também usa estas respostas.</div></div>
+                <button className="btn primary" onClick={() => setEditing(business ? { business } : {})}>+ Nova pergunta</button>
+              </div>
+              {used.length > 1 && (
+                <div className="row" style={{ flexWrap: 'wrap', gap: 6, marginBottom: 6 }}>
+                  <button className={`chip ${!cat ? 'on' : ''}`} onClick={() => setCat('')}>Todas ({all.length})</button>
+                  {used.map(([k, l]) => <button key={k} className={`chip ${cat === k ? 'on' : ''}`} onClick={() => setCat(k)}>{l} ({all.filter((f) => f.category === k).length})</button>)}
+                </div>
+              )}
+              {!rows.length && <div className="empty">Nenhuma pergunta ainda. Clique em + Nova pergunta.</div>}
+              {rows.map((f) => (
+                <div key={f.id} className="faq-row">
+                  <div className="grow">
+                    <div className="faq-q">{f.question} {!business && <BizTag value={f.business} />}</div>
+                    <div className="faq-a">{f.answer}</div>
+                    {f.source && <div className="small muted">Fonte: {f.source}</div>}
+                  </div>
+                  <button className="btn sm" onClick={() => copy(f)}>Copiar resposta</button>
+                  <button className="btn sm ghost" onClick={() => setEditing(f)}>Editar</button>
+                  <button className="btn sm ghost danger" onClick={() => del(f)}>Excluir</button>
+                </div>
+              ))}
+            </div>
+          );
+        }}
+      </Loading>
+      {editing && <EntityForm entity="faqs" initial={editing} onClose={() => setEditing(null)} onSaved={() => { setEditing(null); setRk((x) => x + 1); }} />}
+    </div>
+  );
+}
+
 export default function Processes() {
   const [params, setParams] = useSearchParams();
   const tab = params.get('tab') || 'processos';
@@ -192,7 +268,7 @@ export default function Processes() {
   if (tab === 'checklists') return <Navigate to={`/tarefas?tab=checklists${business ? `&empresa=${business}` : ''}`} replace />;
   const setTab = (t) => { const n = new URLSearchParams(params); n.set('tab', t); setParams(n, { replace: true }); };
   const tabs = [
-    ['processos', 'Processos'], ['fluxograma', 'Fluxograma'],
+    ['processos', 'Processos'], ['fluxograma', 'Fluxograma'], ['faq', 'FAQ'],
     ...(can(user, 'operacional') ? OPERATIONAL_TABS : []),
   ];
   const isOp = OPERATIONAL_TABS.some(([k]) => k === tab);
@@ -205,6 +281,7 @@ export default function Processes() {
       <Tabs tabs={tabs} value={tab} onChange={setTab} />
       {tab === 'processos' && <ProcessCards business={business} />}
       {tab === 'fluxograma' && <Flow business={business} />}
+      {tab === 'faq' && <Faq business={business} />}
       {isOp && can(user, 'operacional') && <OperationalTab tab={tab} business={business} />}
     </div>
   );
