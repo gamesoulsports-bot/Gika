@@ -283,6 +283,20 @@ function upgrades() {
     // Game Soul: processos com documentos, checklists de envio/troca/logística e FAQ
     db.transaction(() => { seedGameSoul(); setSetting('seed_version', 36); })();
   }
+  if (version < 37) {
+    // GFIT: checklists por processo (cada um ganha aba no Checklist operacional)
+    db.transaction(() => {
+      const C = (name, items) => {
+        if (!db.prepare("SELECT 1 FROM checklists WHERE business = 'gfit' AND name = ?").get(name)) create('checklists', { business: 'gfit', name, frequency: 'diario', items }, SYS);
+      };
+      C('GFIT — Novo assinante', ['Cadastro e plano conferidos', 'Pagamento confirmado', 'Mensagem de boas-vindas enviada', 'Acesso ao app testado com o personal', 'Primeiro aluno cadastrado junto com ele', 'Primeiro treino montado no app', 'Contato de acompanhamento depois de 7 dias']);
+      C('GFIT — Suporte', ['Chamado registrado (quem, o quê, prints)', 'Classificado: dúvida, erro ou pedido de melhoria', 'Resposta enviada (até 24h)', 'Erro reproduzido e registrado no Roadmap como Bug', 'Personal avisado quando resolver', 'Chamado encerrado']);
+      C('GFIT — Cobrança', ['Falha de pagamento identificada', 'Aviso amigável enviado ao personal', 'Novo link de pagamento enviado', 'Lembrete depois de 3 dias', 'Acesso suspenso se não houver retorno (pela regra do plano)', 'Situação atualizada em Gestão de Assinantes']);
+      C('GFIT — Cancelamento', ['Motivo do cancelamento registrado', 'Oferta de retenção feita (pausa, plano menor, ajuda)', 'Cancelamento feito na plataforma de pagamento', 'Dados e alunos exportados, se o personal pedir', 'Situação atualizada em Gestão de Assinantes', 'Pesquisa de saída enviada']);
+      C('GFIT — Nova versão', ['Mudanças testadas no ambiente de teste', 'Testado no Android e no iOS', 'Publicado nas lojas e na web', 'Itens do Roadmap marcados como Publicado', 'Novidades comunicadas aos personais', 'Erros acompanhados nas primeiras 48h']);
+      setSetting('seed_version', 37);
+    })();
+  }
 }
 
 // Primeiras tarefas da proprietária em "Minhas tarefas" (Onboarding Equipe). Liga o usuário dela a um cadastro na equipe se ainda não tiver.
