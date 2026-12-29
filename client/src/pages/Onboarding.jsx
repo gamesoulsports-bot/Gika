@@ -1,13 +1,12 @@
 import ClientEmails from './ClientEmails.jsx';
 import Crm from './Crm.jsx';
 import { useEffect, useMemo, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { Navigate, useSearchParams } from 'react-router-dom';
 import { BUSINESSES, NOTE_AREAS, ONBOARDING_STAGES, ONBOARDING_STATUS, PRIORITIES, SYSTEM_PAGES, optionLabel } from '@shared/schema.js';
 import { data, todayStr } from '../api.js';
 import { useAuth, can } from '../auth.js';
 import { Badge, EntityForm, Kpi, Loading, PageHead, Tabs, useLoad, useToast } from '../components/ui.jsx';
 import OnboardingTeam, { MyTasks } from './OnboardingTeam.jsx';
-import AppOnboarding from './AppOnboarding.jsx';
 import { BusinessTabs, Progress, useBusiness } from '../components/office.jsx';
 import { companyTourSteps, taskTourSteps, useTour } from '../components/Tour.jsx';
 
@@ -60,10 +59,10 @@ export default function Onboarding() {
   return (
     <div className="stack">
       <PageHead title={only ? `Onboarding — ${bizName(biz)}` : 'Onboarding Equipe'} sub="Cada colaborador entende a função, as responsabilidades e exatamente o que fazer, como fazer e quando entregar." />
-      <Tabs tabs={[['tarefas', 'Trilhas e tarefas'], ['equipe', 'Equipe'], ...(only ? [] : [['minhas', 'Minhas tarefas']]), ...(biz === 'gfit' ? [['app', 'Onboarding do app']] : []), ...(isCompany ? [['clientes', 'Onboarding de clientes']] : []), ...(only && biz === 'gika' && canCrm ? [['crm', 'CRM e Vendas']] : [])]} value={view} onChange={setView} />
+      <Tabs tabs={[['tarefas', 'Trilhas e tarefas'], ['equipe', 'Equipe'], ...(only ? [] : [['minhas', 'Minhas tarefas']]), ...(isCompany ? [['clientes', 'Onboarding de clientes']] : []), ...(only && biz === 'gika' && canCrm ? [['crm', 'CRM e Vendas']] : [])]} value={view} onChange={setView} />
       {!only && <BusinessTabs value={biz} onChange={(v) => { setBusiness(v); const n = new URLSearchParams(params); n.delete('trilha'); n.set('empresa', v); setParams(n, { replace: true }); }} include={COMPANIES} />}
 
-      {view === 'app' && <AppOnboarding />}
+      {view === 'app' && <Navigate to="/processos?empresa=gfit&so=1&tab=app" replace />}
       {view === 'clientes' && <ClientEmails biz={biz} />}
       {view === 'crm' && <Crm embedded />}
       {view === 'equipe' && <OnboardingTeam biz={biz} reloadAll={reload} onOpenTrack={(row) => { const n = new URLSearchParams(params); n.delete('aba'); n.set('trilha', row.id); n.set('empresa', row.business); setParams(n, { replace: true }); if (row.business !== biz) setBusiness(row.business); }} />}

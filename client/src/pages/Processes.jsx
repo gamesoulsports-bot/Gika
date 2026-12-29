@@ -5,6 +5,7 @@ import { BUSINESSES, ENTITIES, PROCESS_AREAS, optionLabel } from '@shared/schema
 const FREQ_OPTS = ENTITIES.processes.fields.find((f) => f.name === 'frequency').options;
 import { BizTag, BusinessTabs, useBusiness } from '../components/office.jsx';
 import { OPERATIONAL_TABS, OperationalTab } from './office/Operational.jsx';
+import AppOnboarding from './AppOnboarding.jsx';
 import { useAuth, can } from '../auth.js';
 import { api, data, todayStr } from '../api.js';
 import { Badge, EntityForm, EntityTable, Loading, PageHead, Tabs, useLoad, useToast, TrashIcon } from '../components/ui.jsx';
@@ -270,6 +271,7 @@ export default function Processes() {
   const tabs = [
     ['processos', 'Processos'], ['fluxograma', 'Fluxograma'], ['faq', 'FAQ'],
     ...(can(user, 'operacional') ? OPERATIONAL_TABS : []),
+    ...(business === 'gfit' ? [['app', 'Onboarding do app']] : []),
   ];
   const isOp = OPERATIONAL_TABS.some(([k]) => k === tab);
   return (
@@ -282,6 +284,7 @@ export default function Processes() {
       {tab === 'processos' && <ProcessCards business={business} />}
       {tab === 'fluxograma' && <Flow business={business} />}
       {tab === 'faq' && <Faq business={business} />}
+      {tab === 'app' && business === 'gfit' && <AppOnboarding />}
       {isOp && can(user, 'operacional') && <OperationalTab tab={tab} business={business} />}
     </div>
   );
